@@ -28,6 +28,8 @@ signal solved
 ## 解谜期间淡出的玩家（留空 = 不管玩家）。丽娘站在架子前会挡住要点的物件，
 ## 所以解谜一开始把她淡出、结束再淡回来。
 @export var player_path: NodePath
+## 解谜激活时显示在右下角的辅助按钮。留空则不提供跳过入口。
+@export var skip_button_path: NodePath
 ## 解开之后落的 Flag，用于读档恢复。留空则不持久化。
 @export var flag_to_set: StringName = &""
 
@@ -55,6 +57,7 @@ var _group: Node2D = null
 var _player: Node2D = null
 var _player_tween: Tween = null
 var _sound: AudioStreamPlayer = null
+var _skip_button: BaseButton = null
 var _items: Array[SequencePuzzleItem] = []
 ## 已经按对的个数 = 下一个该点的下标。
 var _progress: int = 0
@@ -71,6 +74,10 @@ func _ready() -> void:
 	_group = get_node_or_null(group_path) as Node2D
 	_sound = get_node_or_null(select_sound_path) as AudioStreamPlayer
 	_player = get_node_or_null(player_path) as Node2D
+	_skip_button = get_node_or_null(skip_button_path) as BaseButton
+	if _skip_button != null:
+		_skip_button.pressed.connect(skip_puzzle)
+		_set_skip_button_visible(false)
 	for path in items:
 		var item := get_node_or_null(path) as SequencePuzzleItem
 		if item == null:
@@ -115,6 +122,7 @@ func set_solved(value: bool) -> void:
 		_group.modulate.a = solved_final_alpha if value else 1.0
 	# 解开之后这个探索点彻底不在了：不给提示、不吃交互、不参与碰撞。
 	_set_trigger_enabled(not value)
+	_set_skip_button_visible(false)
 
 
 # --- 现场链路 ------------------------------------------------------------------
@@ -131,6 +139,7 @@ func _on_trigger_interacted(_player: Node) -> void:
 	# 解开之后它也不会回来（_complete 不再启用它）。
 	_set_trigger_enabled(false)
 	_set_player_hidden(true)
+	_set_skip_button_visible(true)
 	armed.emit()
 	text_requested.emit(arm_text)
 
@@ -164,6 +173,7 @@ func _complete() -> void:
 	_is_armed = false
 	for item in _items:
 		item.set_armed(false)
+	_set_skip_button_visible(false)
 	if flag_to_set != &"":
 		StoryFlagManager.set_flag(flag_to_set)
 	_slide_group()
@@ -174,6 +184,14 @@ func _complete() -> void:
 	else:
 		text_requested.emit(solved_text)
 	solved.emit()
+
+
+## 辅助入口：只在谜题已经启动时生效，并复用正常完成函数，确保 Flag、
+## 架子位移、玩家解锁及 Director 的 solved 后果完全一致。
+func skip_puzzle() -> void:
+	if not _is_armed or _is_solved:
+		return
+	_complete()
 
 
 # --- 表现 ----------------------------------------------------------------------
@@ -255,6 +273,12 @@ func _play_select_sound() -> void:
 	# 占位音效：场景里挂了 AudioStreamPlayer 但还没给 stream 时安全跳过。
 	if _sound != null and _sound.stream != null:
 		_sound.play()
+
+
+func _set_skip_button_visible(value: bool) -> void:
+	if _skip_button != null:
+		_skip_button.visible = value and _is_armed and not _is_solved
+		_skip_button.disabled = not _skip_button.visible
 
 
 func _kill_tween() -> void:

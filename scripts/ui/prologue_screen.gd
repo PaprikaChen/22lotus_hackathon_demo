@@ -19,6 +19,10 @@ signal finished
 ## 每段一条，逐段推进。文案存在场景的导出属性里、不写死在脚本中——
 ## 和 `text_interactable.gd` 的 display_text 同一条纪律，方便直接在编辑器里改。
 @export var segments: PackedStringArray = []
+## 正式场景把文案放在此节点的 Label 子节点里。Godot 4.4 的 Windows 导出
+## 曾丢失脚本自定义的 PackedStringArray 场景属性，而 Label.text 原生属性能
+## 稳定进入二进制场景。保留 segments 导出项供测试和临时场景直接赋值。
+@export var segment_source_path: NodePath = ^"SegmentSource"
 @export var fade_duration: float = 0.8
 ## 切进关卡后黑幕淡出的时长。
 @export var fade_in_duration: float = 1.0
@@ -57,11 +61,14 @@ func _ready() -> void:
 	_text.text = ""
 	_text.modulate.a = 0.0
 	_hint.modulate.a = 0.0
+	_load_segments_from_scene()
 	if _narration != null and _narration.stream != null:
 		_narration.play()
 	if segments.is_empty():
-		push_warning("PrologueScreen: segments 为空，直接进入关卡。")
-		_finish()
+		# 导出缓存异常曾让场景里的导出数组丢失。这里必须停在可见错误页，
+		# 不能把“内容缺失”误判成“前情提要已经播放完毕”而静默跳进关卡。
+		push_error("PrologueScreen: segments 为空，已停止自动跳转。请重新导入场景并构建。")
+		_show_missing_content_error()
 		return
 	_advance()
 
@@ -103,6 +110,24 @@ func get_segment_index() -> int:
 
 
 # --- 内部 ----------------------------------------------------------------------
+
+func _load_segments_from_scene() -> void:
+	if not segments.is_empty():
+		return
+	var source := get_node_or_null(segment_source_path)
+	if source == null:
+		return
+	for child in source.get_children():
+		var label := child as Label
+		if label != null and not label.text.is_empty():
+			segments.append(label.text)
+
+func _show_missing_content_error() -> void:
+	_busy = false
+	_text.text = "前情提要内容加载失败。\n请退出游戏并重新构建。"
+	_text.modulate.a = 1.0
+	_hint.text = "Esc  跳过"
+	_hint.modulate.a = 0.6
 
 func _advance() -> void:
 	_index += 1

@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3 uid="uid://c4te6c73d6u4f"]
+[gd_scene load_steps=10 format=3 uid="uid://c4te6c73d6u4f"]
 
 [ext_resource type="Script" uid="uid://xya7r4p54m80" path="res://scripts/ui/rotary_lock_ui.gd" id="1"]
 [ext_resource type="Script" uid="uid://dekbr1uqsx3i5" path="res://scripts/ui/rotary_lock_ring.gd" id="2"]
@@ -6,6 +6,42 @@
 [ext_resource type="Texture2D" uid="uid://e1bqdyspri4p" path="res://assets/art/sprites/interactables/courtyard_01/lock_middle.png" id="4"]
 [ext_resource type="Texture2D" uid="uid://dp4pa1fybm1fc" path="res://assets/art/sprites/interactables/courtyard_01/lock_inside.png" id="5"]
 [ext_resource type="AudioStream" uid="uid://dp5xd783rqtxw" path="res://assets/audio/sfx/25锁.mp3" id="6"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_hover"]
+bg_color = Color(1, 0.7, 0.12, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.95, 0.62, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_pressed"]
+bg_color = Color(0.72, 0.36, 0.04, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.28, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_normal"]
+bg_color = Color(0.92, 0.55, 0.08, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.86, 0.36, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="RotaryLock" type="CanvasLayer"]
 layer = 70
@@ -67,6 +103,28 @@ offset_right = -40.0
 offset_bottom = 284.0
 grow_horizontal = 0
 text = "解锁"
+
+[node name="SkipButton" type="Button" parent="Root"]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -92.0
+offset_right = -40.0
+offset_bottom = -40.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_hover_color = Color(0.08, 0.04, 0, 1)
+theme_override_colors/font_color = Color(0.12, 0.07, 0.01, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.92, 0.72, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/focus = SubResource("StyleBoxFlat_skip_hover")
+theme_override_styles/hover = SubResource("StyleBoxFlat_skip_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skip_pressed")
+theme_override_styles/normal = SubResource("StyleBoxFlat_skip_normal")
+text = "跳过谜题"
 
 [node name="LockCenter" type="Control" parent="Root"]
 anchors_preset = 0
