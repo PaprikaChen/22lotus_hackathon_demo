@@ -1,0 +1,196 @@
+[gd_scene load_steps=16 format=3 uid="uid://chasewhitebox01"]
+
+[ext_resource type="Script" path="res://tests/chase_whitebox/chase_whitebox.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/components/periodic_hazard.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/components/illusion_hazard.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/components/chase_ghost.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/components/dream_affected_component.gd" id="7"]
+
+[sub_resource type="RectangleShape2D" id="GroundShape_1"]
+size = Vector2(2000, 400)
+
+[sub_resource type="RectangleShape2D" id="LeftDoorShape_1"]
+size = Vector2(60, 400)
+
+[sub_resource type="RectangleShape2D" id="RightWallShape_1"]
+size = Vector2(60, 400)
+
+[sub_resource type="RectangleShape2D" id="ZoneShapeA_1"]
+size = Vector2(300, 150)
+
+[sub_resource type="RectangleShape2D" id="ZoneShapeB_1"]
+size = Vector2(300, 150)
+
+[sub_resource type="RectangleShape2D" id="GhostShape_1"]
+size = Vector2(36, 150)
+
+[sub_resource type="RectangleShape2D" id="WindowShape_1"]
+size = Vector2(120, 320)
+
+[sub_resource type="StyleBoxFlat" id="HudStyle_1"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 0.66)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="ChaseWhitebox" type="Node2D"]
+script = ExtResource("1")
+level_id = &"test.chase_whitebox"
+player_can_jump = false
+player_path = NodePath("Player")
+spawn_point_path = NodePath("SpawnPoint")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="FloorVisual" type="Polygon2D" parent="Geometry"]
+color = Color(0.16, 0.14, 0.13, 1)
+
+[node name="Ground" type="StaticBody2D" parent="Geometry"]
+
+[node name="GroundShape" type="CollisionShape2D" parent="Geometry/Ground"]
+shape = SubResource("GroundShape_1")
+
+[node name="LeftDoor" type="StaticBody2D" parent="Geometry"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/LeftDoor"]
+position = Vector2(0, -200)
+shape = SubResource("LeftDoorShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Geometry/LeftDoor"]
+color = Color(0.3, 0.18, 0.14, 1)
+polygon = PackedVector2Array(-30, -380, 30, -380, 30, 0, -30, 0)
+
+[node name="RightWall" type="StaticBody2D" parent="Geometry"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/RightWall"]
+position = Vector2(0, -200)
+shape = SubResource("RightWallShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Geometry/RightWall"]
+color = Color(0.22, 0.2, 0.2, 1)
+polygon = PackedVector2Array(-30, -380, 30, -380, 30, 0, -30, 0)
+
+[node name="TrapA" type="Node2D" parent="."]
+script = ExtResource("4")
+
+[node name="KillZone" type="Area2D" parent="TrapA"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TrapA/KillZone"]
+position = Vector2(0, -75)
+shape = SubResource("ZoneShapeA_1")
+
+[node name="GateVisual" type="Polygon2D" parent="TrapA"]
+color = Color(0.55, 0.55, 0.6, 1)
+
+[node name="DreamAffected" type="Node" parent="TrapA"]
+script = ExtResource("7")
+custom_time_scale = 0.0
+
+[node name="TrapB" type="Area2D" parent="."]
+script = ExtResource("5")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TrapB"]
+position = Vector2(0, -75)
+shape = SubResource("ZoneShapeB_1")
+
+[node name="DisguiseVisual" type="Polygon2D" parent="TrapB"]
+color = Color(0.4, 0.34, 0.3, 1)
+
+[node name="TrueFormVisual" type="Polygon2D" parent="TrapB"]
+visible = false
+color = Color(0.72, 0.2, 0.22, 1)
+
+[node name="DreamAffected" type="Node" parent="TrapB"]
+script = ExtResource("7")
+effect_type = 1
+auto_apply_reveal = false
+
+[node name="Ghost" type="Area2D" parent="."]
+script = ExtResource("6")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ghost"]
+position = Vector2(0, -75)
+shape = SubResource("GhostShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Ghost"]
+color = Color(0.74, 0.78, 0.88, 0.85)
+polygon = PackedVector2Array(-22, -160, 22, -160, 22, 0, -22, 0)
+
+[node name="DreamAffected" type="Node" parent="Ghost"]
+script = ExtResource("7")
+
+[node name="WindowTrigger" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WindowTrigger"]
+position = Vector2(0, -160)
+shape = SubResource("WindowShape_1")
+
+[node name="Visual" type="Polygon2D" parent="WindowTrigger"]
+color = Color(0.45, 0.55, 0.75, 0.9)
+polygon = PackedVector2Array(-45, -310, 45, -310, 45, -110, -45, -110)
+
+[node name="Player" parent="." instance=ExtResource("2")]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+
+[node name="DebugZones" type="Node2D" parent="."]
+visible = false
+
+[node name="ZoneAOverlay" type="Polygon2D" parent="DebugZones"]
+color = Color(1, 0, 0, 0.25)
+
+[node name="ZoneBOverlay" type="Polygon2D" parent="DebugZones"]
+color = Color(1, 0.5, 0, 0.25)
+
+[node name="ScreenFade" parent="." instance=ExtResource("3")]
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HudPanel" type="PanelContainer" parent="UI"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 696.0
+offset_bottom = 232.0
+theme_override_styles/panel = SubResource("HudStyle_1")
+
+[node name="Rows" type="VBoxContainer" parent="UI/HudPanel"]
+layout_mode = 2
+
+[node name="InfoLabel" type="Label" parent="UI/HudPanel/Rows"]
+layout_mode = 2
+text = "…"
+
+[node name="HintLabel" type="Label" parent="UI/HudPanel/Rows"]
+modulate = Color(1, 1, 1, 0.62)
+layout_mode = 2
+text = "A/D 走  Shift 神之力  |  [ ] 鬼魂速度比  - = A 周期  9 0 A 安全窗  , . 硬直时长
+G 强制追逐  K 鬼魂复位  R 黑幕全复位  1 参数复位  2/3/4 传送 出生/B 前/窗前
+H 隐藏 HUD  F1 杀伤区着色"
+
+[node name="MsgPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -64.0
+offset_right = 696.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("HudStyle_1")
+
+[node name="Rows" type="VBoxContainer" parent="UI/MsgPanel"]
+layout_mode = 2
+
+[node name="EventLabel" type="Label" parent="UI/MsgPanel/Rows"]
+modulate = Color(1, 0.94, 0.7, 1)
+layout_mode = 2
+text = " "

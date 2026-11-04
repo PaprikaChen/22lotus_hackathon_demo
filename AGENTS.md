@@ -77,7 +77,9 @@
   - 测试场景：`tests/`（movement / player_visual / dream_gap / interaction /
     save_load / memory_box 单项 + integration 综合灰盒关卡 +
     old_courtyard / courtyard_01 / interior_02 关卡回归 +
-    rotary_lock_view 肉眼检查房 + `whitebox_25d/`、`bg_pacing/` 验证房；
+    rotary_lock_view 肉眼检查房 + `whitebox_25d/`、`bg_pacing/`、
+    `chase_whitebox/`（走廊追逐战白盒：陷阱教学 → 窗户触发家丁追逐 →
+    引怪入陷阱反杀，编排在房间脚本里，正式关归 StoryDirector）验证房；
     自动断言打印 `[TEST:*] PASS/FAIL`，无头模式自动退出）。
     `tests/helpers/` 里的钥匙/门/存档点是新交互物的参考实现。
 - 叙事编排：`scripts/narrative/`（`StoryDirector` / `Cutscene` / `StoryNPC`
@@ -157,6 +159,13 @@
   `passage_gate.gd`（PassageGate，交互一次清掉挡路障碍，发 `cleared`）、
   `choice_text_interactable.gd`（多选调查点，发 `choice_requested`）、
   `animated_text_interactable.gd`（TextInteractable + 局部摇摆 / 附图）、
+  `chase_ghost.gd`（ChaseGhost：Area2D 追击者，速度=玩家 move_speed 的
+  比例导出、HP/硬直/死亡状态机、group `chase_ghost`，挂 DreamAffected 吃
+  减速；命中去重与被抓后果归编排方）、
+  `periodic_hazard.gd`（PeriodicHazard：周期石闸杀伤区，危险性=相位二值
+  函数，DreamAffected `custom_time_scale=0` 实现"时停冻结开窗口"）、
+  `illusion_hazard.gd`（IllusionHazard：幻象杀伤区，VISUAL_REVEAL +
+  `auto_apply_reveal=false` 换脸式显形，显形时对玩家无害、对鬼魂恒杀伤）、
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
   **答案是 Inspector 里的数组顺序，不要写进代码**；正式架子谜题启动后右下角
   显示高亮“跳过谜题”，复用 `_complete()` 写原 Flag、恢复玩家并发 `solved`）。
