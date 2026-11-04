@@ -39,17 +39,33 @@ const SPAWN_MARGIN: float = 150.0
 ## 鬼魂蛰伏位在窗户右侧的偏移（px）。
 const GHOST_HOME_OFFSET: float = 60.0
 
+# --- 表现参数（手感终调归用户，先给可玩初值）---
+## 追逐时相机向鬼魂方向的偏移系数与上限（上限 = 视口宽 × 该比例）。
+const CAM_LOOK_FACTOR: float = 0.35
+const CAM_LOOK_MAX_FRAC: float = 0.22
+## 追逐时的拉远 zoom。
+const CAM_CHASE_ZOOM: float = 0.88
+## 近身压迫的触发距离（折算玩家秒）与暗角上限透明度。
+const PRESSURE_RANGE_SECONDS: float = 1.5
+const VIGNETTE_MAX_ALPHA: float = 0.55
+## 锁门颜色（锁死 / 打开）。
+const DOOR_COLOR_LOCKED := Color(0.3, 0.18, 0.14, 1.0)
+const DOOR_COLOR_OPEN := Color(0.36, 0.52, 0.3, 1.0)
+## 窗户常态色（追逐触发时会被压暗，重置时恢复）。
+const WINDOW_COLOR := Color(0.45, 0.55, 0.75, 0.9)
+const WINDOW_COLOR_DARK := Color(0.12, 0.1, 0.17, 1.0)
+
 @export_group("Layout（旅行秒 × player.move_speed）")
-@export_range(0.5, 10.0, 0.1) var spawn_to_trap_a_seconds: float = 2.0
+@export_range(0.5, 10.0, 0.1) var spawn_to_trap_a_seconds: float = 3.0
 ## 必须 > 陷阱 A 的安全窗（否则无神之力也能冲过去）、< DreamGap 持续 3s。
 @export_range(0.2, 5.0, 0.1) var trap_a_width_seconds: float = 1.0
 ## 下限约束：A 宽 + 本间距 > DreamGap 持续 3s（一次激活盖不住两个陷阱）。
-## 3.0s 时（满充 4s 的能量模型下）：用约 1s 过 A 就松开 Shift 提前收招，
-## 回充 ≈ 1.3s，走到 B 前能量已满；把 3s 放空的玩家要等满充 4s，
-## 在 B 前罚站——教会"省着用、早收招"。
-@export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 3.0
+## 6.0s（2025-11 从 3.0 拉长：实测追逐全程只有 ~10s，低于 20–40s 目标）：
+## 两陷阱间能量总能回满，经济压力移到追逐段——放空能量的人在闸前
+## 多等的每一秒，都是家丁逼近的一秒。
+@export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 6.0
 @export_range(0.1, 3.0, 0.05) var trap_b_width_seconds: float = 0.4
-@export_range(0.5, 10.0, 0.1) var trap_b_to_window_seconds: float = 2.5
+@export_range(0.5, 10.0, 0.1) var trap_b_to_window_seconds: float = 5.0
 
 var _body: Player = null
 var _phase: Phase = Phase.TUTORIAL
@@ -59,6 +75,16 @@ var _won_count: int = 0
 ## 已计数的陷阱命中（陷阱节点 → true）："必须两个都踩到"由它保证。
 var _counted_hits: Dictionary = {}
 var _defaults: Dictionary = {}
+## 追逐段计时（真实秒；phase == CHASE 时累计，鬼死定格，重置清零）。
+var _chase_time: float = 0.0
+## 只计"被家丁抓住"的次数（_reset_count 含教学段踩陷阱）。
+var _caught_count: int = 0
+var _finish_shown: bool = false
+var _cam_look: float = 0.0
+var _pulse_t: float = 0.0
+var _vignette: TextureRect = null
+var _window_tween: Tween = null
+var _deny_tween: Tween = null
 
 # 布局结果（世界 x，供 HUD / 传送 / 断言用）。
 var _a_left: float = 0.0
@@ -83,7 +109,11 @@ var _fail_count: int = 0
 @onready var _ground_shape: CollisionShape2D = $Geometry/Ground/GroundShape
 @onready var _floor_visual: Polygon2D = $Geometry/FloorVisual
 @onready var _left_door: StaticBody2D = $Geometry/LeftDoor
+@onready var _left_door_shape: CollisionShape2D = $Geometry/LeftDoor/CollisionShape2D
+@onready var _left_door_visual: Polygon2D = $Geometry/LeftDoor/Visual
 @onready var _right_wall: StaticBody2D = $Geometry/RightWall
+@onready var _window_visual: Polygon2D = $WindowTrigger/Visual
+@onready var _shake = $Camera2D/ScreenShake # 新 class_name，headless 下不标类型
 @onready var _debug_zones: Node2D = $DebugZones
 @onready var _zone_a_overlay: Polygon2D = $DebugZones/ZoneAOverlay
 @onready var _zone_b_overlay: Polygon2D = $DebugZones/ZoneBOverlay
@@ -91,6 +121,8 @@ var _fail_count: int = 0
 @onready var _info: Label = $UI/HudPanel/Rows/InfoLabel
 @onready var _event: Label = $UI/MsgPanel/Rows/EventLabel
 @onready var _energy_bar: ProgressBar = $UI/EnergyPanel/Rows/EnergyBar
+@onready var _energy_panel: PanelContainer = $UI/EnergyPanel
+@onready var _ui_layer: CanvasLayer = $UI
 
 
 func _ready() -> void:
@@ -107,13 +139,18 @@ func _ready() -> void:
 	super._ready()
 	_ghost.set_player(_body)
 	_wire()
+	_build_vignette()
 	_camera.make_current()
 	if DisplayServer.get_name() == "headless":
 		_run_self_test.call_deferred()
 
 
-func _process(_delta: float) -> void:
-	_update_camera()
+func _process(delta: float) -> void:
+	if _phase == Phase.CHASE:
+		_chase_time += delta
+	_update_camera(delta)
+	_update_pressure(delta)
+	_update_finish()
 	_energy_bar.value = WorldTimeManager.get_energy_ratio()
 	match WorldTimeManager.current_state:
 		WorldTimeManager.SlowTimeState.ACTIVE:
@@ -216,15 +253,87 @@ func _build_backdrop(v: float) -> void:
 		sec += 1
 
 
-## 只横向跟人、纵向固定；两端贴边停住。headless 下是 64×64 假视口，数字不可信。
-func _update_camera() -> void:
+## 只横向跟人、纵向固定；两端贴边停住。追逐时向鬼魂方向偏移并略拉远，
+## 让追兵常驻画面边缘（侧卷游戏"回头看"的替代）。
+## headless 下是 64×64 假视口，数字不可信。
+func _update_camera(delta: float) -> void:
 	var view := get_viewport_rect().size
-	var cam_x := _body.global_position.x
-	if _length > view.x:
-		cam_x = clampf(cam_x, view.x * 0.5, _length - view.x * 0.5)
+	var target_look := 0.0
+	var target_zoom := 1.0
+	if _phase == Phase.CHASE and not _ghost.is_dormant() and not _ghost.is_dead():
+		target_look = clampf(
+			(_ghost.global_position.x - _body.global_position.x) * CAM_LOOK_FACTOR,
+			-view.x * CAM_LOOK_MAX_FRAC, view.x * CAM_LOOK_MAX_FRAC)
+		target_zoom = CAM_CHASE_ZOOM
+	_cam_look = lerpf(_cam_look, target_look, minf(delta * 4.0, 1.0))
+	var z := lerpf(_camera.zoom.x, target_zoom, minf(delta * 3.0, 1.0))
+	_camera.zoom = Vector2(z, z)
+	var half_view := view.x * 0.5 / maxf(z, 0.01)
+	var cam_x := _body.global_position.x + _cam_look
+	if _length > half_view * 2.0:
+		cam_x = clampf(cam_x, half_view, _length - half_view)
 	else:
 		cam_x = _length * 0.5
 	_camera.global_position = Vector2(cam_x, -220.0)
+
+
+## 近身压迫：鬼魂逼近时屏幕暗角渐强 + 心跳式脉动（频率随距离升高），
+## 能量条面板同步轻微搏动。正式关里这层对应心跳声/低音。
+func _update_pressure(delta: float) -> void:
+	var intensity := 0.0
+	if _phase == Phase.CHASE and (_ghost.is_chasing() or _ghost.is_stunned()):
+		var gap_sec: float = absf(_ghost.global_position.x - _body.global_position.x) \
+			/ maxf(_body.move_speed, 1.0)
+		if gap_sec < PRESSURE_RANGE_SECONDS:
+			intensity = 1.0 - gap_sec / PRESSURE_RANGE_SECONDS
+	if intensity > 0.0:
+		_pulse_t += delta * (1.5 + 3.5 * intensity) * TAU
+		var pulse := 0.5 + 0.5 * sin(_pulse_t)
+		_vignette.modulate.a = intensity * (
+			VIGNETTE_MAX_ALPHA - 0.17 + 0.17 * pulse)
+		# 面板锚在右上，搏动以右缘中点为支点，向左"鼓"而不是胀出屏幕。
+		_energy_panel.pivot_offset = Vector2(_energy_panel.size.x, _energy_panel.size.y * 0.5)
+		_energy_panel.scale = Vector2.ONE * (1.0 + 0.04 * intensity * pulse)
+	else:
+		_vignette.modulate.a = move_toward(_vignette.modulate.a, 0.0, delta * 2.0)
+		_energy_panel.scale = Vector2.ONE
+
+
+## 收尾检测：反杀成功后走到打开的左门即报完成（一次性）。
+func _update_finish() -> void:
+	if _phase != Phase.GHOST_DEAD or _finish_shown:
+		return
+	if _body.global_position.x < _spawn.position.x + 60.0:
+		_finish_shown = true
+		_show("段落完成——追逐用时 %.1fs，被抓 %d 次。" % [_chase_time, _caught_count])
+
+
+## 代码生成的径向暗角（黑边、中心透明），初始全透明。不进 .tscn：
+## GradientTexture2D 纯代码可建，headless 安全。
+func _build_vignette() -> void:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.52, 1.0])
+	grad.colors = PackedColorArray([Color(0, 0, 0, 0.0), Color(0, 0, 0, 1.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 1.0)
+	tex.width = 256
+	tex.height = 256
+	_vignette = TextureRect.new()
+	_vignette.texture = tex
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.modulate.a = 0.0
+	_ui_layer.add_child(_vignette)
+	_ui_layer.move_child(_vignette, 0)
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+
+
+func _set_door_open(open: bool) -> void:
+	_left_door_shape.set_deferred("disabled", open)
+	_left_door_visual.color = DOOR_COLOR_OPEN if open else DOOR_COLOR_LOCKED
 
 
 # --- 编排接线 -------------------------------------------------------------------
@@ -234,17 +343,49 @@ func _wire() -> void:
 	_trap_b.player_hit.connect(_on_trap_player_hit)
 	_trap_a.ghost_hit.connect(_on_trap_ghost_hit.bind(_trap_a))
 	_trap_b.ghost_hit.connect(_on_trap_ghost_hit.bind(_trap_b))
+	_trap_a.gate_slammed.connect(_on_gate_slammed)
+	_trap_a.ghost_passed_safely.connect(_on_ghost_passed_safely)
 	_ghost.caught_player.connect(_on_player_caught)
 	_ghost.hit_taken.connect(_on_ghost_wounded)
 	_ghost.died.connect(_on_ghost_died)
 	_window.body_entered.connect(_on_window_entered)
+	var ability := _body.get_node_or_null("DreamGapAbility")
+	if ability != null:
+		ability.ability_denied.connect(_on_ability_denied)
+
+
+## 能量未满时按 Shift：能量条闪红——"没反应"必须可读，否则像 bug。
+func _on_ability_denied() -> void:
+	if _deny_tween != null:
+		_deny_tween.kill()
+	_energy_panel.modulate = Color(1.0, 0.45, 0.45)
+	_deny_tween = create_tween()
+	_deny_tween.tween_property(_energy_panel, "modulate", Color.WHITE, 0.3)
+
+
+## 落闸只有在玩家附近才震（1.5 旅行秒内），远处的闸无声落下。
+func _on_gate_slammed() -> void:
+	if absf(_body.global_position.x - _trap_a.global_position.x) \
+			< _body.move_speed * 1.5:
+		_shake.shake(5.0, 0.2)
+
+
+func _on_ghost_passed_safely(_ghost_node) -> void:
+	_show("闸门被你钉住了——它跟着过来了！")
 
 
 func _on_window_entered(body: Node2D) -> void:
 	if not (body is Player) or _phase != Phase.TUTORIAL or _is_resetting:
 		return
 	_phase = Phase.CHASE
+	_chase_time = 0.0
 	_ghost.activate()
+	# 前摇演出：窗户压暗 + 短震，鬼影在这 2 秒里渐显。
+	if _window_tween != null:
+		_window_tween.kill()
+	_window_tween = create_tween()
+	_window_tween.tween_property(_window_visual, "color", WINDOW_COLOR_DARK, 0.4)
+	_shake.shake(7.0, 0.35)
 	_show("家丁的鬼魂从窗户里冒了出来——快往回跑！")
 
 
@@ -255,6 +396,8 @@ func _on_trap_player_hit(_player: Player) -> void:
 func _on_player_caught(_player: Player) -> void:
 	if _is_resetting:
 		return # 鬼魂每帧扫 overlap，黑幕期间会连发
+	_caught_count += 1
+	_shake.shake(10.0, 0.25)
 	_show("被家丁抓住了。")
 	_begin_full_reset()
 
@@ -267,14 +410,17 @@ func _on_trap_ghost_hit(ghost, trap) -> void:
 
 
 func _on_ghost_wounded(remaining_hp: int) -> void:
+	_shake.shake(9.0, 0.3)
 	_show("家丁被陷阱击中，还剩 %d 条命——引去另一个陷阱！" % remaining_hp)
 
 
 func _on_ghost_died() -> void:
 	_phase = Phase.GHOST_DEAD
 	_won_count += 1
+	_shake.shake(14.0, 0.5)
+	_set_door_open(true)
 	chase_won.emit()
-	_show("家丁被陷阱击毙。走廊安静了下来。")
+	_show("家丁被陷阱击毙。走廊安静了下来——左端的门开了。")
 
 
 # --- 黑幕全复位（流程照搬 BacktrackTrap._do_reset()，另加三方复位）------------------
@@ -315,6 +461,13 @@ func _reset_run_state() -> void:
 	_trap_b.reset_trap()
 	_counted_hits.clear()
 	_phase = Phase.TUTORIAL
+	_chase_time = 0.0
+	_finish_shown = false
+	_set_door_open(false)
+	if _window_tween != null:
+		_window_tween.kill()
+		_window_tween = null
+	_window_visual.color = WINDOW_COLOR
 
 
 func _exit_tree() -> void:
@@ -330,6 +483,7 @@ func _hud_rows() -> PackedStringArray:
 	var gap: float = _ghost.global_position.x - _body.global_position.x
 	rows.append("阶段  %s   重置 %d 次   已计命中 %d/2" % [
 		Phase.keys()[_phase], _reset_count, _counted_hits.size()])
+	rows.append("追逐  %.1fs（目标 20–40s）   被抓 %d 次" % [_chase_time, _caught_count])
 	rows.append("神之力  %s   能量 %d%%   剩余 %.2fs / 回充 %.2fs（满充 %.1fs）" % [
 		WorldTimeManager.SlowTimeState.keys()[WorldTimeManager.current_state],
 		roundi(WorldTimeManager.get_energy_ratio() * 100.0),
@@ -496,23 +650,38 @@ func _run_self_test() -> void:
 	_check(crossed and _reset_count == resets and not _is_resetting, "A 开神之力可通过")
 	WorldTimeManager.reset_state()
 
-	# --- 3b 开力"开启"A / 收力恢复原样 / 能量门控 ---
+	# --- 3b 原地冻结（落下的闸不弹开）/ 收力续走 / 能量门控 ---
 	_place(_a_left - 300.0)
 	_trap_a.set_cycle_time(_trap_a.safe_duration + 0.3)
 	_check(_trap_a.is_dangerous(), "预置 A 为危险相位")
+	var t_frozen: float = _trap_a.get_cycle_time()
 	_check(WorldTimeManager.request_slow_time(), "3b request_slow_time 成功")
-	_check(not _trap_a.is_dangerous() and _trap_a.get_cycle_time() < 0.01,
-		"开神之力：A 归位到安全窗起点")
 	await _wait_frames(5)
+	_check(_trap_a.is_dangerous()
+		and is_equal_approx(_trap_a.get_cycle_time(), t_frozen),
+		"开神之力：A 原地冻结，落下的闸不会弹开")
 	WorldTimeManager.stop_slow_time()
-	_check(is_equal_approx(_trap_a.get_cycle_time(), _trap_a.start_offset),
-		"收力后 A 相位恢复原样")
+	await _wait_frames(5)
+	_check(_trap_a.get_cycle_time() > t_frozen + 0.01,
+		"收力后相位从冻结处继续走（不回跳）")
 	_check(WorldTimeManager.current_state == WorldTimeManager.SlowTimeState.COOLDOWN
 		and not WorldTimeManager.request_slow_time(), "能量未满：不可再开")
 	_check(await _until(func() -> bool: return WorldTimeManager.is_slow_time_ready(), 600),
 		"能量回满 → READY")
 	_check(WorldTimeManager.request_slow_time(), "回满后可再开")
 	WorldTimeManager.reset_state()
+
+	# --- 3c 预告拍与落闸沿 ---
+	_trap_a.set_cycle_time(maxf(_trap_a.safe_duration - 0.1, 0.0))
+	_check(_trap_a.is_telegraphing(), "安全窗尾进入预告拍")
+	_trap_a.set_cycle_time(0.0)
+	_check(not _trap_a.is_telegraphing(), "安全窗起点无预告")
+	var slammed := [false]
+	_trap_a.gate_slammed.connect(
+		func() -> void: slammed[0] = true, CONNECT_ONE_SHOT)
+	_trap_a.set_cycle_time(maxf(_trap_a.safe_duration - 0.05, 0.0))
+	await _until(func() -> bool: return slammed[0], 60)
+	_check(slammed[0], "落闸沿发出 gate_slammed")
 
 	# --- 4 陷阱 B：无神之力必重置 ---
 	resets = _reset_count
@@ -579,6 +748,24 @@ func _run_self_test() -> void:
 	_check(absf(ratio - WorldTimeManager.slow_time_scale) < 0.08,
 		"鬼魂吃减速（位移比 %.2f ≈ %.2f）" % [ratio, WorldTimeManager.slow_time_scale])
 
+	# --- 10b 钉闸放鬼：安全窗内钉住 A 时，鬼魂也安全通过且有提示 ---
+	# 原地冻结语义下必须先把相位摆进安全窗再开力——落下时冻住过不了人也过不了鬼。
+	var passed := [false]
+	_trap_a.ghost_passed_safely.connect(
+		func(_g) -> void: passed[0] = true, CONNECT_ONE_SHOT)
+	await _stage(_a_left - 2000.0, _a_right + 150.0)
+	WorldTimeManager.reset_state()
+	_trap_a.set_cycle_time(0.0)
+	_check(WorldTimeManager.request_slow_time(), "10b request_slow_time 成功")
+	var hp_before: int = _ghost.get_hp()
+	var entered := await _until(func() -> bool: return passed[0], 240)
+	_check(entered, "钉闸期间鬼魂安全进入 A（ghost_passed_safely）")
+	_check(_ghost.get_hp() == hp_before, "钉闸通过不掉血")
+	WorldTimeManager.reset_state()
+	# 立刻把鬼魂撤出杀伤区：收力后相位恢复起落，别让它吃到计划外的一击。
+	_ghost.global_position = Vector2(_a_right + 420.0, 0.0)
+	await get_tree().physics_frame
+
 	# --- 8a 鬼踩 B：第一击 + 同陷阱去重 ---
 	await _stage(safe_left, _b_right + 150.0)
 	var first_hit := await _until(func() -> bool: return _ghost.get_hp() == 1, 600)
@@ -599,6 +786,13 @@ func _run_self_test() -> void:
 	_check(await _until(func() -> bool: return _ghost.is_dead(), 600), "鬼踩 A 第二击：死亡")
 	_check(_phase == Phase.GHOST_DEAD, "追逐进入成功态")
 	_check(_won_count >= 1, "chase_won 已发出")
+	await get_tree().physics_frame # 门碰撞走 set_deferred，下一帧生效
+	_check(_left_door_shape.disabled, "反杀后锁门碰撞已撤")
+	_check(_chase_time > 0.0, "追逐计时已累计")
+	# 死亡淡出进行中复位，必须完整还原（tween 杀干净、透明度回满）。
+	_ghost.reset_ghost()
+	_check(_ghost.is_dormant() and not _ghost.visible
+		and is_equal_approx(_ghost.modulate.a, 1.0), "淡出中复位恢复完整")
 
 	# --- 9 被抓全复位 ---
 	_begin_full_reset()
@@ -623,6 +817,9 @@ func _run_self_test() -> void:
 	_check(WorldTimeManager.current_state == WorldTimeManager.SlowTimeState.READY
 		and is_equal_approx(WorldTimeManager.world_time_scale, 1.0), "神之力回 READY / 倍率 1.0")
 	_check(_counted_hits.is_empty(), "命中计数已清空")
+	_check(not _left_door_shape.disabled, "重置后门恢复上锁")
+	_check(is_zero_approx(_chase_time), "重置后追逐计时清零")
+	_check(_vignette != null and is_zero_approx(_vignette.modulate.a), "蛰伏时无暗角")
 
 	print("[TEST:chase] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
 	print("[TEST:chase] MANUAL: 追逐全程时长（目标 20–40s）、被抓判定的宽容手感、")

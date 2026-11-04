@@ -23,9 +23,13 @@ signal ghost_hit(ghost: Area2D)
 @export var zone_height: float = 150.0
 ## 真身尖刺的视觉高度。
 @export var spike_height: float = 46.0
+## 伪装盖的"违和感"动态：轻微呼吸 + 偶发闪变。看破应当是洞察——
+## 给仔细观察的玩家一个不靠撞死也能发现的提示。
+@export var uncanny_flicker: bool = true
 
 var _revealed: bool = false
 var _zone_width: float = 300.0
+var _uncanny_t: float = 0.0
 
 @onready var _dream: DreamAffectedComponent = get_node_or_null("DreamAffected")
 @onready var _shape: CollisionShape2D = $CollisionShape2D
@@ -41,8 +45,9 @@ func _ready() -> void:
 	_apply_visuals()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not _revealed:
+		_update_uncanny(delta)
 		for body in get_overlapping_bodies():
 			if body is Player:
 				player_hit.emit(body)
@@ -89,6 +94,20 @@ func _on_reveal_changed(revealed: bool) -> void:
 func _apply_visuals() -> void:
 	_disguise.visible = not _revealed
 	_true_form.visible = _revealed
+	_disguise.modulate = Color.WHITE
+
+
+## 伪装盖的违和感：缓慢呼吸（alpha 微波动）+ 每隔几秒一次短促闪变。
+## 用真实 delta：伪装态只在神之力未激活时存在，减速与否无关紧要。
+func _update_uncanny(delta: float) -> void:
+	if not uncanny_flicker:
+		return
+	_uncanny_t += delta
+	var breath := 0.92 + 0.08 * sin(_uncanny_t * 2.1)
+	# 每 ~3.7s 一次 0.12s 的闪变（相位取模，无需额外计时器）。
+	if fmod(_uncanny_t, 3.7) < 0.12:
+		breath = 0.72
+	_disguise.modulate.a = breath
 
 
 func _apply_zone_size() -> void:
