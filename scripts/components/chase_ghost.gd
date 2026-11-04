@@ -30,13 +30,19 @@ enum GhostState { DORMANT, EMERGING, CHASING, STUNNED, DEAD }
 @export_range(0.2, 5.0, 0.05) var stun_duration: float = 1.2
 @export_range(1, 5) var max_hp: int = 2
 
+const STUN_TINT := Color(1.0, 0.55, 0.55, 1.0)
+const DEATH_FADE_SECONDS: float = 0.6
+
 var _player: Player = null
 var _state: GhostState = GhostState.DORMANT
 var _hp: int = 2
 var _state_timer: float = 0.0
 var _home_position: Vector2 = Vector2.ZERO
+var _fade_tween: Tween = null
 
 @onready var _dream: DreamAffectedComponent = get_node_or_null("DreamAffected")
+## 表现子节点可选：没有也不影响逻辑（组件保持通用）。
+@onready var _visual: Node2D = get_node_or_null("Visual")
 
 
 func _ready() -> void:
@@ -51,13 +57,24 @@ func _physics_process(delta: float) -> void:
 	match _state:
 		GhostState.EMERGING:
 			_state_timer -= scaled
+			if _visual != null:
+				# 前摇期间渐显 + 轻抖（计时吃减速，开神之力会拉长这段）。
+				_visual.modulate.a = clampf(
+					1.0 - _state_timer / maxf(emerge_duration, 0.001), 0.15, 1.0)
+				_visual.position.x = randf_range(-2.0, 2.0)
 			if _state_timer <= 0.0:
 				_state = GhostState.CHASING
+				_restore_visual()
 				emerged.emit()
 		GhostState.STUNNED:
 			_state_timer -= scaled
+			if _visual != null:
+				# 硬直抽搐 + 泛红。
+				_visual.position = Vector2(randf_range(-4.0, 4.0), randf_range(-3.0, 3.0))
+				_visual.modulate = STUN_TINT
 			if _state_timer <= 0.0:
 				_state = GhostState.CHASING
+				_restore_visual()
 		GhostState.CHASING:
 			_chase(scaled)
 		_:
@@ -100,6 +117,8 @@ func activate() -> void:
 		return
 	_state = GhostState.EMERGING
 	_state_timer = emerge_duration
+	if _visual != null:
+		_visual.modulate.a = 0.15
 	visible = true
 
 
@@ -111,8 +130,11 @@ func take_trap_hit() -> void:
 	_hp -= 1
 	if _hp <= 0:
 		_state = GhostState.DEAD
-		visible = false
 		died.emit()
+		# 消散淡出（真实时间）。状态与 died 时机不变，纯表现延后。
+		_fade_tween = create_tween()
+		_fade_tween.tween_property(self, "modulate:a", 0.0, DEATH_FADE_SECONDS)
+		_fade_tween.tween_callback(func() -> void: visible = false)
 	else:
 		_state = GhostState.STUNNED
 		_state_timer = stun_duration
@@ -121,11 +143,23 @@ func take_trap_hit() -> void:
 
 ## 回"家"、回蛰伏、回满血。黑幕全复位时由编排方调用。
 func reset_ghost() -> void:
+	if _fade_tween != null:
+		_fade_tween.kill()
+		_fade_tween = null
 	global_position = _home_position
 	_state = GhostState.DORMANT
 	_hp = max_hp
 	_state_timer = 0.0
+	modulate.a = 1.0
+	_restore_visual()
 	visible = false
+
+
+func _restore_visual() -> void:
+	if _visual == null:
+		return
+	_visual.position = Vector2.ZERO
+	_visual.modulate = Color.WHITE
 
 
 # --- 状态查询（HUD / 测试用；不暴露枚举，避开 headless 全局类名扫描问题）-----------

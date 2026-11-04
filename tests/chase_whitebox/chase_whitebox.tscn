@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3 uid="uid://dskeqb3d4f6m3"]
+[gd_scene load_steps=17 format=3 uid="uid://dskeqb3d4f6m3"]
 
 [ext_resource type="Script" uid="uid://po0wvvj1p1c8" path="res://tests/chase_whitebox/chase_whitebox.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://bb7knkq22q8l5" path="res://scripts/components/illusion_hazard.gd" id="5"]
 [ext_resource type="Script" uid="uid://ccdaj2wx2634k" path="res://scripts/components/chase_ghost.gd" id="6"]
 [ext_resource type="Script" uid="uid://bkfcts3bdhee5" path="res://scripts/components/dream_affected_component.gd" id="7"]
+[ext_resource type="Script" uid="uid://dxog53cbmpe1b" path="res://scripts/components/screen_shake.gd" id="8"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape_1"]
 size = Vector2(2000, 400)
@@ -145,6 +146,9 @@ polygon = PackedVector2Array(-45, -310, 45, -310, 45, -110, -45, -110)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 
+[node name="ScreenShake" type="Node" parent="Camera2D"]
+script = ExtResource("8")
+
 [node name="DebugZones" type="Node2D" parent="."]
 visible = false
 
@@ -175,16 +179,20 @@ text = "…"
 [node name="HintLabel" type="Label" parent="UI/HudPanel/Rows"]
 modulate = Color(1, 1, 1, 0.62)
 layout_mode = 2
-text = "A/D 走  按住 Shift 神之力（松开即收；能量满才能开，早收省电）
+text = "A/D 走  按住 Shift 神之力（机关原地冻结；松开即收，能量满才能开，没满按下会闪红）
 [ ] 鬼魂速度比  - = A 周期  9 0 A 安全窗  , . 硬直时长  5 6 能量回充时长
 G 强制追逐  K 鬼魂复位  R 黑幕全复位  1 参数复位  2/3/4 传送 出生/B 前/窗前
 H 隐藏 HUD  F1 杀伤区着色"
 
 [node name="EnergyPanel" type="PanelContainer" parent="UI"]
-offset_left = 16.0
-offset_top = 240.0
-offset_right = 336.0
-offset_bottom = 282.0
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -346.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 54.0
+grow_horizontal = 0
 theme_override_styles/panel = SubResource("HudStyle_1")
 
 [node name="Rows" type="HBoxContainer" parent="UI/EnergyPanel"]

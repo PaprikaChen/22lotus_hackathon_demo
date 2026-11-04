@@ -13,6 +13,9 @@ extends Node
 
 signal ability_started
 signal ability_ended
+## Pressed while not READY (energy still recharging). UI listens here to make
+## the "energy must be full" rule visible — a silent no-op reads as a bug.
+signal ability_denied
 signal cooldown_started
 signal cooldown_finished
 signal cooldown_changed(current: float, maximum: float)
@@ -23,7 +26,15 @@ signal duration_changed(current: float, maximum: float)
 ## energy runs out).
 @export var action_name: StringName = &"slow_time"
 
+## Release debounce (physics frames). Windows synthesizes fake Shift key-up
+## events around auto-repeated extended keys (held arrow keys), which can show
+## up as a one-frame "release" mid-hold; a real release lasting this many
+## frames is required before the ability is stopped. Adds ~16ms of release
+## latency, imperceptible next to the 0.25x world time.
+const RELEASE_DEBOUNCE_FRAMES: int = 2
+
 var _held: bool = false
+var _released_frames: int = 0
 var _last_state: int = WorldTimeManager.SlowTimeState.READY
 
 
@@ -42,11 +53,17 @@ func _physics_process(_delta: float) -> void:
 	# input lock on purpose: stop_slow_time() is a safe no-op unless ACTIVE,
 	# and a lock that lands mid-hold must not leave the ability stuck on.
 	var pressed := Input.is_action_pressed(action_name)
-	if pressed and not _held and not _is_player_input_locked():
-		WorldTimeManager.request_slow_time()
-	elif not pressed and _held:
-		WorldTimeManager.stop_slow_time()
-	_held = pressed
+	if pressed:
+		_released_frames = 0
+		if not _held and not _is_player_input_locked():
+			if not WorldTimeManager.request_slow_time():
+				ability_denied.emit()
+		_held = true
+	else:
+		_released_frames += 1
+		if _held and _released_frames >= RELEASE_DEBOUNCE_FRAMES:
+			WorldTimeManager.stop_slow_time()
+			_held = false
 
 
 # --- Public API -------------------------------------------------------------
