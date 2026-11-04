@@ -36,6 +36,8 @@ const SAVE_VERSION: int = 2
 ## player would materialise half a body above where it was saved (and over a
 ## pit, fall somewhere else entirely).
 const LEGACY_CENTRE_ORIGIN_OFFSET_Y: float = 24.0
+const TEMP_SUFFIX: String = ".tmp"
+const BACKUP_SUFFIX: String = ".bak"
 
 ## Every valid save file must contain these keys.
 ## NEVER add new fields here — that would invalidate existing saves.
@@ -192,6 +194,12 @@ func delete_save(slot_id: int) -> bool:
 		return false
 	if not save_exists(slot_id):
 		return false
+	# 辅助文件不能留在删除后的槽位旁边，否则下次扫描时可能把一次中断写入的
+	# 备份恢复成“删不掉的存档”。先清辅助文件；失败时保留正式档并返回失败。
+	if not _remove_if_exists(_slot_path(slot_id) + TEMP_SUFFIX) \
+			or not _remove_if_exists(_slot_path(slot_id) + BACKUP_SUFFIX):
+		push_error("SaveManager: failed to clean auxiliary files for slot %d" % slot_id)
+		return false
 	var err := DirAccess.remove_absolute(_slot_path(slot_id))
 	if err != OK:
 		push_error("SaveManager: failed to delete slot %d (err %d)" % [slot_id, err])
@@ -205,7 +213,9 @@ func delete_save(slot_id: int) -> bool:
 func save_exists(slot_id: int) -> bool:
 	if not _is_valid_slot(slot_id):
 		return false
-	return FileAccess.file_exists(_slot_path(slot_id))
+	var path := _slot_path(slot_id)
+	_recover_interrupted_write(path)
+	return FileAccess.file_exists(path)
 
 
 ## Returns a small display-friendly dictionary. Never throws.
@@ -236,6 +246,7 @@ func get_save_summary(slot_id: int) -> Dictionary:
 ## 读一个全局存储。文件不存在或损坏时返回 {}，永不抛错。
 func read_global(store_name: String) -> Dictionary:
 	var path := _global_path(store_name)
+	_recover_interrupted_write(path)
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -312,7 +323,9 @@ func _write_file(slot_id: int, data: Dictionary) -> bool:
 ## 安全写入：先写 .tmp 再替换正式文件，写失败不破坏已有文件。
 ## 存档槽和全局存储共用这一条路径。
 func _write_json_safely(path: String, data: Dictionary) -> bool:
-	var tmp_path := path + ".tmp"
+	_recover_interrupted_write(path)
+	var tmp_path := path + TEMP_SUFFIX
+	var backup_path := path + BACKUP_SUFFIX
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		push_error("SaveManager: cannot open %s for writing (err %d)" % [
@@ -320,19 +333,53 @@ func _write_json_safely(path: String, data: Dictionary) -> bool:
 		return false
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
-	# Windows rename fails onto an existing target; the temp file is already
-	# complete and valid at this point, so removing the old file first is safe.
-	if FileAccess.file_exists(path):
-		var rm_err := DirAccess.remove_absolute(path)
-		if rm_err != OK:
-			push_error("SaveManager: cannot replace %s (err %d)" % [path, rm_err])
+	# Windows 不能把临时文件直接 rename 到已存在的目标。先把旧档原子移动成
+	# 备份，再提交临时文件；提交失败就把备份移回。这样任何失败路径都至少
+	# 留有正式档或 .bak，下一次读取还能自动恢复。
+	var had_existing := FileAccess.file_exists(path)
+	if had_existing:
+		var backup_err := DirAccess.rename_absolute(path, backup_path)
+		if backup_err != OK:
+			push_error("SaveManager: cannot stage backup %s -> %s (err %d)" % [
+				path, backup_path, backup_err])
 			return false
 	var mv_err := DirAccess.rename_absolute(tmp_path, path)
 	if mv_err != OK:
 		push_error("SaveManager: cannot rename %s -> %s (err %d)" % [
 			tmp_path, path, mv_err])
+		if had_existing:
+			var rollback_err := DirAccess.rename_absolute(backup_path, path)
+			if rollback_err != OK:
+				push_error("SaveManager: rollback remains at %s (err %d)" % [
+					backup_path, rollback_err])
 		return false
+	if had_existing and not _remove_if_exists(backup_path):
+		# 新档已经成功提交；遗留备份只占空间，不影响读取。下次访问会清理。
+		push_warning("SaveManager: committed %s but could not remove stale backup %s" % [
+			path, backup_path])
 	return true
+
+
+## 恢复进程被强制关闭在“旧档已移到 .bak、临时档尚未提交”的窗口。
+## 正式文件存在时它永远是权威版本，旁边的 .bak 只是上次提交后的残留。
+func _recover_interrupted_write(path: String) -> void:
+	var backup_path := path + BACKUP_SUFFIX
+	if not FileAccess.file_exists(backup_path):
+		return
+	if FileAccess.file_exists(path):
+		if not _remove_if_exists(backup_path):
+			push_warning("SaveManager: cannot remove stale backup %s" % backup_path)
+		return
+	var err := DirAccess.rename_absolute(backup_path, path)
+	if err != OK:
+		push_error("SaveManager: cannot recover interrupted write %s -> %s (err %d)" % [
+			backup_path, path, err])
+
+
+func _remove_if_exists(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return true
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## Reads, parses, validates and normalizes a slot file with NO session
@@ -343,6 +390,7 @@ func _read_validated(slot_id: int) -> Dictionary:
 		push_error("SaveManager: invalid slot id %d" % slot_id)
 		return {}
 	var path := _slot_path(slot_id)
+	_recover_interrupted_write(path)
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)

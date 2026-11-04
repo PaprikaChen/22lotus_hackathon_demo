@@ -34,6 +34,7 @@ const LOCK_SOURCE := &"rotary_lock"
 @export var lock_center_path: NodePath = ^"Root/LockCenter"
 @export var close_button_path: NodePath = ^"Root/CloseButton"
 @export var unlock_button_path: NodePath = ^"Root/UnlockButton"
+@export var skip_button_path: NodePath = ^"Root/SkipButton"
 @export var hint_label_path: NodePath = ^"Root/HintLabel"
 @export_group("Text")
 ## 顺序错误时的提示。次数错误**不出提示**（设计要求），所以只有这一条。
@@ -66,6 +67,7 @@ var _dragging_ring: RotaryLockRing = null
 ## 点「解锁」时拿它和 `InnerGateLockConfig.SOLUTION` 比。
 var _input_log: Array[Dictionary] = []
 var _unlock_button: BaseButton = null
+var _skip_button: BaseButton = null
 ## 界面里那句默认提示，出过错误提示之后要还原回去。
 var _default_hint: String = ""
 
@@ -87,6 +89,10 @@ func _ready() -> void:
 	_unlock_button = get_node_or_null(unlock_button_path) as BaseButton
 	if _unlock_button != null:
 		_unlock_button.pressed.connect(try_unlock)
+	_skip_button = get_node_or_null(skip_button_path) as BaseButton
+	if _skip_button != null:
+		_skip_button.pressed.connect(skip_puzzle)
+		_skip_button.visible = false
 	if _hint != null:
 		_default_hint = _hint.text
 	_reset_progress()
@@ -158,6 +164,7 @@ func open() -> void:
 	visible = true
 	_reset_progress()
 	_set_unlock_button_enabled(true)
+	_set_skip_button_visible(true)
 	for ring in _rings:
 		ring.set_input_locked(false)
 	if _player != null and _player.has_method("lock_input"):
@@ -174,6 +181,7 @@ func close() -> void:
 	_end_drag(true)
 	_is_open = false
 	visible = false
+	_set_skip_button_visible(false)
 	get_tree().paused = _was_paused
 	if _player != null and _player.has_method("unlock_input"):
 		_player.unlock_input(LOCK_SOURCE)
@@ -187,6 +195,7 @@ func set_solved(value: bool) -> void:
 		ring.set_input_locked(value)
 	# 开过的锁不能再提交一次。
 	_set_unlock_button_enabled(not value)
+	_set_skip_button_visible(false)
 
 
 # --- 输入 ---------------------------------------------------------------------
@@ -304,6 +313,15 @@ func try_unlock() -> void:
 	_on_solved()
 
 
+## 辅助入口：不伪造输入序列，直接进入与正确答案完全相同的成功链路。
+## UI 仍然只发 solved；门、Flag 与切场景继续由 StoryDirector 决定。
+func skip_puzzle() -> void:
+	if not _is_open or _is_solved or _is_finishing:
+		return
+	_end_drag(true)
+	_on_solved()
+
+
 ## 顺序：记下的阶段序列必须和谜底的层序列**逐个一致**（长度也要一致）。
 ## 换层之后回头拨会多出一个阶段，因此天然被判成顺序错。
 func _is_order_correct() -> bool:
@@ -374,6 +392,12 @@ func _set_unlock_button_enabled(enabled: bool) -> void:
 		_unlock_button.visible = enabled
 
 
+func _set_skip_button_visible(value: bool) -> void:
+	if _skip_button != null:
+		_skip_button.visible = value and not _is_solved and not _is_finishing
+		_skip_button.disabled = not _skip_button.visible
+
+
 func _on_solved() -> void:
 	_is_solved = true
 	_is_finishing = true
@@ -381,6 +405,7 @@ func _on_solved() -> void:
 		ring.set_input_locked(true)
 	# 开锁成功后按钮收起，防止重复提交。
 	_set_unlock_button_enabled(false)
+	_set_skip_button_visible(false)
 	_play(_unlock_player)
 	if _hint != null:
 		_hint.text = "锁芯落下了。"

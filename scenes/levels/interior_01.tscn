@@ -1,4 +1,4 @@
-[gd_scene load_steps=53 format=3 uid="uid://b0bgx1fq0mdtw"]
+[gd_scene load_steps=56 format=3 uid="uid://b0bgx1fq0mdtw"]
 
 [ext_resource type="Script" uid="uid://bm6616met14v0" path="res://scenes/levels/interior_01.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -72,6 +72,42 @@ size = Vector2(108, 77)
 
 [sub_resource type="RectangleShape2D" id="Item5Shape"]
 size = Vector2(58, 129)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_hover"]
+bg_color = Color(1, 0.7, 0.12, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.95, 0.62, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_pressed"]
+bg_color = Color(0.72, 0.36, 0.04, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.28, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_normal"]
+bg_color = Color(0.92, 0.55, 0.08, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.86, 0.36, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [sub_resource type="Gradient" id="CandleLightGradient"]
 offsets = PackedFloat32Array(0, 0.72, 0.88, 1)
@@ -374,7 +410,42 @@ group_path = NodePath("..")
 items = Array[NodePath]([NodePath("../Item1"), NodePath("../Item2"), NodePath("../Item3"), NodePath("../Item4"), NodePath("../Item5")])
 select_sound_path = NodePath("../SelectSound")
 player_path = NodePath("../../Player")
+skip_button_path = NodePath("../../ShelfPuzzleSkipUI/Root/SkipButton")
 flag_to_set = &"interior_01.shelf_puzzle_solved"
+
+[node name="ShelfPuzzleSkipUI" type="CanvasLayer" parent="."]
+layer = 70
+
+[node name="Root" type="Control" parent="ShelfPuzzleSkipUI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SkipButton" type="Button" parent="ShelfPuzzleSkipUI/Root"]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -92.0
+offset_right = -40.0
+offset_bottom = -40.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_hover_color = Color(0.08, 0.04, 0, 1)
+theme_override_colors/font_color = Color(0.12, 0.07, 0.01, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.92, 0.72, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/focus = SubResource("StyleBoxFlat_skip_hover")
+theme_override_styles/hover = SubResource("StyleBoxFlat_skip_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skip_pressed")
+theme_override_styles/normal = SubResource("StyleBoxFlat_skip_normal")
+text = "跳过谜题"
 
 [node name="Player" parent="." instance=ExtResource("2")]
 scale = Vector2(1.5, 1.5)

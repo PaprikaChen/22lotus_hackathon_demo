@@ -12,6 +12,8 @@ extends Node2D
 
 const TEST_SLOT: int = 3
 const SLOT_PATH: String = "user://save_slot_3.json"
+const BACKUP_PATH: String = SLOT_PATH + ".bak"
+const TEMP_PATH: String = SLOT_PATH + ".tmp"
 
 var _pass_count: int = 0
 var _fail_count: int = 0
@@ -107,6 +109,16 @@ func _run_self_test() -> void:
 	# Saving over the corrupt file recovers the slot (temp-file write path).
 	_check(SaveManager.save_game(TEST_SLOT, legacy), "save_game over corrupt file succeeds")
 	_check(not SaveManager.load_game(TEST_SLOT).is_empty(), "slot readable again after resave")
+	_check(not FileAccess.file_exists(BACKUP_PATH), "successful save removes transaction backup")
+
+	# Simulate a process dying after the old file was moved aside but before the
+	# temporary file became the new official save. The next read must restore it.
+	var interrupt_err := DirAccess.rename_absolute(SLOT_PATH, BACKUP_PATH)
+	_check(interrupt_err == OK, "can simulate interrupted atomic commit")
+	var recovered := SaveManager.load_game(TEST_SLOT)
+	_check(not recovered.is_empty(), "load recovers save left only as .bak")
+	_check(FileAccess.file_exists(SLOT_PATH) and not FileAccess.file_exists(BACKUP_PATH),
+		"recovery restores official path and consumes backup")
 
 	# Loading must clear an active DreamGap.
 	WorldTimeManager.request_slow_time()
@@ -137,6 +149,10 @@ func _restore_slot() -> void:
 	WorldTimeManager.reset_state()
 	SaveManager.current_slot = -1
 	SaveManager.current_save = {}
+	if FileAccess.file_exists(BACKUP_PATH):
+		DirAccess.remove_absolute(BACKUP_PATH)
+	if FileAccess.file_exists(TEMP_PATH):
+		DirAccess.remove_absolute(TEMP_PATH)
 	if _had_backup:
 		_write_raw(_backup_text)
 	elif FileAccess.file_exists(SLOT_PATH):

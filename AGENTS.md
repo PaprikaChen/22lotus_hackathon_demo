@@ -123,6 +123,8 @@
     **逐档输入序列**（层 / 方向 / 档数），不是最终角度。换正式美术只需给
     ring 的 `visual_texture` 挂图，旋转逻辑不动；音效是两个独立
     AudioStreamPlayer（`detent_sfx` / `unlock_sfx`，**当前无素材，安全静默**）。
+    界面右下角有高亮“跳过谜题”；点击后必须复用正常成功链路发 `solved`，
+    仍由 Director 写 Flag 和切关，UI 不得自行改剧情状态。
   - 门本身仍是 `LevelExit`：`required_flag` = `courtyard_01.inner_gate_unlocked`，
     锁着时按 E 走基类的 blocked 路径 → Director 接 `interaction_blocked`
     弹锁界面；`solved` → Director 写 Flag（**唯一写它的地方**）→
@@ -156,7 +158,8 @@
   `choice_text_interactable.gd`（多选调查点，发 `choice_requested`）、
   `animated_text_interactable.gd`（TextInteractable + 局部摇摆 / 附图）、
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
-  **答案是 Inspector 里的数组顺序，不要写进代码**）。
+  **答案是 Inspector 里的数组顺序，不要写进代码**；正式架子谜题启动后右下角
+  显示高亮“跳过谜题”，复用 `_complete()` 写原 Flag、恢复玩家并发 `solved`）。
 - 演出件（`scripts/ui/`，全部只管画面：不锁玩家、不写 Flag、不切场景，
   编排权在 Director）。层号是硬约定，新增前先想清楚该压在谁上面：
   `FrameBars`(50，影院黑边，@tool) → `DialogueBox`(60) →
