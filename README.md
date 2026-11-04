@@ -189,7 +189,7 @@ res://
 | `move_left` / `move_right` | A/← 、D/→ | 横向移动 |
 | `move_up` / `move_down` | W/↑ 、S/↓ | 仅 `DEPTH_2_5D` 关卡读取 |
 | `jump` | Space | 仅 `SIDE_SCROLL` |
-| `slow_time` | Shift | DreamGap，再按一次提前结束 |
+| `slow_time` | Shift | DreamGap，按住维持、松开提前结束 |
 | `interact` | E | 交互 |
 | `open_memory_box` | Tab | 梦奁 |
 | 暂停 / 关闭 | Esc（`ui_cancel`） | 暂停菜单、关闭叠层 |

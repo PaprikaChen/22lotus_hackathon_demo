@@ -6,8 +6,8 @@ extends LevelBase
 ## Automated on start ([TEST:dreamgap] lines): activation, repeat-press no-op,
 ## measured slow ratio vs an unaffected object, reveal on/off, duration end,
 ## cooldown gate, cooldown recovery, reset_state() safety.
-## Manual: Shift key (slow_time) toggle feel, player speed unchanged by eye,
-## pause-and-resume timing.
+## Manual: Shift key (slow_time) hold-to-maintain feel (release ends early),
+## player speed unchanged by eye, pause-and-resume timing.
 
 @onready var _status: Label = $UI/StatusLabel
 @onready var _spinner_affected: Node2D = $World/SpinnerAffected
@@ -87,6 +87,6 @@ func _run_self_test() -> void:
 	_check(not _reveal_only.visible, "reset_state() restores reveal visuals")
 
 	print("[TEST:dreamgap] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
-	print("[TEST:dreamgap] MANUAL: player-speed-by-eye, Shift-key toggle, pause/resume timing, UI unaffected.")
+	print("[TEST:dreamgap] MANUAL: player-speed-by-eye, Shift hold/release feel, pause/resume timing, UI unaffected.")
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(_fail_count)

@@ -4,8 +4,9 @@ extends Node2D
 ##
 ## 危险性是**相位的二值函数**：周期开头 `safe_duration` 秒闸门抬起（安全），
 ## 其余时间落下（致命）。杀伤区宽度 > 玩家在安全窗内能走过的距离时，
-## 自然状态下无论何时进入都必死；神之力把闸"钉住"（子节点 `DreamAffected`
-## 的 `custom_time_scale = 0.0`，激活时相位完全冻结）才开得出通过窗口。
+## 自然状态下无论何时进入都必死；神之力**开启**它——激活瞬间相位归位到
+## 安全窗起点并冻结（子节点 `DreamAffected` 的 `custom_time_scale = 0.0`），
+## 结束后相位回初始值恢复起落，所以每次开力都是一个确定性的通过窗口。
 ##
 ## 命中后果不归它管：玩家命中发 `player_hit`、鬼魂命中发 `ghost_hit`，
 ## 重置 / 扣血 / 去重全部由编排方（白盒房脚本 / 将来的 StoryDirector）决定。
@@ -46,6 +47,11 @@ func _ready() -> void:
 	_cycle_t = fposmod(start_offset, cycle_period)
 	_apply_zone_size()
 	_gate.position.y = 0.0 if is_dangerous() else -gate_raise_height
+	# 神之力"开启"陷阱：激活瞬间相位归位到安全窗起点并钉住（表现同步瞬到位，
+	# 所见即判定——冻结期间 scaled delta 为 0，闸门自己动不了）；结束后相位
+	# 回初始值、恢复正常起落，每次开力都是确定性的通过窗口。
+	WorldTimeManager.slow_time_started.connect(_on_slow_time_started)
+	WorldTimeManager.slow_time_ended.connect(_on_slow_time_ended)
 
 
 func _physics_process(delta: float) -> void:
@@ -92,6 +98,16 @@ func get_zone_width() -> float:
 
 
 # --- 内部 ---------------------------------------------------------------------
+
+func _on_slow_time_started() -> void:
+	_cycle_t = 0.0
+	_gate.position.y = -gate_raise_height
+	_gate.color = GATE_COLOR_SAFE
+
+
+func _on_slow_time_ended() -> void:
+	reset_trap()
+
 
 func _apply_zone_size() -> void:
 	var rect := _zone_shape.shape as RectangleShape2D
