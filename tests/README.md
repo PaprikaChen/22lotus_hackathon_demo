@@ -47,4 +47,15 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
   方块（甲/乙/丙）和一扇 `helpers/test_memory_door.gd` 的方块门——门槛是
   “持有信物 乙”，丙在门后，用来验证门真的挡路。
 
+- `chase_whitebox/chase_whitebox.tscn` — 走廊追逐战白盒验证房（调参台，
+  不是关卡）：教学段向右用神之力过两个陷阱（A `PeriodicHazard` 周期石闸，
+  减速冻结开窗口；B `IllusionHazard` 幻象贴片，显形后可过），右端窗户触发
+  家丁鬼魂（`ChaseGhost`，速度为玩家的比例倍率、吃减速）追逐，往左回跑把
+  它引进两个陷阱反杀（HP=2，同一陷阱只计一次）。被抓/教学段踩陷阱 → 黑幕
+  重置回最左端，鬼魂/陷阱/神之力全复位。编排全在房间脚本（正式关里归
+  StoryDirector）。布局用"旅行秒"导出，自动随 `move_speed` 换算像素。
+  手动：A/D 走，Shift 神之力；调参键见 HUD（鬼魂速度比/闸门周期/安全窗/
+  硬直、传送、F1 杀伤区着色）。headless 跑 `[TEST:chase]` 40 条断言后
+  自动退出。注意：测试里玩家采样点必须落在陷阱杀伤区之外。
+
 Never test these base systems inside real story levels.
