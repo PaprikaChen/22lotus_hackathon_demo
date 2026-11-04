@@ -30,6 +30,10 @@ signal left_gate_opened
 @export var fixed_y: float = 324.0
 ## 0 = 硬跟随。轻微平滑（0.08~0.15）走动更舒服，但贴边会多半帧才停。
 @export var smoothing_seconds: float = 0.0
+## 演出用的横向注视偏移（世界 px），加在目标 x 上。追逐段把它推向追兵方向，
+## 让威胁常驻画面边缘。平滑与归零由调用方自己管；limit 仍然兜底钳制画面，
+## 所以贴边行为不受影响。
+var look_offset_x: float = 0.0
 
 @export_group("Gate")
 ## ≥ 0 时开局把左边界额外收窄到这个世界 x：画面最左侧就停在这里，
@@ -67,7 +71,7 @@ func _process(_delta: float) -> void:
 	if _target == null:
 		return
 	# 只管把相机放到人身上；越界由 limit_* 负责，这里不 clamp。
-	position.x = _target.global_position.x
+	position.x = _target.global_position.x + look_offset_x
 	position.y = _target.global_position.y if follow_y else fixed_y
 	_update_left_gate_latch()
 

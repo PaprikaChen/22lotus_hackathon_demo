@@ -155,6 +155,16 @@
     （`interior_02.gd`，换幕是关卡机制不是剧情）。数值全在
     `scripts/globals/shadow_play_config.gd`；十幕贴图用 String 路径 +
     `CACHE_MODE_IGNORE` 逐幕加载 / 释放，**不要改成 preload**。
+  - `hallway_chase`（游廊追逐，骨架，2026-11-03，章节位置未定）：机制与
+    编排从 `tests/chase_whitebox/` 移植进 `hallway_chase.gd`（继承
+    CourtyardLevel；追逐相位流转是关卡机制不是剧情）。布局用"旅行秒"
+    导出 × move_speed 运行时换算；相机边界由布局喂 `world_bounds`
+    （没有整幅长卷可推）；栏杆前景 hallway2（3768×1080，世界宽约 2261）
+    按段自动平铺盖满全长。墙面 / 闸门 / 幻象盖 / 鬼魂 / 窗 / 门仍是灰盒，
+    出口去向未定——鬼死只开左门报完成，不挂 LevelExit。追逐的相机注视
+    偏移走 `FollowCamera2D.look_offset_x`（演出钩子，变量不是导出；
+    limit 仍兜底钳制贴边）。回归：`tests/test_hallway_chase.gd`
+    （接线冒烟；机制全量断言仍在白盒，不在正式关里重复）。
 - 新增的交互物与解谜组件（都在 `scripts/components/`）：
   `passage_gate.gd`（PassageGate，交互一次清掉挡路障碍，发 `cleared`）、
   `choice_text_interactable.gd`（多选调查点，发 `choice_requested`）、
@@ -163,8 +173,13 @@
   比例导出、HP/硬直/死亡状态机、group `chase_ghost`，挂 DreamAffected 吃
   减速；命中去重与被抓后果归编排方）、
   `periodic_hazard.gd`（PeriodicHazard：周期石闸杀伤区，危险性=相位二值
-  函数；神之力激活瞬间相位归位到安全窗并冻结（DreamAffected
-  `custom_time_scale=0`），结束后相位回初值——每次开力都是确定性窗口）、
+  函数；神之力**原地冻结**它——相位按下时在哪就停在哪（全靠 DreamAffected
+  `custom_time_scale=0`，组件不接 slow_time 信号改相位），安全窗内冻住
+  才过得去，收力后从冻结处继续起落、刻意不回跳（防"落闸时松手白捡开门"）；
+  落闸前 `telegraph_duration` 预告拍；信号 `gate_slammed`（落闸沿）、
+  `ghost_passed_safely`（钉闸期间鬼魂安全进区，"开门也开给了鬼"反馈））、
+  `screen_shake.gd`（ScreenShake：挂 Camera2D 下的震屏组件，
+  `shake(强度px, 时长)`，只写 offset 不碰 position，真实 delta 衰减）、
   `illusion_hazard.gd`（IllusionHazard：幻象杀伤区，VISUAL_REVEAL +
   `auto_apply_reveal=false` 换脸式显形，显形时对玩家无害、对鬼魂恒杀伤）、
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
@@ -325,9 +340,12 @@ InteractionDetector 的交互键）都用 `Input.is_action_pressed()` + 手动
   它内部基于 WorldTimeManager，不是第二套时间系统。旧对象
   （moving_platform / test_enemy）直连 manager，保留不强迁。
 - 玩家侧 `DreamGapAbility` 组件只负责输入、激活/提前结束请求和 UI 信号
-  （`ability_started/ended`、`cooldown_*`、`duration_changed`）。持续时间
-  与冷却的状态机**留在 WorldTimeManager**（充当 DreamGapManager 角色），
-  不要把计时逻辑搬进能力组件或玩家脚本。能力 UI 一律监听 DreamGapAbility。
+  （`ability_started/ended`、`ability_denied`（按下但能量未满，UI 拿去做
+  可见反馈——静默 no-op 看起来像 bug）、`cooldown_*`、`duration_changed`）。
+  持续时间与冷却的状态机**留在 WorldTimeManager**（充当 DreamGapManager
+  角色），不要把计时逻辑搬进能力组件或玩家脚本。能力 UI 一律监听
+  DreamGapAbility。松开判定带 2 物理帧防抖（Windows 对按住的扩展键自动
+  重复时会合成假 Shift 抬键事件，一帧假松开不该收招）。
 - 场景切换、玩家死亡、读档、返回主菜单时不得残留 ACTIVE 状态：调用
   `WorldTimeManager.reset_state()`。LevelBase `_ready` 和
   `SaveManager.load_game()` 已自动调用；不走 LevelBase 的旧场景或自定义

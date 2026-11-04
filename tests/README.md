@@ -49,13 +49,25 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
 
 - `chase_whitebox/chase_whitebox.tscn` — 走廊追逐战白盒验证房（调参台，
   不是关卡）：教学段向右用神之力过两个陷阱（A `PeriodicHazard` 周期石闸，
-  减速冻结开窗口；B `IllusionHazard` 幻象贴片，显形后可过），右端窗户触发
+  神之力原地冻结——要在安全窗内钉住才过得去；B `IllusionHazard` 幻象贴片，
+  显形后可过），右端窗户触发
   家丁鬼魂（`ChaseGhost`，速度为玩家的比例倍率、吃减速）追逐，往左回跑把
   它引进两个陷阱反杀（HP=2，同一陷阱只计一次）。被抓/教学段踩陷阱 → 黑幕
   重置回最左端，鬼魂/陷阱/神之力全复位。编排全在房间脚本（正式关里归
   StoryDirector）。布局用"旅行秒"导出，自动随 `move_speed` 换算像素。
-  手动：A/D 走，Shift 神之力；调参键见 HUD（鬼魂速度比/闸门周期/安全窗/
-  硬直、传送、F1 杀伤区着色）。headless 跑 `[TEST:chase]` 40 条断言后
-  自动退出。注意：测试里玩家采样点必须落在陷阱杀伤区之外。
+  手动：A/D 走，按住 Shift 神之力（能量满才能开、松开即收）；调参键见
+  HUD（鬼魂速度比/闸门周期/安全窗/硬直/能量回充、传送、F1 杀伤区着色）。
+  演出层：闸门落下前预告拍、幻象盖违和感呼吸、鬼魂渐显/抽搐/消散、
+  追逐时相机后视偏移 + 近身暗角心跳、命中震屏（`ScreenShake`）；
+  反杀成功左端锁门打开，走到门口报"段落完成 + 追逐用时/被抓次数"。
+  钉住闸门时鬼魂也会安全通过（有提示消息）——及时松手是技巧点。
+  headless 跑 `[TEST:chase]` 全量断言后自动退出。注意：测试里玩家采样点
+  必须落在陷阱杀伤区之外；玩家与鬼魂瞬移就位要分两帧（见 `_stage()`）。
+
+- `test_hallway_chase.tscn` — 游廊追逐正式关
+  （`scenes/levels/hallway_chase.tscn`）的接线冒烟测试：布局次序、相机
+  边界、栏杆平铺覆盖全长、窗户触发、击杀去重、开门收尾、黑幕全复位。
+  机制全量断言在 chase_whitebox，这里不重复。开窗运行 = 直接加载关卡
+  当观察房。
 
 Never test these base systems inside real story levels.

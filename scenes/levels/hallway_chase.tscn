@@ -1,0 +1,229 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
+[ext_resource type="Script" uid="uid://crcswhbbr6st2" path="res://scripts/components/periodic_hazard.gd" id="4"]
+[ext_resource type="Script" uid="uid://bb7knkq22q8l5" path="res://scripts/components/illusion_hazard.gd" id="5"]
+[ext_resource type="Script" uid="uid://ccdaj2wx2634k" path="res://scripts/components/chase_ghost.gd" id="6"]
+[ext_resource type="Script" uid="uid://bkfcts3bdhee5" path="res://scripts/components/dream_affected_component.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/components/screen_shake.gd" id="8"]
+[ext_resource type="Script" uid="uid://djupnfgw52n8a" path="res://scripts/components/follow_camera.gd" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/ui/frame_bars.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://c6xp5gugdegtg" path="res://scenes/ui/dialogue_box.tscn" id="11"]
+[ext_resource type="Texture2D" uid="uid://cs7km0shav0st" path="res://assets/art/backgrounds/front/hallway2.png" id="12"]
+[ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="13"]
+
+[sub_resource type="RectangleShape2D" id="GroundShape_1"]
+size = Vector2(2000, 200)
+
+[sub_resource type="RectangleShape2D" id="LeftDoorShape_1"]
+size = Vector2(60, 400)
+
+[sub_resource type="RectangleShape2D" id="RightWallShape_1"]
+size = Vector2(60, 400)
+
+[sub_resource type="RectangleShape2D" id="ZoneShapeA_1"]
+size = Vector2(300, 150)
+
+[sub_resource type="RectangleShape2D" id="ZoneShapeB_1"]
+size = Vector2(300, 150)
+
+[sub_resource type="RectangleShape2D" id="GhostShape_1"]
+size = Vector2(36, 150)
+
+[sub_resource type="RectangleShape2D" id="WindowShape_1"]
+size = Vector2(120, 320)
+
+[sub_resource type="StyleBoxFlat" id="HudStyle_1"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 0.66)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="HallwayChase" type="Node2D"]
+script = ExtResource("1")
+dialogue_box_path = NodePath("DialogueBox")
+level_id = &"hallway_chase"
+player_can_jump = false
+player_path = NodePath("Player")
+spawn_point_path = NodePath("SpawnPoint")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+
+[node name="Background" type="Node2D" parent="."]
+
+[node name="Wall" type="Node2D" parent="Background"]
+z_index = -1
+
+[node name="FrontParallax" type="Parallax2D" parent="Background"]
+z_index = 1
+scroll_scale = Vector2(1.005, 1)
+
+[node name="Railing" type="Sprite2D" parent="Background/FrontParallax"]
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("12")
+centered = false
+script = ExtResource("13")
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="FloorVisual" type="Polygon2D" parent="Geometry"]
+color = Color(0.16, 0.14, 0.13, 1)
+
+[node name="Ground" type="StaticBody2D" parent="Geometry"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/Ground"]
+shape = SubResource("GroundShape_1")
+
+[node name="LeftDoor" type="StaticBody2D" parent="Geometry"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/LeftDoor"]
+position = Vector2(0, -200)
+shape = SubResource("LeftDoorShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Geometry/LeftDoor"]
+color = Color(0.3, 0.18, 0.14, 1)
+polygon = PackedVector2Array(-30, -380, 30, -380, 30, 0, -30, 0)
+
+[node name="RightWall" type="StaticBody2D" parent="Geometry"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/RightWall"]
+position = Vector2(0, -200)
+shape = SubResource("RightWallShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Geometry/RightWall"]
+color = Color(0.22, 0.2, 0.2, 1)
+polygon = PackedVector2Array(-30, -380, 30, -380, 30, 0, -30, 0)
+
+[node name="TrapA" type="Node2D" parent="."]
+script = ExtResource("4")
+
+[node name="KillZone" type="Area2D" parent="TrapA"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TrapA/KillZone"]
+position = Vector2(0, -75)
+shape = SubResource("ZoneShapeA_1")
+
+[node name="GateVisual" type="Polygon2D" parent="TrapA"]
+color = Color(0.55, 0.55, 0.6, 1)
+
+[node name="DreamAffected" type="Node" parent="TrapA"]
+script = ExtResource("7")
+custom_time_scale = 0.0
+
+[node name="TrapB" type="Area2D" parent="."]
+script = ExtResource("5")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TrapB"]
+position = Vector2(0, -75)
+shape = SubResource("ZoneShapeB_1")
+
+[node name="DisguiseVisual" type="Polygon2D" parent="TrapB"]
+color = Color(0.4, 0.34, 0.3, 1)
+
+[node name="TrueFormVisual" type="Polygon2D" parent="TrapB"]
+visible = false
+color = Color(0.72, 0.2, 0.22, 1)
+
+[node name="DreamAffected" type="Node" parent="TrapB"]
+script = ExtResource("7")
+effect_type = 1
+auto_apply_reveal = false
+
+[node name="Ghost" type="Area2D" parent="."]
+script = ExtResource("6")
+emerge_duration = 2.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ghost"]
+position = Vector2(0, -75)
+shape = SubResource("GhostShape_1")
+
+[node name="Visual" type="Polygon2D" parent="Ghost"]
+color = Color(0.74, 0.78, 0.88, 0.85)
+polygon = PackedVector2Array(-22, -160, 22, -160, 22, 0, -22, 0)
+
+[node name="DreamAffected" type="Node" parent="Ghost"]
+script = ExtResource("7")
+
+[node name="WindowTrigger" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WindowTrigger"]
+position = Vector2(0, -160)
+shape = SubResource("WindowShape_1")
+
+[node name="Visual" type="Polygon2D" parent="WindowTrigger"]
+color = Color(0.45, 0.55, 0.75, 0.9)
+polygon = PackedVector2Array(-45, -310, 45, -310, 45, -110, -45, -110)
+
+[node name="Player" parent="." instance=ExtResource("2")]
+move_speed = 300.0
+
+[node name="FollowCamera2D" type="Camera2D" parent="."]
+script = ExtResource("9")
+target_path = NodePath("../Player")
+world_bounds = Rect2(0, 0, 3100, 648)
+
+[node name="ScreenShake" type="Node" parent="FollowCamera2D"]
+script = ExtResource("8")
+
+[node name="ScreenFade" parent="." instance=ExtResource("3")]
+
+[node name="FrameBars" parent="." instance=ExtResource("10")]
+
+[node name="DialogueBox" parent="." instance=ExtResource("11")]
+player_path = NodePath("../Player")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="EnergyPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -346.0
+offset_top = 102.0
+offset_right = -16.0
+offset_bottom = 144.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("HudStyle_1")
+
+[node name="Rows" type="HBoxContainer" parent="UI/EnergyPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TagLabel" type="Label" parent="UI/EnergyPanel/Rows"]
+layout_mode = 2
+text = "神之力"
+
+[node name="EnergyBar" type="ProgressBar" parent="UI/EnergyPanel/Rows"]
+custom_minimum_size = Vector2(200, 16)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.001
+value = 1.0
+show_percentage = false
+
+[node name="MsgPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -154.0
+offset_right = 760.0
+offset_bottom = -106.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("HudStyle_1")
+
+[node name="Rows" type="VBoxContainer" parent="UI/MsgPanel"]
+layout_mode = 2
+
+[node name="EventLabel" type="Label" parent="UI/MsgPanel/Rows"]
+modulate = Color(1, 0.94, 0.7, 1)
+layout_mode = 2
+text = " "
