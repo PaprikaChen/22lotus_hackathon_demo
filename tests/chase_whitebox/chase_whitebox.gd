@@ -43,8 +43,11 @@ const GHOST_HOME_OFFSET: float = 60.0
 @export_range(0.5, 10.0, 0.1) var spawn_to_trap_a_seconds: float = 2.0
 ## 必须 > 陷阱 A 的安全窗（否则无神之力也能冲过去）、< DreamGap 持续 3s。
 @export_range(0.2, 5.0, 0.1) var trap_a_width_seconds: float = 1.0
-## 必须 ≥ DreamGap 满持续 3s + 冷却 2s，教学段才不会顶着冷却撞 B。
-@export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 5.0
+## 下限约束：A 宽 + 本间距 > DreamGap 持续 3s（一次激活盖不住两个陷阱）。
+## 3.0s 时（满充 4s 的能量模型下）：用约 1s 过 A 就松开 Shift 提前收招，
+## 回充 ≈ 1.3s，走到 B 前能量已满；把 3s 放空的玩家要等满充 4s，
+## 在 B 前罚站——教会"省着用、早收招"。
+@export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 3.0
 @export_range(0.1, 3.0, 0.05) var trap_b_width_seconds: float = 0.4
 @export_range(0.5, 10.0, 0.1) var trap_b_to_window_seconds: float = 2.5
 
@@ -69,6 +72,7 @@ var _pass_count: int = 0
 var _fail_count: int = 0
 
 # 组件引用刻意不标类型（headless 全局类名扫描问题，见文件头）。
+@onready var _backdrop: Node2D = $Backdrop
 @onready var _trap_a = $TrapA
 @onready var _trap_b = $TrapB
 @onready var _ghost = $Ghost
@@ -86,6 +90,7 @@ var _fail_count: int = 0
 @onready var _hud: PanelContainer = $UI/HudPanel
 @onready var _info: Label = $UI/HudPanel/Rows/InfoLabel
 @onready var _event: Label = $UI/MsgPanel/Rows/EventLabel
+@onready var _energy_bar: ProgressBar = $UI/EnergyPanel/Rows/EnergyBar
 
 
 func _ready() -> void:
@@ -95,6 +100,7 @@ func _ready() -> void:
 		"cycle_period": _trap_a.cycle_period,
 		"safe_duration": _trap_a.safe_duration,
 		"stun_duration": _ghost.stun_duration,
+		"cooldown_duration": WorldTimeManager.cooldown_duration,
 	}
 	# 布局必须先算好：LevelBase._ready() 会按 SpawnPoint 的位置放人。
 	_apply_layout()
@@ -108,6 +114,14 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_camera()
+	_energy_bar.value = WorldTimeManager.get_energy_ratio()
+	match WorldTimeManager.current_state:
+		WorldTimeManager.SlowTimeState.ACTIVE:
+			_energy_bar.modulate = Color(0.6, 0.9, 1.0)
+		WorldTimeManager.SlowTimeState.COOLDOWN:
+			_energy_bar.modulate = Color(0.55, 0.55, 0.6)
+		_:
+			_energy_bar.modulate = Color(0.95, 0.85, 0.5)
 	if _hud.visible:
 		_info.text = "\n".join(_hud_rows())
 
@@ -149,6 +163,57 @@ func _apply_layout() -> void:
 		Vector2(_b_left, -150.0), Vector2(_b_right, -150.0),
 		Vector2(_b_right, 0.0), Vector2(_b_left, 0.0),
 	])
+	_build_backdrop(v)
+
+
+## 走廊背景参照物（纯视觉，随布局生成）：交替色墙板给移动反馈，
+## 每 1 旅行秒一根立柱 + 序号方便报位置，一条腰线作横向基准。
+func _build_backdrop(v: float) -> void:
+	const WALL_TOP := -520.0
+	for child in _backdrop.get_children():
+		child.queue_free()
+	# 交替墙板（每 0.5 旅行秒一块）。
+	var panel_w: float = v * 0.5
+	var x := 0.0
+	var i := 0
+	while x < _length:
+		var panel := Polygon2D.new()
+		panel.color = Color(0.10, 0.085, 0.08) if i % 2 == 0 else Color(0.135, 0.115, 0.105)
+		var w: float = minf(panel_w, _length - x)
+		panel.polygon = PackedVector2Array([
+			Vector2(x, WALL_TOP), Vector2(x + w, WALL_TOP),
+			Vector2(x + w, 0.0), Vector2(x, 0.0),
+		])
+		_backdrop.add_child(panel)
+		x += panel_w
+		i += 1
+	# 腰线。
+	var dado := Polygon2D.new()
+	dado.color = Color(0.175, 0.15, 0.135)
+	dado.polygon = PackedVector2Array([
+		Vector2(0.0, -168.0), Vector2(_length, -168.0),
+		Vector2(_length, -152.0), Vector2(0.0, -152.0),
+	])
+	_backdrop.add_child(dado)
+	# 立柱 + 序号（从出生点起每 1 旅行秒）。
+	var sec := 1
+	var px: float = _spawn.position.x + v
+	while px < _length - 120.0:
+		var column := Polygon2D.new()
+		column.color = Color(0.205, 0.17, 0.15)
+		column.polygon = PackedVector2Array([
+			Vector2(px - 22.0, WALL_TOP), Vector2(px + 22.0, WALL_TOP),
+			Vector2(px + 22.0, 0.0), Vector2(px - 22.0, 0.0),
+		])
+		_backdrop.add_child(column)
+		var tag := Label.new()
+		tag.text = str(sec)
+		tag.position = Vector2(px - 40.0, WALL_TOP + 14.0)
+		tag.add_theme_font_size_override(&"font_size", 56)
+		tag.modulate = Color(1.0, 1.0, 1.0, 0.35)
+		_backdrop.add_child(tag)
+		px += v
+		sec += 1
 
 
 ## 只横向跟人、纵向固定；两端贴边停住。headless 下是 64×64 假视口，数字不可信。
@@ -265,10 +330,12 @@ func _hud_rows() -> PackedStringArray:
 	var gap: float = _ghost.global_position.x - _body.global_position.x
 	rows.append("阶段  %s   重置 %d 次   已计命中 %d/2" % [
 		Phase.keys()[_phase], _reset_count, _counted_hits.size()])
-	rows.append("神之力  %s   剩余 %.2fs / 冷却 %.2fs" % [
+	rows.append("神之力  %s   能量 %d%%   剩余 %.2fs / 回充 %.2fs（满充 %.1fs）" % [
 		WorldTimeManager.SlowTimeState.keys()[WorldTimeManager.current_state],
+		roundi(WorldTimeManager.get_energy_ratio() * 100.0),
 		WorldTimeManager.get_active_time_remaining(),
-		WorldTimeManager.get_cooldown_time_remaining()])
+		WorldTimeManager.get_cooldown_time_remaining(),
+		WorldTimeManager.cooldown_duration])
 	rows.append("玩家  x=%d   进度 %d%%" % [
 		int(_body.global_position.x),
 		roundi(_body.global_position.x / maxf(_length, 1.0) * 100.0)])
@@ -317,6 +384,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ghost.stun_duration = maxf(0.2, _ghost.stun_duration - 0.2)
 		KEY_PERIOD:
 			_ghost.stun_duration += 0.2
+		KEY_5:
+			WorldTimeManager.cooldown_duration = maxf(0.5, WorldTimeManager.cooldown_duration - 0.5)
+		KEY_6:
+			WorldTimeManager.cooldown_duration = minf(10.0, WorldTimeManager.cooldown_duration + 0.5)
 		KEY_G:
 			if _phase == Phase.TUTORIAL and not _is_resetting:
 				_phase = Phase.CHASE
@@ -332,6 +403,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_trap_a.cycle_period = _defaults["cycle_period"]
 			_trap_a.safe_duration = _defaults["safe_duration"]
 			_ghost.stun_duration = _defaults["stun_duration"]
+			WorldTimeManager.cooldown_duration = _defaults["cooldown_duration"]
 		KEY_2:
 			_place(_spawn.position.x)
 		KEY_3:
@@ -350,6 +422,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _place(x: float) -> void:
 	_body.global_position = Vector2(x, 0.0)
 	_body.velocity = Vector2.ZERO
+
+
+## 玩家与鬼魂分两帧就位。若同一帧互换位置，物理服务器可能用"鬼魂的新变换 +
+## 玩家尚未同步的旧变换"配出一次幽灵 overlap——鬼魂恰好瞬移到玩家上一帧
+## 站的坐标时会被判成"抓住"，触发黑幕重置拖垮后续断言（实测踩过）。
+func _stage(player_x: float, ghost_x: float) -> void:
+	_place(player_x)
+	await get_tree().physics_frame
+	_ghost.global_position = Vector2(ghost_x, 0.0)
+	await get_tree().physics_frame
 
 
 # --- headless 自动断言 -----------------------------------------------------------
@@ -414,6 +496,24 @@ func _run_self_test() -> void:
 	_check(crossed and _reset_count == resets and not _is_resetting, "A 开神之力可通过")
 	WorldTimeManager.reset_state()
 
+	# --- 3b 开力"开启"A / 收力恢复原样 / 能量门控 ---
+	_place(_a_left - 300.0)
+	_trap_a.set_cycle_time(_trap_a.safe_duration + 0.3)
+	_check(_trap_a.is_dangerous(), "预置 A 为危险相位")
+	_check(WorldTimeManager.request_slow_time(), "3b request_slow_time 成功")
+	_check(not _trap_a.is_dangerous() and _trap_a.get_cycle_time() < 0.01,
+		"开神之力：A 归位到安全窗起点")
+	await _wait_frames(5)
+	WorldTimeManager.stop_slow_time()
+	_check(is_equal_approx(_trap_a.get_cycle_time(), _trap_a.start_offset),
+		"收力后 A 相位恢复原样")
+	_check(WorldTimeManager.current_state == WorldTimeManager.SlowTimeState.COOLDOWN
+		and not WorldTimeManager.request_slow_time(), "能量未满：不可再开")
+	_check(await _until(func() -> bool: return WorldTimeManager.is_slow_time_ready(), 600),
+		"能量回满 → READY")
+	_check(WorldTimeManager.request_slow_time(), "回满后可再开")
+	WorldTimeManager.reset_state()
+
 	# --- 4 陷阱 B：无神之力必重置 ---
 	resets = _reset_count
 	_place(_b_left - 100.0)
@@ -447,29 +547,24 @@ func _run_self_test() -> void:
 	var triggered := await _until(func() -> bool: return _phase == Phase.CHASE, 240)
 	Input.action_release(&"move_right")
 	_check(triggered, "到窗触发追逐")
-	_place(_length * 0.5 - 3000.0) # 立刻拉远，避免冒出后原地被抓
+	# 采样锚点一律取两陷阱之间的安全带（随布局缩放，永不落进杀伤区）。
+	var safe_left: float = _a_right + 300.0
+	var safe_right: float = _b_left - 300.0
+	_place((safe_left + safe_right) * 0.5) # 立刻拉远，避免冒出后原地被抓
 	_check(await _until(func() -> bool: return _ghost.is_chasing(), 240), "冒出后进入追击")
 
 	# --- 7 追击方向 ---
-	var mid := _length * 0.5
-	_ghost.global_position = Vector2(mid, 0.0)
-	_place(mid - 3000.0)
-	await get_tree().physics_frame
+	await _stage(safe_left, safe_right)
 	var gx: float = _ghost.global_position.x
 	await _wait_frames(5)
 	_check(_ghost.global_position.x < gx, "追击朝左逼近玩家")
-	_ghost.global_position = Vector2(mid, 0.0)
-	_place(mid + 3000.0)
-	await get_tree().physics_frame
+	await _stage(safe_right, safe_left)
 	gx = _ghost.global_position.x
 	await _wait_frames(5)
 	_check(_ghost.global_position.x > gx, "玩家在右侧时追击转向")
 
 	# --- 10 鬼魂吃减速 ---
-	# 注意玩家采样点必须落在两陷阱之间的安全地带（mid-4000 会站进 A 的杀伤区）。
-	_ghost.global_position = Vector2(mid, 0.0)
-	_place(mid - 3000.0)
-	await get_tree().physics_frame
+	await _stage(safe_left, safe_right)
 	var x0: float = _ghost.global_position.x
 	await _wait_frames(12)
 	var d_normal := absf(_ghost.global_position.x - x0)
@@ -485,9 +580,7 @@ func _run_self_test() -> void:
 		"鬼魂吃减速（位移比 %.2f ≈ %.2f）" % [ratio, WorldTimeManager.slow_time_scale])
 
 	# --- 8a 鬼踩 B：第一击 + 同陷阱去重 ---
-	_place(_b_left - 2500.0)
-	_ghost.global_position = Vector2(_b_right + 150.0, 0.0)
-	await get_tree().physics_frame
+	await _stage(safe_left, _b_right + 150.0)
 	var first_hit := await _until(func() -> bool: return _ghost.get_hp() == 1, 600)
 	if not first_hit:
 		print("[LAB:chase] DEBUG 8a 超时 鬼=%s hp=%d x=%.0f 玩家 x=%.0f" % [
@@ -501,8 +594,7 @@ func _run_self_test() -> void:
 	_check(_ghost.get_hp() == 1, "同一陷阱重踩不再扣血")
 
 	# --- 8b 鬼踩 A：第二击死亡 ---
-	_place(_a_left - 2500.0)
-	_ghost.global_position = Vector2(_a_right + 150.0, 0.0)
+	await _stage(_spawn.position.x + 200.0, _a_right + 150.0)
 	_trap_a.set_cycle_time(_trap_a.safe_duration + 0.05)
 	_check(await _until(func() -> bool: return _ghost.is_dead(), 600), "鬼踩 A 第二击：死亡")
 	_check(_phase == Phase.GHOST_DEAD, "追逐进入成功态")

@@ -19,8 +19,13 @@ enum SlowTimeState { READY, ACTIVE, COOLDOWN }
 
 @export var slow_time_scale: float = 0.25
 @export var max_slow_duration: float = 3.0
-@export var cooldown_duration: float = 2.0
+## 能量条从空回充到满所需的真实秒数。能量必须**回满**（READY）才能再次
+## 激活；提前收招省下的能量按比例缩短回充时间。
+@export var cooldown_duration: float = 4.0
 
+## 能量 0..1：ACTIVE 按 max_slow_duration 放电，COOLDOWN 按 cooldown_duration
+## 回充；READY 恒等于 1。UI 的恢复条直接读 get_energy_ratio()。
+var energy: float = 1.0
 var world_time_scale: float = 1.0
 var current_state: SlowTimeState = SlowTimeState.READY
 var remaining_active_time: float = 0.0
@@ -31,26 +36,28 @@ func _process(delta: float) -> void:
 	# delta is real time (Engine.time_scale is never touched).
 	match current_state:
 		SlowTimeState.ACTIVE:
-			remaining_active_time = maxf(0.0, remaining_active_time - delta)
+			energy = maxf(0.0, energy - delta / max_slow_duration)
+			remaining_active_time = energy * max_slow_duration
 			slow_time_energy_changed.emit(remaining_active_time, 0.0)
-			if remaining_active_time <= 0.0:
+			if energy <= 0.0:
 				_enter_cooldown()
 		SlowTimeState.COOLDOWN:
-			remaining_cooldown_time = maxf(0.0, remaining_cooldown_time - delta)
+			energy = minf(1.0, energy + delta / cooldown_duration)
+			remaining_cooldown_time = (1.0 - energy) * cooldown_duration
 			slow_time_energy_changed.emit(0.0, remaining_cooldown_time)
-			if remaining_cooldown_time <= 0.0:
+			if energy >= 1.0:
 				_set_state(SlowTimeState.READY)
 				slow_time_energy_changed.emit(0.0, 0.0)
 
 
 # --- Public API -------------------------------------------------------------
 
-## Start the ability. Returns false if not currently READY (e.g. on cooldown),
+## Start the ability. Returns false if not currently READY (e.g. recharging),
 ## which makes repeated key presses safe — they simply no-op.
 func request_slow_time() -> bool:
 	if current_state != SlowTimeState.READY:
 		return false
-	remaining_active_time = max_slow_duration
+	remaining_active_time = energy * max_slow_duration
 	world_time_scale = slow_time_scale
 	_set_state(SlowTimeState.ACTIVE)
 	slow_time_started.emit()
@@ -85,12 +92,18 @@ func get_cooldown_time_remaining() -> float:
 	return remaining_cooldown_time
 
 
+## 能量比例 0..1（恢复条 UI 用）。READY 恒为 1。
+func get_energy_ratio() -> float:
+	return energy
+
+
 ## Hard reset to READY with world_time_scale = 1.0. Call on load-game, scene
 ## change, player death or return-to-menu so no ACTIVE/COOLDOWN state leaks
 ## across those boundaries. Emits slow_time_ended if the ability was active
 ## so visual listeners restore themselves.
 func reset_state() -> void:
 	var was_active := current_state == SlowTimeState.ACTIVE
+	energy = 1.0
 	world_time_scale = 1.0
 	remaining_active_time = 0.0
 	remaining_cooldown_time = 0.0
@@ -105,7 +118,7 @@ func reset_state() -> void:
 func _enter_cooldown() -> void:
 	world_time_scale = 1.0
 	remaining_active_time = 0.0
-	remaining_cooldown_time = cooldown_duration
+	remaining_cooldown_time = (1.0 - energy) * cooldown_duration
 	_set_state(SlowTimeState.COOLDOWN)
 	slow_time_ended.emit()
 	slow_time_energy_changed.emit(0.0, remaining_cooldown_time)

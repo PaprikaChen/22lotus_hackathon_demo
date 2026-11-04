@@ -163,7 +163,8 @@
   比例导出、HP/硬直/死亡状态机、group `chase_ghost`，挂 DreamAffected 吃
   减速；命中去重与被抓后果归编排方）、
   `periodic_hazard.gd`（PeriodicHazard：周期石闸杀伤区，危险性=相位二值
-  函数，DreamAffected `custom_time_scale=0` 实现"时停冻结开窗口"）、
+  函数；神之力激活瞬间相位归位到安全窗并冻结（DreamAffected
+  `custom_time_scale=0`），结束后相位回初值——每次开力都是确定性窗口）、
   `illusion_hazard.gd`（IllusionHazard：幻象杀伤区，VISUAL_REVEAL +
   `auto_apply_reveal=false` 换脸式显形，显形时对玩家无害、对鬼魂恒杀伤）、
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
@@ -299,8 +300,12 @@ InteractionDetector 的交互键）都用 `Input.is_action_pressed()` + 手动
   `WorldTimeManager.get_scaled_delta(delta)` 主动拉取缩放后的 delta。
   这是唯一的接入方式，天然保证 UI、存档、暂停菜单、玩家不受影响
   （它们不调用它就不受影响）。
-- 状态机：`READY → ACTIVE → COOLDOWN → READY`，持续时间和冷却用真实
+- 状态机：`READY → ACTIVE → COOLDOWN → READY`，持续时间和回充用真实
   时间在 `_process` 中计算，无额外 Timer 节点。
+- 能量模型：`energy` 0..1（`get_energy_ratio()` 供恢复条 UI 读取）。
+  ACTIVE 按 `max_slow_duration` 放电，提前收招保留剩余能量；COOLDOWN 按
+  `cooldown_duration`（空→满的满充秒数）回充，**回满才回 READY**——
+  能量不满不能再次激活。`reset_state()` 直接回满。
 - 防重复激活已内建：`request_slow_time()` 非 READY 时返回 false。
 - 已有 Signal（表现层只允许通过这些监听，禁止反向耦合）：
   `slow_time_started`、`slow_time_ended`、

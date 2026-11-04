@@ -459,7 +459,8 @@ Interactable / Cutscene / StoryNPC / DialogueBox
 
 ```
 WorldTimeManager  READY → ACTIVE → COOLDOWN → READY
-     持续 3s / 冷却 2s，都用真实 delta 在 _process 里算，无 Timer 节点
+     能量 0..1：持续 3s 放空 / 满充 4s 回满（提前收招省多少补多少），
+     回满才 READY；都用真实 delta 在 _process 里算，无 Timer 节点
         │
         │  世界对象每帧自己来拿：
         └── platform/enemy: WorldTimeManager.get_scaled_delta(delta)
@@ -565,8 +566,8 @@ SaveSlotMenu(mode="load") → load_game(slot)
    ├─ world_time_scale = 0.25，state = ACTIVE
    ├─ signal slow_time_started → CanvasModulate 变蓝 / 各 DreamAffectedComponent
    └─ 平台与敌人下一帧拉到的 scaled delta 变成 1/4，玩家不变
-3 秒后（或再按一次）→ _enter_cooldown() → 倍率回 1.0，state = COOLDOWN
-2 秒后 → READY
+能量放空（或松开 Shift 提前收招）→ _enter_cooldown() → 倍率回 1.0，state = COOLDOWN
+能量按满充 4s 的速率回充，回满 → READY（用得越少回得越快）
 ```
 
 ---

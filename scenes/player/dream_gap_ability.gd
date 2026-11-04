@@ -18,8 +18,9 @@ signal cooldown_finished
 signal cooldown_changed(current: float, maximum: float)
 signal duration_changed(current: float, maximum: float)
 
-## Input action polled for activation (press to start, press again to end
-## early — not hold-to-maintain).
+## Input action polled for activation (hold-to-maintain: press starts the
+## ability, releasing the key ends it early; it also ends by itself when
+## energy runs out).
 @export var action_name: StringName = &"slow_time"
 
 var _held: bool = false
@@ -35,11 +36,16 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# Rising edge from is_action_pressed() (same convention as player.gd, so
+	# Edges from is_action_pressed() (same convention as player.gd, so
 	# injected/held input in automated tests drives the identical path).
+	# Rising edge starts, falling edge stops. The release path ignores the
+	# input lock on purpose: stop_slow_time() is a safe no-op unless ACTIVE,
+	# and a lock that lands mid-hold must not leave the ability stuck on.
 	var pressed := Input.is_action_pressed(action_name)
 	if pressed and not _held and not _is_player_input_locked():
-		toggle()
+		WorldTimeManager.request_slow_time()
+	elif not pressed and _held:
+		WorldTimeManager.stop_slow_time()
 	_held = pressed
 
 
@@ -80,8 +86,10 @@ func _on_ended() -> void:
 func _on_state_changed(new_state: int) -> void:
 	if new_state == WorldTimeManager.SlowTimeState.COOLDOWN:
 		cooldown_started.emit()
+		# 能量模型下回充起点取决于剩余能量（提前收招 → 回充更短）。
 		cooldown_changed.emit(
-			WorldTimeManager.cooldown_duration, WorldTimeManager.cooldown_duration)
+			WorldTimeManager.get_cooldown_time_remaining(),
+			WorldTimeManager.cooldown_duration)
 	elif (new_state == WorldTimeManager.SlowTimeState.READY
 			and _last_state == WorldTimeManager.SlowTimeState.COOLDOWN):
 		cooldown_finished.emit()
