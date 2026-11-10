@@ -16,7 +16,6 @@ var _level = null
 var _body = null
 var _pass_count := 0
 var _fail_count := 0
-var _turn_count := 0
 
 
 func _ready() -> void:
@@ -198,55 +197,7 @@ func _run_self_test() -> void:
 	_check(absf(ghost.global_position.y - _level.get_floor_y_at(ghost.global_position.x)) < 0.5,
 		"家丁贴着起伏的地面飘")
 
-	# --- 3. 击杀链：两个陷阱各计一次，同陷阱去重；河里硬直更久 ---
-	_level._on_trap_ghost_hit(ghost, trap_b)
-	_check(ghost.get_hp() == 1, "第一次命中扣到 1 HP")
-	_level._on_trap_ghost_hit(ghost, trap_b)
-	_check(ghost.get_hp() == 1, "同一陷阱第二次命中被去重")
-	await _wait_frames(int(ghost.stun_duration * 60.0) + 15)
-	_check(ghost.is_stunned(), "河里的硬直比普通硬直长（%.1fs > %.1fs）"
-		% [trap_b.ghost_stun_seconds, ghost.stun_duration])
-	var recovered: bool = await _until(ghost.is_chasing, 300)
-	_check(recovered, "硬直结束恢复追击")
-	_level._on_trap_ghost_hit(ghost, trap_a)
-	_check(ghost.is_dead(), "另一陷阱命中后死亡")
-	_check(_level._phase == 2, "切到鬼死阶段")
-	await _wait_frames(2) # set_deferred 落地
-	_check(door_shape.disabled, "鬼死后左门碰撞解除")
-	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
-	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
-		"鬼死后河平静下来：石头留下、水不再致命")
-	var traps_gone: bool = await _until(func() -> bool: return not trap_a.visible, 120)
-	_check(traps_gone, "鬼死后闸门淡出消失")
-	_check(_level._is_resetting, "鬼死后进入吓晕黑屏")
-	var wake_x: float = _level._window_x - _level.CHASE_RETRY_OFFSET
-	var arrived: bool = await _until(
-		func() -> bool: return absf(_body.global_position.x - wake_x) < 2.0, 600)
-	_check(arrived, "吓晕后回到右端窗前")
-	_turn_count = 0
-	_body.direction_changed.connect(_on_body_turned)
-	var woke: bool = await _until(func() -> bool: return not _level._is_resetting, 900)
-	_body.direction_changed.disconnect(_on_body_turned)
-	_check(woke, "吓晕后醒来")
-	_check(_turn_count >= 3, "醒来后左右张望（转身 %d 次）" % _turn_count)
-	_check(absf(_body.global_position.x - wake_x) < 80.0, "张望只挪几步，仍在窗前")
-	_check(_level._phase == 2 and ghost.is_dead(), "醒来后仍是家丁已死")
-	_check(dialogue.is_showing() and dialogue.get_current_text() == _level.WAKE_LINE
-		and dialogue._speaker_label.text == _level.WAKE_SPEAKER,
-		"醒来由丽娘说出是不是做梦")
-	_check(not _body.get_input_lock_sources().has(_level.LOCK_SOURCE), "醒来后关卡锁已还")
-	dialogue.hide_box()
-
-	# --- 4. 收尾：走回门口报完成 ---
-	_place(_level._spawn.position.x)
-	var finished: bool = await _until(func() -> bool: return _level._finish_shown)
-	_check(finished, "走到门口报段落完成")
-	_level._on_trap_player_hit(_body, trap_a)
-	await _wait_frames(2)
-	_check(not _level._is_resetting and _level._phase == 2 and door_shape.disabled,
-		"家丁死后踩陷阱不再复位")
-
-	# --- 5. 黑幕全复位 ---
+	# --- 3. 黑幕全复位 ---
 	_level._begin_full_reset()
 	await _level.run_reset
 	await _wait_frames(2)
@@ -259,10 +210,9 @@ func _run_self_test() -> void:
 		and not trap_b.is_crossable(), "复位后两个陷阱恢复")
 	_check(absf(_body.global_position.x - _level._spawn.position.x) < 2.0,
 		"复位后玩家回出生点")
-	_check(not _level._finish_shown and is_zero_approx(_level._chase_time),
-		"复位清掉完成标记与计时")
+	_check(is_zero_approx(_level._chase_time), "复位清掉追逐计时")
 
-	# --- 6. 追逐中被抓：窗前重开 ---
+	# --- 4. 追逐中被抓：窗前重开 ---
 	var retry_x: float = _level._window_x - _level.CHASE_RETRY_OFFSET
 	_place(_level._window_x - 10.0)
 	triggered = await _until(func() -> bool: return _level._phase == 1)
@@ -284,7 +234,7 @@ func _run_self_test() -> void:
 	_check(_level._counted_hits.is_empty(), "重开清空陷阱命中去重")
 	_check(_level._caught_count == caught_before + 1, "被抓次数加一")
 
-	# --- 7. 追逐中踩陷阱：同样窗前重开 ---
+	# --- 5. 追逐中踩陷阱：同样窗前重开 ---
 	var caught_after: int = _level._caught_count
 	_level._on_trap_player_hit(_body, trap_b)
 	await _level.run_reset
@@ -293,7 +243,7 @@ func _run_self_test() -> void:
 	_check(absf(_body.global_position.x - retry_x) < 2.0, "追逐中踩陷阱后在窗前重开")
 	_check(_level._caught_count == caught_after, "踩陷阱不计入被抓次数")
 
-	# --- 8. 教学段踩陷阱：回最左端 ---
+	# --- 6. 教学段踩陷阱：回最左端 ---
 	_level._begin_full_reset()
 	await _level.run_reset
 	await _wait_frames(2)
@@ -305,39 +255,62 @@ func _run_self_test() -> void:
 	_check(absf(_body.global_position.x - _level._spawn.position.x) < 2.0,
 		"教学段踩陷阱后回出生点")
 
-	# --- 9. 出口：家丁死后放行，走进去前往 courtyard_04 ---
-	var exit_node = _level.get_node("ToCourtyard04")
-	_check(StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED) and exit_node.is_open(),
-		"家丁死后出口放行")
-	_check(exit_node.global_position.x > _level._window_x + 60.0
-		and exit_node.global_position.x < _level._length, "出口在窗户右侧、右墙之前")
+	# --- 7. 击杀链：两个陷阱各计一次，同陷阱去重；河里硬直更久 ---
+	_place(_level._window_x - 10.0)
+	triggered = await _until(func() -> bool: return _level._phase == 1)
+	emerged = await _until(ghost.is_chasing, 300)
+	_check(triggered and emerged, "第三次进窗区，家丁冒出开追")
+	_level._on_trap_ghost_hit(ghost, trap_b)
+	_check(ghost.get_hp() == 1, "第一次命中扣到 1 HP")
+	_level._on_trap_ghost_hit(ghost, trap_b)
+	_check(ghost.get_hp() == 1, "同一陷阱第二次命中被去重")
+	await _wait_frames(int(ghost.stun_duration * 60.0) + 15)
+	_check(ghost.is_stunned(), "河里的硬直比普通硬直长（%.1fs > %.1fs）"
+		% [trap_b.ghost_stun_seconds, ghost.stun_duration])
+	var recovered: bool = await _until(ghost.is_chasing, 300)
+	_check(recovered, "硬直结束恢复追击")
 	var left: Array[String] = []
 	_level.level_left.connect(func(target: String) -> void: left.append(target))
-	_place(_level._length - _level.EXIT_INSET)
-	var exited: bool = await _until(func() -> bool: return left.size() == 1, 120)
-	_check(exited and left[0].ends_with("courtyard_04.tscn"), "走进出口前往 courtyard_04")
+	_level._on_trap_ghost_hit(ghost, trap_a)
+	_check(ghost.is_dead(), "另一陷阱命中后死亡")
+	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
+		"切到鬼死阶段并记下家丁已死")
+	await _wait_frames(2) # set_deferred 落地
+	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
+	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
+		"鬼死后河平静下来：石头留下、水不再致命")
+	var traps_gone: bool = await _until(func() -> bool: return not trap_a.visible, 120)
+	_check(traps_gone, "鬼死后闸门淡出消失")
+	_check(_level._is_resetting, "鬼死后进入吓晕黑屏")
+	_level._on_trap_player_hit(_body, trap_a)
+	await _wait_frames(2)
+	_check(_level._phase == 2, "家丁死后踩陷阱不再复位")
 
-	# --- 10. 读档 / 重进关卡：家丁已死就不重演 ---
+	# --- 8. 吓晕：黑着屏直接切到 courtyard_04 的开头，醒来交给那边 ---
+	var fade = _level.get_node("ScreenFade")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "吓晕前还没交接醒来")
+	var exited: bool = await _until(func() -> bool: return left.size() == 1, 300)
+	_check(exited and left[0].ends_with("courtyard_04.tscn"), "吓晕后切去 courtyard_04")
+	_check(fade.is_opaque(), "切场景时屏幕是黑的")
+	_check(StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "交接 Flag 已写下，醒来在下一关演")
+	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE),
+		"离场时保持锁输入，不在本关醒来")
+	StoryFlagManager.clear_flag(_level.FLAG_WAKE_PENDING)
+
+	# --- 9. 读档 / 重进关卡：家丁已死，幻境不再出现 ---
 	_level.queue_free()
 	await _wait_frames(2)
 	_level = (load(LEVEL_SCENE) as PackedScene).instantiate()
 	add_child(_level)
-	await _wait_frames(3)
-	_body = _level.get_node("Player")
+	var forwarded: Array[String] = []
+	_level.level_left.connect(func(target: String) -> void: forwarded.append(target))
 	ghost = _level.get_node("Ghost")
-	trap_a = _level.get_node("TrapA")
-	trap_b = _level.get_node("TrapB")
-	door_shape = _level.get_node("Geometry/LeftDoor/CollisionShape2D")
-	_check(_level._phase == 2, "带着 Flag 进关直接是家丁已死")
-	_check(not trap_a.visible and trap_a.process_mode == Node.PROCESS_MODE_DISABLED
-		and trap_b.is_settled() and trap_b.is_crossable(), "重进关卡闸门不在、河是平静的")
-	_check(door_shape.disabled, "重进关卡左门是开的")
-	_check(_level.get_node("ToCourtyard04").is_open(), "重进关卡出口放行")
-	_place(_level._window_x - 10.0)
-	await _wait_frames(5)
-	_check(_level._phase == 2 and ghost.is_dormant() and not ghost.visible,
-		"重进关卡走到窗前不再触发追逐")
-	_check(not _level._tutorial_hint.visible, "重进关卡没有教学提示")
+	_check(_level._phase == 2 and _level.get_node("ScreenFade").is_opaque(),
+		"带着 Flag 进关：直接是家丁已死，屏幕黑着")
+	var skipped: bool = await _until(func() -> bool: return forwarded.size() == 1, 30)
+	_check(skipped and forwarded[0].ends_with("courtyard_04.tscn"), "带着 Flag 进关直接转去 courtyard_04")
+	_check(ghost.is_dormant() and not ghost.visible, "重进关卡不重演追逐")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "重进关卡不会再演一次醒来")
 	StoryFlagManager.clear_flag(FLAG_GHOST_DEFEATED)
 
 	print("[TEST:hallway_chase] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
@@ -345,10 +318,6 @@ func _run_self_test() -> void:
 
 
 # --- 工具 ----------------------------------------------------------------------
-
-func _on_body_turned(_facing: int) -> void:
-	_turn_count += 1
-
 
 func _place(x: float) -> void:
 	_body.global_position = Vector2(x, _level.get_floor_y_at(x) - 30.0)

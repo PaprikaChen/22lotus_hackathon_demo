@@ -1,5 +1,11 @@
 extends StoryDirector
 ## courtyard_04 的剧情编排：首次靠近花圃时触发甜香与短暂失焦，之后开放花圃调查。
+##
+## 开场醒来：从游廊追逐（hallway_chase）吓晕过来时，那边写下
+## FLAG_WAKE_PENDING。进关时先黑屏，慢慢亮起，丽娘在开头左右张望几步，
+## 再说她是不是做了一场梦。演完清掉 Flag 再存档，读档不会重演。
+
+signal wake_finished ## 开场醒来演完、操作已交还（测试钩子）
 
 const FLAG_SWEET_SCENT_ENCOUNTERED := &"courtyard_04.sweet_scent_encountered"
 const DIZZY_LOCK := &"courtyard_04_dizzy"
@@ -8,6 +14,25 @@ const FIRST_SCENT_TEXT := "那股甜香再次飘来。"
 const FLOWER_DIALOGUE := "住在这院里的人……每日都闻得到吗？"
 const WINDOW_QUESTION := "这扇窗户破旧到摇摇欲坠。要翻窗户进去吗？"
 const INTERIOR_01_SCENE := "res://scenes/levels/interior_01.tscn"
+
+# --- 开场醒来（从 hallway_chase 交接；文案与节奏占位，终稿归用户）---
+## 与 hallway_chase.gd 的 FLAG_WAKE_PENDING 必须一致。
+const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
+const WAKE_LOCK := &"courtyard_04_wake"
+const WAKE_LINE := "刚刚……是不是做了一场梦？"
+## 黑屏停留 → 慢慢亮起。
+const WAKE_HOLD_SECONDS: float = 1.0
+const WAKE_FADE_IN_SECONDS: float = 1.2
+## 张望的每一步：[朝向 -1/1, 走速比例（0 = 原地转身）, 持续秒]。
+const WAKE_LOOK_STEPS := [
+	[1, 0.0, 0.7],   # 醒来愣一下
+	[-1, 0.0, 0.5],  # 转向左
+	[-1, 0.3, 0.6],  # 往左挪几步
+	[1, 0.0, 0.6],   # 转回右
+	[1, 0.3, 0.5],   # 往右挪几步
+	[-1, 0.0, 0.6],  # 再回头看一眼
+]
+const LookAround := preload("res://scripts/narrative/look_around_sequence.gd")
 
 @onready var _courtyard: CourtyardLevel = get_node(level_path) as CourtyardLevel
 @onready var _player: Player = get_node_or_null(^"../Player") as Player
@@ -18,6 +43,7 @@ const INTERIOR_01_SCENE := "res://scenes/levels/interior_01.tscn"
 @onready var _broken_window: Interactable = \
 	get_node_or_null(^"../Props/BrokenWindowInvestigation") as Interactable
 @onready var _focus_blur: FocusBlur = get_node_or_null(^"../FocusBlur") as FocusBlur
+@onready var _fade = get_node_or_null(^"../ScreenFade")
 
 var _investigation_followup_pending: bool = false
 var _window_choice_pending: bool = false
@@ -34,11 +60,36 @@ func _connect_actors() -> void:
 
 func _restore_story_state() -> void:
 	_apply_scent_encounter()
+	# 第一帧就要是黑的，不然切过来会先闪一下庭院。
+	if StoryFlagManager.has_flag(FLAG_WAKE_PENDING) and _fade != null:
+		_fade.set_opaque(true)
 
 
 func _on_story_ready() -> void:
+	if StoryFlagManager.has_flag(FLAG_WAKE_PENDING):
+		_play_wake()
+		return
 	if _courtyard != null:
 		_courtyard.autosave()
+
+
+## 开场醒来：黑屏 → 亮起 → 张望 → 丽娘的念头。全程锁输入，
+## 先开对话框（它自己持锁）再还这里的锁，中间不留可操作的空隙。
+func _play_wake() -> void:
+	if _player != null:
+		_player.lock_input(WAKE_LOCK)
+	await get_tree().create_timer(WAKE_HOLD_SECONDS, true, false, true).timeout
+	if _fade != null:
+		await _fade.fade_in(WAKE_FADE_IN_SECONDS)
+	await LookAround.play(_player, WAKE_LOOK_STEPS, get_tree())
+	StoryFlagManager.clear_flag(FLAG_WAKE_PENDING)
+	if _courtyard != null:
+		_courtyard.autosave()
+	if _dialogue != null:
+		_dialogue.call("show_text", WAKE_LINE, null, SPEAKER_LINIANG)
+	if _player != null:
+		_player.unlock_input(WAKE_LOCK)
+	wake_finished.emit()
 
 
 func _on_scent_trigger_entered(body: Node2D) -> void:

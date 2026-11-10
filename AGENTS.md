@@ -172,9 +172,10 @@
     路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
     03 的右端和 04 的左端都画着游廊栏杆，接缝自然。出口 `ToCourtyard04`
     （LevelExit，走到即触发）在右墙前，`required_flag =
-    hallway_chase.ghost_defeated`：家丁死时写下这个持久 Flag，出口才放行；
-    带着 Flag 进关（读档）直接摆成家丁已死的样子，不重演教学和追逐。左门
-    开 / 走到左门报完成仍保留，只是调试反馈。本关是神之力的
+    hallway_chase.ghost_defeated`：家丁死时写下这个持久 Flag，出口才放行。
+    **本关是一场幻境，只在追逐时存在**（用户设定，2026-11-10）：家丁死后
+    不回这里；带着 Flag 进关（旧存档 / 回头走）黑着屏直接转去出口的
+    target_scene，不重演教学和追逐。左门开仍保留，只是调试反馈。本关是神之力的
     **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
     和用法、陷阱 B 让玩家自己发现并练习。A 前 1.5 旅行秒用对话框讲解（只讲
     一次），之后屏幕上方常驻按键提示直到穿过 A；B 是**断桥渡河**
@@ -188,10 +189,13 @@
     鬼魂前摇）；家丁死后闸门 A 立刻停用（deferred 设 `PROCESS_MODE_DISABLED`）并
     淡出隐藏，河 B **不能停用**（它是地形，停用了地上就是窟窿）而是 `settle()`：
     石头全部留下、水不再致命；重来时两者恢复。设计过程见
-    `HALLWAY_CHASE_DESIGN.md`。家丁死后玩家吓晕（用户设定）：慢黑 → 在右端
-    窗前醒来 → 左右张望走几步（`WAKE_LOOK_STEPS`）→ 丽娘说"刚刚……是不是
-    做了一场梦？"（占位文案）；存档在
-    醒来之后写，读档落在窗前。醒来后往右几步就是出口。
+    `HALLWAY_CHASE_DESIGN.md`。家丁死后玩家吓晕（用户设定）：停 0.8 秒 → 慢黑
+    → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
+    `go_to_next_level()` 去 courtyard_04 的开头（离关存档在写 Flag 之后，读档
+    也会醒来）。**醒来演出在 courtyard_04 的 StoryDirector**：进关第一帧
+    `set_opaque` 黑屏 → 亮起 → 左右张望走几步（`WAKE_LOOK_STEPS`，走
+    `scripts/narrative/look_around_sequence.gd`）→ 丽娘说"刚刚……是不是做了
+    一场梦？"（占位文案）→ 清掉 Flag 再存档。两处 Flag 字符串必须一致。
     家丁速度 `speed_ratio = 1.2`（场景内覆盖，组件默认仍 1.08）。追逐时
     相机只略拉远、始终以玩家为中心——用户明确不要偏向鬼魂（鬼魂落后太多
     时前方陷阱会出画）；`FollowCamera2D.look_offset_x` 钩子保留但本关
