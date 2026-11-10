@@ -99,6 +99,26 @@ func _run_self_test() -> void:
 	_check(_p.get_state() == _p.State.IDLE, "back to IDLE after the arc")
 	_check(_transitions.has("JUMP->FALL"), "saw JUMP->FALL transition (%s)" % str(_transitions))
 
+	# Scripted motion while locked (cutscenes): walks, reports RUN, turns.
+	_p.lock_input(&"test")
+	var x_before: float = _p.global_position.x
+	_p.set_scripted_direction(-0.5)
+	await get_tree().create_timer(0.3).timeout
+	_check(_p.global_position.x < x_before - 5.0, "scripted direction walks while locked")
+	_check(_p.get_facing() == -1, "scripted walk turns the player")
+	_check(_p.get_state() == _p.State.RUN, "RUN while scripted walking")
+	_p.set_scripted_direction(0.0)
+	_p.face(1)
+	await get_tree().create_timer(0.3).timeout
+	_check(_p.get_facing() == 1, "face() turns in place")
+	_check(_p.get_state() == _p.State.DISABLED, "back to DISABLED when scripted walk stops")
+	_p.unlock_input(&"test")
+	_p.set_scripted_direction(1.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(absf(_p.velocity.x) < 1.0, "scripted direction ignored while unlocked")
+	_p.set_scripted_direction(0.0)
+
 	print("[TEST:movement] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
 	print("[TEST:movement] MANUAL: run/jump feel, held-key behavior need a real keyboard.")
 	if DisplayServer.get_name() == "headless":

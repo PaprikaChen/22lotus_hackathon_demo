@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" uid="uid://c6xp5gugdegtg" path="res://scenes/ui/dialogue_box.tscn" id="11"]
 [ext_resource type="Texture2D" uid="uid://cs7km0shav0st" path="res://assets/art/backgrounds/front/hallway2.png" id="12"]
 [ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="13"]
+[ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="14"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape_1"]
 size = Vector2(2000, 200)
@@ -35,6 +36,9 @@ size = Vector2(36, 150)
 [sub_resource type="RectangleShape2D" id="WindowShape_1"]
 size = Vector2(120, 320)
 
+[sub_resource type="RectangleShape2D" id="ExitShape_1"]
+size = Vector2(96, 560)
+
 [sub_resource type="StyleBoxFlat" id="HudStyle_1"]
 content_margin_left = 12.0
 content_margin_top = 8.0
@@ -49,6 +53,7 @@ corner_radius_bottom_left = 4
 [node name="HallwayChase" type="Node2D"]
 script = ExtResource("1")
 dialogue_box_path = NodePath("DialogueBox")
+level_exit_path = NodePath("ToCourtyard04")
 level_id = &"hallway_chase"
 player_can_jump = false
 player_path = NodePath("Player")
@@ -138,6 +143,7 @@ auto_apply_reveal = false
 
 [node name="Ghost" type="Area2D" parent="."]
 script = ExtResource("6")
+speed_ratio = 1.2
 emerge_duration = 2.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ghost"]
@@ -160,6 +166,17 @@ shape = SubResource("WindowShape_1")
 [node name="Visual" type="Polygon2D" parent="WindowTrigger"]
 color = Color(0.45, 0.55, 0.75, 0.9)
 polygon = PackedVector2Array(-45, -310, 45, -310, 45, -110, -45, -110)
+
+[node name="ToCourtyard04" type="Area2D" parent="."]
+script = ExtResource("14")
+target_scene = "res://scenes/levels/courtyard_04.tscn"
+trigger_on_touch = true
+prompt_text = "走出游廊"
+required_flag = &"hallway_chase.ghost_defeated"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToCourtyard04"]
+position = Vector2(0, -280)
+shape = SubResource("ExitShape_1")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0

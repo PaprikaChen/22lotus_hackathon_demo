@@ -264,7 +264,7 @@ disabled = true
 [node name="ToCourtyard04" type="Area2D" parent="Props"]
 position = Vector2(9700, 560)
 script = ExtResource("27")
-target_scene = "res://scenes/levels/courtyard_04.tscn"
+target_scene = "res://scenes/levels/hallway_chase.tscn"
 trigger_on_touch = true
 prompt_text = "前往下一处庭院"
 

@@ -73,6 +73,8 @@ var _detector_offset: Vector2 = Vector2.ZERO
 ## bare boolean on the player.
 var _input_locks: Dictionary = {}
 var _interacting: bool = false
+## Cutscene-driven horizontal intent, read only while input is locked.
+var _scripted_dir: float = 0.0
 
 # Rising-edge tracking for "press once" actions. We detect the edge manually
 # from is_action_pressed() (rather than is_action_just_pressed) so the same
@@ -174,6 +176,21 @@ func get_input_lock_sources() -> Array:
 func clear_input_locks() -> void:
 	_input_locks.clear()
 	_interacting = false
+	_scripted_dir = 0.0
+
+
+# --- Scripted motion (cutscenes) ---------------------------------------------
+
+## Walks the player without input, for cutscenes. Only takes effect while
+## input is locked (the cutscene owns the lock); real input always wins
+## otherwise. `dir` in [-1, 1] scales move_speed; 0 stops. Side-scroll only.
+func set_scripted_direction(dir: float) -> void:
+	_scripted_dir = clampf(dir, -1.0, 1.0)
+
+
+## Turns the player in place (-1 left, +1 right) without moving.
+func face(direction: int) -> void:
+	_update_facing(-1 if direction < 0 else 1)
 
 
 ## Marks the current lock as an interaction (state shows INTERACT instead of
@@ -221,7 +238,7 @@ func _process_side_scroll(delta: float, input_allowed: bool) -> void:
 	_jump_held = jump_pressed
 
 	# Horizontal movement with acceleration / friction.
-	var dir := Input.get_axis("move_left", "move_right") if input_allowed else 0.0
+	var dir := Input.get_axis("move_left", "move_right") if input_allowed else _scripted_dir
 	if not is_zero_approx(dir):
 		velocity.x = move_toward(velocity.x, dir * move_speed, acceleration * delta)
 		_update_facing(1 if dir > 0.0 else -1)
@@ -273,7 +290,7 @@ func _update_facing(new_facing: int) -> void:
 
 func _update_state() -> void:
 	var new_state: State
-	if is_input_locked():
+	if is_input_locked() and is_zero_approx(_scripted_dir):
 		new_state = State.INTERACT if _interacting else State.DISABLED
 	elif movement_mode == MovementMode.Mode.DEPTH_2_5D:
 		# No floor and no air time in depth mode — only moving or standing.
