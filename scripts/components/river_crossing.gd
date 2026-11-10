@@ -2,12 +2,15 @@ class_name RiverCrossing
 extends Node2D
 ## 断桥渡河（游廊追逐关的陷阱 B，“看破虚妄”面）：廊下一段水面，桥断了。
 ##
-## 规则：
-##   · 平时过不去：两岸边缘有挡板，玩家走到岸边就停住，不会掉下去；
-##   · 神之力激活时：墙上浮现母亲画的石头，水面上出现对应的可踩石头，
-##     挡板撤掉；神之力一结束石头沉下去，站在画石上 = 落水 = player_hit；
-##   · 歇脚石（中间那块）：第一次被照见后留下来（`rest_stone_persists`），
-##     它两侧也有挡板——神之力在歇脚石上结束是安全的，可以松手等回满；
+## 规则（用户设定，2026-11-10 修订）：
+##   · 平时只看得见水，什么提示都没有；两岸边缘有挡板，玩家走到岸边就停住，
+##     不会掉下去；
+##   · 神之力激活时：水面上出现可踩的石头，挡板撤掉；神之力一结束这些石头
+##     沉下去，站在上面 = 落水 = player_hit；
+##   · 歇脚石（中间那块）是固定的石墩，不会因神之力失效而消失：第一次被照见后
+##     留下来（`rest_stone_persists`），两侧也有挡板，在它上面收力是安全的；
+##   · 只有歇脚石上方的墙上有记号：母亲用木头刻下的印子，神之力下才看得见，
+##     告诉玩家“这里可以停”。其余石头上方没有任何记号；
 ##   · 家丁（group `&"chase_ghost"`）进入河面即 ghost_hit，与显形无关；
 ##   · settle()：家丁死后河平静下来，石头全部留下、水不再致命。
 ##
@@ -16,7 +19,7 @@ extends Node2D
 ## 命中后果（重置 / 扣血 / 去重）归编排方，这里只发信号；危险时**每帧**扫
 ## overlap（与 IllusionHazard 一致，黑幕期间的连发由编排方挡）。
 ##
-## 灰盒视觉占位：墙上的画、石头、水都是多边形；“画变成石头”怎么呈现归美术。
+## 灰盒视觉占位：刻痕、石头、水都是多边形 / 线段；正式样子归美术。
 
 signal player_hit(player: Player)
 signal ghost_hit(ghost: Area2D)
@@ -28,10 +31,9 @@ signal revealed_changed(revealed: bool)
 ## 歇脚石第一次被神之力照见后是否留下。false = 只在神之力下存在
 ## （那样就没有安全的歇脚处，仅供对比试玩）。
 @export var rest_stone_persists: bool = true
-## 墙上画的离地高度（px，正数 = 往上）。腰线在地面上方 236。
-@export var painting_height: float = 300.0
-## 观察提示：平时每隔几秒，墙上的画极淡地闪一下。
-@export var hint_flicker: bool = true
+## 墙上刻痕中心的离地高度（px，正数 = 往上）。腰线在地面上方 236，
+## 刻痕压在腰线下面、贴近石墩，读起来是“标的就是底下这块”。
+@export var carving_height: float = 170.0
 
 const WATER_DEPTH: float = 170.0
 const WATER_SURFACE_Y: float = 26.0
@@ -42,11 +44,10 @@ const GUARD_WIDTH: float = 12.0
 const GUARD_HEIGHT: float = 320.0
 const REVEAL_FADE_IN: float = 0.12
 const REVEAL_FADE_OUT: float = 0.3
-const FLICKER_PERIOD: float = 3.7
-const FLICKER_LENGTH: float = 0.14
 const STONE_COLOR := Color(0.36, 0.38, 0.42, 1.0)
 const STONE_TOP_COLOR := Color(0.5, 0.52, 0.56, 1.0)
-const INK_COLOR := Color(0.78, 0.8, 0.86, 1.0)
+## 木头刻痕：比墙面亮的浅木色划痕。
+const CARVING_COLOR := Color(0.8, 0.68, 0.5, 1.0)
 const WATER_COLOR := Color(0.05, 0.08, 0.13, 1.0)
 const WATER_LINE_COLOR := Color(0.25, 0.34, 0.45, 1.0)
 
@@ -56,7 +57,6 @@ var _seg2_w: float = 660.0
 var _revealed: bool = false
 var _rest_solid: bool = false
 var _settled: bool = false
-var _flicker_t: float = 0.0
 
 var _dream: DreamAffectedComponent = null
 var _kill_zone: Area2D = null
@@ -65,7 +65,7 @@ var _ghost_zone: Area2D = null
 var _stones: Array[StaticBody2D] = []
 ## 0 = 左岸，1 = 歇脚石左，2 = 歇脚石右，3 = 右岸。
 var _guards: Array[StaticBody2D] = []
-var _paintings: Node2D = null
+var _carving: Node2D = null
 var _water: Node2D = null
 var _fade_tween: Tween = null
 
@@ -85,11 +85,9 @@ func _ready() -> void:
 	_apply_state(false)
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if _settled:
 		return
-	if not _revealed:
-		_update_flicker(delta)
 	for body in _kill_zone.get_overlapping_bodies():
 		if body is Player:
 			player_hit.emit(body)
@@ -126,7 +124,6 @@ func reset_trap() -> void:
 	_settled = false
 	_revealed = WorldTimeManager.is_slow_time_active()
 	_rest_solid = _revealed
-	_flicker_t = 0.0
 	_apply_state(false)
 
 
@@ -156,6 +153,17 @@ func is_rest_stone_solid() -> bool:
 
 func is_lethal_to_player() -> bool:
 	return not _settled
+
+
+## 歇脚石上方的刻痕现在看不看得见（神之力下，或河已平静时淡淡留着）。
+func is_carving_visible() -> bool:
+	return _carving != null and _carving.modulate.a > 0.01
+
+
+## 刻痕在本地坐标里的中心（测试 / 摆放美术用）。
+func get_carving_position() -> Vector2:
+	var rest := get_rest_range()
+	return Vector2((rest.x + rest.y) * 0.5, -carving_height)
 
 
 # --- 内部 ---------------------------------------------------------------------
@@ -188,7 +196,7 @@ func _apply_state(animate: bool) -> void:
 
 	var stone_alpha := 1.0 if crossable else 0.0
 	var rest_alpha := 1.0 if _rest_solid else 0.0
-	var paint_alpha := 1.0 if _revealed else (0.35 if _settled else 0.0)
+	var carving_alpha := 1.0 if _revealed else (0.35 if _settled else 0.0)
 	if _fade_tween != null:
 		_fade_tween.kill()
 		_fade_tween = null
@@ -196,14 +204,14 @@ func _apply_state(animate: bool) -> void:
 		_stones[0].modulate.a = stone_alpha
 		_stones[2].modulate.a = stone_alpha
 		_stones[1].modulate.a = rest_alpha
-		_paintings.modulate.a = paint_alpha
+		_carving.modulate.a = carving_alpha
 		return
 	var seconds := REVEAL_FADE_IN if crossable else REVEAL_FADE_OUT
 	_fade_tween = create_tween().set_parallel(true)
 	_fade_tween.tween_property(_stones[0], "modulate:a", stone_alpha, seconds)
 	_fade_tween.tween_property(_stones[2], "modulate:a", stone_alpha, seconds)
 	_fade_tween.tween_property(_stones[1], "modulate:a", rest_alpha, seconds)
-	_fade_tween.tween_property(_paintings, "modulate:a", paint_alpha, seconds)
+	_fade_tween.tween_property(_carving, "modulate:a", carving_alpha, seconds)
 
 
 func _set_body_enabled(body: StaticBody2D, enabled: bool) -> void:
@@ -211,14 +219,6 @@ func _set_body_enabled(body: StaticBody2D, enabled: bool) -> void:
 		var shape := child as CollisionShape2D
 		if shape != null:
 			shape.set_deferred("disabled", not enabled)
-
-
-## 观察提示：每隔 FLICKER_PERIOD 秒，墙上的画淡淡浮现一瞬。
-func _update_flicker(delta: float) -> void:
-	if not hint_flicker or _fade_tween != null and _fade_tween.is_running():
-		return
-	_flicker_t += delta
-	_paintings.modulate.a = 0.14 if fmod(_flicker_t, FLICKER_PERIOD) < FLICKER_LENGTH else 0.0
 
 
 func _build() -> void:
@@ -246,9 +246,9 @@ func _build() -> void:
 	_kill_zone = _area("KillZone", Rect2(left, KILL_TOP_Y, span, 260.0))
 	_ghost_zone = _area("GhostZone", Rect2(left, -220.0, span, 220.0))
 
-	_stones.append(_stone("PaintedStones1", left, left + _seg1_w))
+	_stones.append(_stone("FleetingStones1", left, left + _seg1_w))
 	_stones.append(_stone("RestStone", rest.x, rest.y))
-	_stones.append(_stone("PaintedStones2", rest.y, -left))
+	_stones.append(_stone("FleetingStones2", rest.y, -left))
 
 	# 挡板都立在水面一侧，紧贴岸 / 歇脚石边缘。
 	_guards.append(_guard("GuardLeftBank", left + GUARD_WIDTH * 0.5))
@@ -256,7 +256,7 @@ func _build() -> void:
 	_guards.append(_guard("GuardRestRight", rest.y + GUARD_WIDTH * 0.5))
 	_guards.append(_guard("GuardRightBank", -left - GUARD_WIDTH * 0.5))
 
-	_build_paintings(left, rest)
+	_build_carving()
 
 
 func _poly(points: PackedVector2Array, color: Color) -> Polygon2D:
@@ -314,28 +314,46 @@ func _guard(node_name: String, x: float) -> StaticBody2D:
 	return body
 
 
-## 墙上母亲画的石头：每段石头上方一组墨线卵石，歇脚石那块画得最大。
-func _build_paintings(left: float, rest: Vector2) -> void:
-	_paintings = Node2D.new()
-	_paintings.name = "WallPaintings"
-	add_child(_paintings)
-	var y := -painting_height
-	var spots := [
-		[left + _seg1_w * 0.3, 46.0], [left + _seg1_w * 0.72, 38.0],
-		[(rest.x + rest.y) * 0.5, 64.0],
-		[rest.y + _seg2_w * 0.28, 40.0], [rest.y + _seg2_w * 0.7, 48.0],
-	]
-	for spot in spots:
-		var c := Vector2(spot[0], y)
-		var r: float = spot[1]
-		var fill := _poly(_ellipse(c, r, r * 0.62, 16), Color(INK_COLOR, 0.18))
-		_paintings.add_child(fill)
-		var line := Line2D.new()
-		line.points = _ellipse(c, r, r * 0.62, 16)
-		line.closed = true
-		line.width = 3.0
-		line.default_color = INK_COLOR
-		_paintings.add_child(line)
+## 歇脚石上方墙上的刻痕：母亲用木头刻下的一块石头的轮廓，外加几道
+## 横划。轮廓由一段段带抖动的短划组成（像刻出来的，不是画出来的）；
+## 抖动用固定种子，每次生成都一样。
+func _build_carving() -> void:
+	_carving = Node2D.new()
+	_carving.name = "WallCarving"
+	add_child(_carving)
+	var c := get_carving_position()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	const RX := 58.0
+	const RY := 34.0
+	const STROKES := 9
+	for i in STROKES:
+		var a0 := TAU * float(i) / float(STROKES) + rng.randf_range(-0.08, 0.08)
+		var a1 := TAU * float(i + 1) / float(STROKES) + rng.randf_range(0.0, 0.12)
+		var stroke := PackedVector2Array()
+		for k in 4:
+			var a := lerpf(a0, a1, float(k) / 3.0)
+			var wobble := rng.randf_range(-3.0, 3.0)
+			stroke.append(c + Vector2(cos(a) * (RX + wobble), sin(a) * (RY + wobble)))
+		_carving.add_child(_scratch(stroke, rng.randf_range(2.0, 3.2)))
+	# 石面上几道横划，表示这是“实的”。
+	for k in 3:
+		var y := c.y - 10.0 + 11.0 * float(k)
+		var half := RX * (0.55 - 0.12 * absf(float(k) - 1.0))
+		_carving.add_child(_scratch(PackedVector2Array([
+			Vector2(c.x - half, y + rng.randf_range(-2.0, 2.0)),
+			Vector2(c.x + half, y + rng.randf_range(-2.0, 2.0)),
+		]), 2.0))
+
+
+func _scratch(points: PackedVector2Array, width: float) -> Line2D:
+	var line := Line2D.new()
+	line.points = points
+	line.width = width
+	line.default_color = CARVING_COLOR
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	return line
 
 
 func _ellipse(center: Vector2, rx: float, ry: float, points: int) -> PackedVector2Array:
