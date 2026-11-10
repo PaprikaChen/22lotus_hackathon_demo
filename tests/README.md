@@ -67,16 +67,22 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
 - `test_hallway_chase.tscn` — 游廊追逐正式关
   （`scenes/levels/hallway_chase.tscn`）的接线冒烟测试：布局次序、地形
   起伏（河最低、花窗在高台、A 在平地、最陡坡 < 40°、家丁贴地飘）、相机
-  边界、窗户触发、击杀去重（河里硬直更长）、开门收尾、黑幕全复位，
+  边界、窗户触发、击杀去重（河里硬直更长）、黑幕全复位，
   断桥渡河（没开神之力被岸边挡住、呆站够久提示、开神之力踩画石到歇脚石、
   收力后歇脚石留下且能站稳、回满后过到对岸、画石上收力 = 落水回 B 前；
   玩家靠 `set_scripted_direction()` 真走过去，不是瞬移），
   神之力教学（A 前讲解只讲一次、按键提示穿过 A 后消失、B 上失败回 B 前、
   失败两次才提示），以及重来规则（追逐中失败窗前重开，教学段没过 A 回
   最左端，家丁死后闸门消失、河平静下来，都不再伤人，重来时恢复），以及家丁死后
-  吓晕、在右端窗前醒来、出口放行去 courtyard_04，以及带着家丁已死的 Flag
-  重进关卡不重演。
+  吓晕、黑着屏直接切去 courtyard_04 并写下醒来交接 Flag，以及带着家丁已死的
+  Flag 重进关卡直接转走、不重演。醒来演出本身在 `test_courtyard_04_wake`。
   机制全量断言在 chase_whitebox，这里不重复。开窗运行 = 直接加载关卡
   当观察房。
+
+- `test_courtyard_04_wake.tscn` — courtyard_04 开场醒来（从游廊追逐吓晕
+  过来）：带着交接 Flag 进关第一帧就黑、醒在关卡开头、锁输入期间左右张望
+  （≥ 3 次转身、只挪几步）、丽娘说出念头、演完还锁并清掉 Flag；不带 Flag
+  的正常进关什么都不演。courtyard_04 的花枝骨骼会打印 `det == 0` 报错，
+  与本测试无关。
 
 Never test these base systems inside real story levels.

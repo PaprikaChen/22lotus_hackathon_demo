@@ -9,9 +9,12 @@ extends CourtyardLevel
 ##      要在中间的歇脚石上松手等能量回满。落水只回 B 前；在岸边呆站
 ##      太久或落水两次才各提示一句；
 ##   2. 右端花窗触发家丁鬼魂，只能往左回跑（左端是锁死的门）；
-##   3. 反杀：把家丁引进两个陷阱各命中一次即死，左门打开；
-##   4. 吓晕：黑屏后在右端窗前醒来，左右张望几步，丽娘怀疑刚才是不是一场梦；
-##   5. 往右走出游廊进 courtyard_04（出口靠 FLAG_GHOST_DEFEATED 放行）。
+##   3. 反杀：把家丁引进两个陷阱各命中一次即死；
+##   4. 吓晕：慢慢黑屏，直接切到 courtyard_04 的开头。醒来张望、丽娘怀疑
+##      刚才是不是一场梦，都在 courtyard_04 的 StoryDirector 里演
+##      （本关写下 FLAG_WAKE_PENDING 交接）。
+##   本关是一场幻境：只在追逐时存在。家丁死后不会再回到这里——带着
+##   FLAG_GHOST_DEFEATED 进关（旧存档）会直接转去 courtyard_04。
 ##   教学段踩陷阱 → 黑幕重置回最左端，三方全复位；
 ##   追逐中被抓或踩陷阱 → 黑幕后从窗前重开，不重走教学段；
 ##   家丁死后陷阱 A 淡出消失；河平静下来（石头留下、水不再致命），
@@ -28,14 +31,15 @@ extends CourtyardLevel
 ##   · 墙面、地面、方块栏杆都是代码生成的灰盒（等游廊墙绘替换）；
 ##     全平时栏杆前景用现成 hallway2；
 ##   · 闸门/幻象盖/鬼魂/窗/门都是组件灰盒多边形；
-##   · 出口在右墙前，用 LevelExit 接 courtyard_04，家丁死前被 Flag 挡住；
+##   · 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，家丁死前
+##     它被 Flag 挡住；家丁死后由关卡在黑屏里直接切过去；
 ##   · 无音频。
 ##
 ## 组件引用刻意不标全局类名（新 class_name 对 headless 不可见，见 AGENTS.md）。
 
 signal run_reset ## 一次黑幕全复位完成（测试钩子）
 signal chase_won ## 鬼魂死亡，追逐成功结束
-signal woke_up ## 吓晕后在窗前醒来、恢复操作
+signal fainted ## 吓晕黑屏完成，正切往下一关
 
 enum Phase { TUTORIAL, CHASE, GHOST_DEAD }
 enum Restart { SPAWN, TRAP_B, CHASE_WINDOW }
@@ -43,18 +47,17 @@ enum Restart { SPAWN, TRAP_B, CHASE_WINDOW }
 const LOCK_SOURCE := &"hallway_chase_reset"
 ## 家丁已被击毙（持久 Flag）：读档 / 重进关卡时不重演追逐，出口也靠它放行。
 const FLAG_GHOST_DEFEATED := &"hallway_chase.ghost_defeated"
-## 出口离右墙的距离（px）。在窗户触发区右边，醒来后往右走一小段就到。
+## 交给 courtyard_04 的一次性 Flag：到了那边先演醒来。持久 Flag，
+## 否则进关时 clear_session() 会把它清掉。由 courtyard_04 的 Director 消费，
+## 两处字符串必须一致。
+const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
+## 出口离右墙的距离（px）。在窗户触发区右边。
 const EXIT_INSET: float = 90.0
 const FADE_OUT_SECONDS: float = 0.45
 const FADE_HOLD_SECONDS: float = 0.25
-## 家丁死后吓晕：消散停顿 → 慢黑 → 黑屏停留 → 慢慢醒来。
+## 家丁死后吓晕：消散停顿 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
 const FAINT_DELAY_SECONDS: float = 0.8
 const FAINT_FADE_OUT_SECONDS: float = 1.2
-const FAINT_HOLD_SECONDS: float = 1.0
-const FAINT_FADE_IN_SECONDS: float = 1.2
-## 占位文案，终稿归用户。
-const WAKE_LINE := "刚刚……是不是做了一场梦？"
-const WAKE_SPEAKER := "丽娘"
 
 # --- 神之力教学（文案均为占位，终稿归用户）---
 ## 离陷阱 A 还有几旅行秒时开讲。
@@ -73,15 +76,6 @@ const TRAP_A_INTRO := "前面的石闸起起落落，硬闯会被砸中。\n按�
 const TRAP_A_KEY_HINT := "按住 Shift：神之力（闸门升起时按住，再穿过去）"
 const TRAP_B_BANK_HINT := "河水挡住了去路……墙上好像画着什么。用神之力看看？"
 const TRAP_B_HINT := "神之力撑不到对岸……中间那块石头上，能不能先歇一歇？"
-## 醒来张望的每一步：[朝向 -1/1, 走速比例（0 = 原地转身）, 持续秒]。
-const WAKE_LOOK_STEPS := [
-	[1, 0.0, 0.7],   # 醒来愣一下
-	[-1, 0.0, 0.5],  # 转向左
-	[-1, 0.3, 0.6],  # 往左挪几步
-	[1, 0.0, 0.6],   # 转回右，看窗
-	[1, 0.3, 0.5],   # 往右挪几步
-	[-1, 0.0, 0.6],  # 再回头看一眼
-]
 const FADE_IN_SECONDS: float = 0.45
 ## 出生点离左端锁门的距离（px，不随速度缩放）。
 const SPAWN_MARGIN: float = 150.0
@@ -137,7 +131,6 @@ var _is_resetting: bool = false
 var _counted_hits: Dictionary = {}
 var _chase_time: float = 0.0
 var _caught_count: int = 0
-var _finish_shown: bool = false
 var _pulse_t: float = 0.0
 var _vignette: TextureRect = null
 var _window_tween: Tween = null
@@ -199,18 +192,18 @@ func _ready() -> void:
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
 	_camera.refresh_bounds()
 	if StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED):
-		_restore_defeated_state()
+		_leave_finished_hallucination()
 
 
-## 读档 / 重进关卡时家丁已死：直接摆成醒来之后的样子，不重演教学和追逐。
-func _restore_defeated_state() -> void:
+## 家丁已死还进到这里（旧存档 / 回头走）：幻境已经结束，黑着屏直接转去
+## 下一关，不重演教学和追逐，也不再演醒来。
+func _leave_finished_hallucination() -> void:
 	_phase = Phase.GHOST_DEAD
-	_finish_shown = true
-	_trap_a.process_mode = Node.PROCESS_MODE_DISABLED
-	_trap_a.visible = false
-	_trap_b.settle()
-	_set_door_open(true)
-	_window_visual.color = WINDOW_COLOR_DARK
+	_is_resetting = true
+	if _fade != null:
+		_fade.set_opaque(true)
+	_player.lock_input(LOCK_SOURCE)
+	go_to_next_level.call_deferred(_exit.target_scene)
 
 
 func _process(delta: float) -> void:
@@ -219,7 +212,6 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_pressure(delta)
 	_update_tutorial(delta)
-	_update_finish()
 	_energy_bar.value = WorldTimeManager.get_energy_ratio()
 	match WorldTimeManager.current_state:
 		WorldTimeManager.SlowTimeState.ACTIVE:
@@ -537,14 +529,6 @@ func _build_tutorial_hint() -> void:
 	_tutorial_hint.offset_bottom = 146.0
 
 
-func _update_finish() -> void:
-	if _phase != Phase.GHOST_DEAD or _finish_shown:
-		return
-	if _player.global_position.x < _spawn.position.x + 60.0:
-		_finish_shown = true
-		_show("走廊安静了下来。（段落完成——追逐用时 %.1fs，被抓 %d 次）" % [_chase_time, _caught_count])
-
-
 ## 代码生成的径向暗角（黑边、中心透明），初始全透明。
 func _build_vignette() -> void:
 	var grad := Gradient.new()
@@ -670,55 +654,34 @@ func _on_ghost_died() -> void:
 	_set_door_open(true)
 	_dismiss_traps()
 	chase_won.emit()
-	_show("家丁被陷阱击毙。")
+	# 用时与被抓次数是调节奏的标尺（目标 20–40s），留在消息里。
+	_show("家丁被陷阱击毙。（追逐用时 %.1fs，被抓 %d 次）" % [_chase_time, _caught_count])
 	_begin_faint()
 
 
-# --- 晕倒醒来 -------------------------------------------------------------------
+# --- 吓晕离场 -------------------------------------------------------------------
 
 func _begin_faint() -> void:
 	if _is_resetting:
 		return
 	_is_resetting = true
-	_faint_and_wake()
+	_faint_and_leave()
 
 
-## 吓晕：先留一拍看家丁消散，慢慢黑下去，醒来回到窗前。
-## 存档放在醒来之后，读档才会落在窗前而不是晕倒的地方。
-func _faint_and_wake() -> void:
+## 吓晕：先留一拍看家丁消散，慢慢黑下去，黑着屏直接切到下一关的开头。
+## 醒来那一套交给下一关：这里只写下 FLAG_WAKE_PENDING。离关存档
+## （go_to_next_level 里）在写 Flag 之后，读档会落在 courtyard_04 并照样醒来。
+## 不还输入锁：场景马上就换了，留着锁才不会在最后几帧被玩家动到。
+func _faint_and_leave() -> void:
 	_player.lock_input(LOCK_SOURCE)
 	_player.velocity = Vector2.ZERO
 	await get_tree().create_timer(FAINT_DELAY_SECONDS, true, false, true).timeout
 	if _fade != null:
 		await _fade.fade_out(FAINT_FADE_OUT_SECONDS)
 	WorldTimeManager.reset_state()
-	_player.global_position = _stand_point(_window_x - CHASE_RETRY_OFFSET)
-	_player.velocity = Vector2.ZERO
-	_player.set_spawn_point(_player.global_position)
-	await get_tree().create_timer(FAINT_HOLD_SECONDS, true, false, true).timeout
-	if _fade != null:
-		await _fade.fade_in(FAINT_FADE_IN_SECONDS)
-	autosave()
-	await _look_around()
-	# 先开对话框（它自己持锁）再还关卡的锁，中间不留可操作的空隙。
-	if _dialogue != null:
-		_dialogue.show_text(WAKE_LINE, null, WAKE_SPEAKER)
-	_player.unlock_input(LOCK_SOURCE)
-	_is_resetting = false
-	woke_up.emit()
-
-
-## 醒来张望：按 WAKE_LOOK_STEPS 左右转身、走几步。输入仍锁着，走路靠
-## Player.set_scripted_direction()。
-func _look_around() -> void:
-	for step in WAKE_LOOK_STEPS:
-		var facing: int = step[0]
-		var speed: float = step[1]
-		if is_zero_approx(speed):
-			_player.face(facing)
-		_player.set_scripted_direction(facing * speed)
-		await get_tree().create_timer(step[2], true, false, true).timeout
-	_player.set_scripted_direction(0.0)
+	StoryFlagManager.set_flag(FLAG_WAKE_PENDING)
+	fainted.emit()
+	go_to_next_level(_exit.target_scene)
 
 
 # --- 黑幕全复位 -----------------------------------------------------------------
@@ -793,7 +756,6 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_restore_traps()
 	_phase = Phase.TUTORIAL
 	_chase_time = 0.0
-	_finish_shown = false
 	_set_door_open(false)
 	if _window_tween != null:
 		_window_tween.kill()
