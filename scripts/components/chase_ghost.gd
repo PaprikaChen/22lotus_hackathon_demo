@@ -39,6 +39,9 @@ var _hp: int = 2
 var _state_timer: float = 0.0
 var _home_position: Vector2 = Vector2.ZERO
 var _fade_tween: Tween = null
+## 可选：地面高度函数 (x: float) -> float。设了就让鬼魂贴着起伏的地面飘，
+## 没设就保持原来的固定 y。由关卡下发（地形归关卡，不归鬼魂）。
+var _ground_y: Callable = Callable()
 
 @onready var _dream: DreamAffectedComponent = get_node_or_null("DreamAffected")
 ## 表现子节点可选：没有也不影响逻辑（组件保持通用）。
@@ -90,6 +93,7 @@ func _chase(scaled_delta: float) -> void:
 		global_position.x = _player.global_position.x
 	else:
 		global_position.x += step
+	_follow_ground()
 	# 每帧扫 overlap 而不是只靠 body_entered：被编排方瞬移到玩家身上也要能抓到。
 	for body in get_overlapping_bodies():
 		if body is Player:
@@ -101,6 +105,12 @@ func _chase(scaled_delta: float) -> void:
 
 func set_player(player: Player) -> void:
 	_player = player
+
+
+## 让鬼魂沿 x 移动时 y 跟着地面走。传空 Callable 恢复固定 y。
+func set_ground_height_provider(provider: Callable) -> void:
+	_ground_y = provider
+	_follow_ground()
 
 
 ## 设定"家"（复位回去的位置），并立刻站过去。布局由房间脚本在运行时计算，
@@ -124,7 +134,8 @@ func activate() -> void:
 
 ## 被陷阱命中一次：扣 1 HP。>0 → 硬直；=0 → 死亡。
 ## 调用方（编排）负责"同一陷阱只计一次"的去重，这里来一次扣一次。
-func take_trap_hit() -> void:
+## stun_seconds < 0 用 stun_duration；陷阱可以给自己的硬直时长（如河里更久）。
+func take_trap_hit(stun_seconds: float = -1.0) -> void:
 	if _state == GhostState.DEAD or _state == GhostState.DORMANT:
 		return
 	_hp -= 1
@@ -137,7 +148,7 @@ func take_trap_hit() -> void:
 		_fade_tween.tween_callback(func() -> void: visible = false)
 	else:
 		_state = GhostState.STUNNED
-		_state_timer = stun_duration
+		_state_timer = stun_seconds if stun_seconds >= 0.0 else stun_duration
 		hit_taken.emit(_hp)
 
 
@@ -147,12 +158,18 @@ func reset_ghost() -> void:
 		_fade_tween.kill()
 		_fade_tween = null
 	global_position = _home_position
+	_follow_ground()
 	_state = GhostState.DORMANT
 	_hp = max_hp
 	_state_timer = 0.0
 	modulate.a = 1.0
 	_restore_visual()
 	visible = false
+
+
+func _follow_ground() -> void:
+	if _ground_y.is_valid():
+		global_position.y = float(_ground_y.call(global_position.x))
 
 
 func _restore_visual() -> void:

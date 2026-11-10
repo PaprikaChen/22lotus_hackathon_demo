@@ -1,8 +1,8 @@
 extends Node2D
 ## 游廊追逐正式关（scenes/levels/hallway_chase.tscn）的接线冒烟测试。
 ##
-## 只验证"关卡骨架接对了"：布局次序、相机边界、窗户触发、击杀去重、
-## 开门收尾、黑幕全复位。机制本身的全量断言在 tests/chase_whitebox/，
+## 只验证"关卡骨架接对了"：布局次序、地形起伏、相机边界、窗户触发、
+## 击杀去重、开门收尾、黑幕全复位，以及陷阱 B（断桥渡河）的规则。机制本身的全量断言在 tests/chase_whitebox/，
 ## 这里不重复（基础系统不在正式关里测——tests/README.md）。
 ##
 ## headless 自动跑并退出（退出码 = 失败数）；开窗运行则直接加载关卡
@@ -10,6 +10,7 @@ extends Node2D
 
 const LEVEL_SCENE := "res://scenes/levels/hallway_chase.tscn"
 const FLAG_GHOST_DEFEATED := &"hallway_chase.ghost_defeated"
+const TEST_LOCK := &"test_hallway_chase"
 
 var _level = null
 var _body = null
@@ -51,14 +52,31 @@ func _run_self_test() -> void:
 		"陷阱A落位正确")
 	_check(absf(trap_b.global_position.x - (_level._b_left + _level._b_right) * 0.5) < 1.0,
 		"陷阱B落位正确")
-	# 栏杆前景（原段 + 自动平铺的拷贝）必须盖满全长。
-	var railing_right := 0.0
-	for child in _level.get_node("Background/FrontParallax").get_children():
-		var sprite := child as Sprite2D
-		if sprite != null and sprite.texture != null:
-			railing_right = maxf(railing_right,
-				sprite.position.x + sprite.texture.get_size().x * sprite.scale.x)
-	_check(railing_right >= _level._length - 1.0, "栏杆前景平铺覆盖全长")
+	# 地形：起伏时平的栏杆贴图藏起来、换沿地形的方块栏杆。
+	_check(_level.terrain_relief > 0.0, "默认是起伏地形")
+	_check(not _level.get_node("Background/FrontParallax/Railing").visible
+		and _level.get_node_or_null("Geometry/GrayboxRailing") != null,
+		"起伏地形用方块栏杆，不用平的贴图")
+	var river_y: float = _level.get_floor_y_at((_level._b_left + _level._b_right) * 0.5)
+	_check(is_equal_approx(river_y, _level.FLOOR_Y), "河在全关最低处")
+	_check(_level.get_floor_y_at(_level._window_x) < river_y - 100.0, "花窗在高台上")
+	_check(_level.get_floor_y_at(_level._spawn.position.x + 1.65 * _body.move_speed)
+		< _level.get_floor_y_at(_level._a_left) - 30.0, "廊亭高点比 A 门洞高")
+	var a_flat: bool = is_equal_approx(_level.get_floor_y_at(_level._a_left),
+		_level.get_floor_y_at(_level._a_right))
+	_check(a_flat and absf(trap_a.global_position.y
+		- _level.get_floor_y_at(trap_a.global_position.x)) < 0.5, "陷阱A在平地上贴地")
+	var max_slope := 0.0
+	var sx := 0.0
+	while sx < _level._length:
+		max_slope = maxf(max_slope,
+			absf(_level.get_floor_y_at(sx + 8.0) - _level.get_floor_y_at(sx)) / 8.0)
+		sx += 8.0
+	_check(max_slope < tan(deg_to_rad(40.0)),
+		"最陡的坡 < 40°（%.1f°）" % rad_to_deg(atan(max_slope)))
+	var landed: bool = await _until(_body.is_on_floor, 60)
+	_check(landed and absf(_body.global_position.y
+		- _level.get_floor_y_at(_body.global_position.x)) < 2.0, "玩家站在起伏地面上")
 
 	# --- 1b. 神之力教学：A 前讲解 + 常驻提示；B 自己发现 ---
 	var dialogue = _level.get_node("DialogueBox")
@@ -96,6 +114,70 @@ func _run_self_test() -> void:
 		"在B上失败两次后轻轻提示")
 	dialogue.hide_box()
 
+	# --- 1d. 河：挡路不杀人；画石只在神之力下；歇脚石能歇；落水回 B 前 ---
+	var v: float = _body.move_speed
+	var rest_range: Vector2 = trap_b.get_rest_range() + Vector2.ONE * trap_b.global_position.x
+	_check(trap_b.get_span() > 3.0 * v, "河宽超过一条能量（一口气过不去）")
+	_check(rest_range.x - _level._b_left < 3.0 * v and _level._b_right - rest_range.y < 3.0 * v,
+		"每段画石一条能量走得完")
+	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid(), "平时河上没有石头")
+	_place(_level._b_left - 60.0)
+	await _wait_frames(3)
+	_body.lock_input(TEST_LOCK)
+	_body.set_scripted_direction(1.0)
+	await _wait_frames(45)
+	_check(_body.global_position.x < _level._b_left and _body.is_on_floor()
+		and not _level._is_resetting, "没开神之力走到岸边被挡住，不会掉下去")
+	var bank_hint: bool = await _until(func() -> bool: return dialogue.is_showing(), 300)
+	_check(bank_hint and dialogue.get_current_text() == _level.TRAP_B_BANK_HINT,
+		"在岸边呆站够久提示一句")
+	dialogue.hide_box()
+	WorldTimeManager.request_slow_time()
+	await _wait_frames(2)
+	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后画石与歇脚石出现")
+	var reached_rest: bool = await _until(
+		func() -> bool: return _body.global_position.x > rest_range.x + 60.0, 240)
+	_body.set_scripted_direction(0.0)
+	WorldTimeManager.stop_slow_time()
+	_check(reached_rest and not _level._is_resetting, "开着神之力踩画石走到歇脚石")
+	await _wait_frames(20)
+	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "神之力结束后歇脚石留下")
+	_body.set_scripted_direction(1.0)
+	await _wait_frames(40)
+	_check(not _level._is_resetting and _body.is_on_floor()
+		and _body.global_position.x < rest_range.y, "歇脚石上安全，走到边上被挡住")
+	_body.set_scripted_direction(0.0)
+	var refilled: bool = await _until(WorldTimeManager.is_slow_time_ready, 360)
+	_check(refilled, "在歇脚石上等神之力回满")
+	WorldTimeManager.request_slow_time()
+	_body.set_scripted_direction(1.0)
+	var crossed: bool = await _until(
+		func() -> bool: return _body.global_position.x > _level._b_right + 40.0, 240)
+	_body.set_scripted_direction(0.0)
+	WorldTimeManager.stop_slow_time()
+	_check(crossed and not _level._is_resetting, "再开神之力走到对岸")
+	await _wait_frames(5)
+	WorldTimeManager.reset_state()
+	var deaths_before: int = _level._trap_b_deaths
+	_place(_level._b_left - 60.0)
+	await _wait_frames(3)
+	WorldTimeManager.request_slow_time()
+	_body.set_scripted_direction(1.0)
+	var on_stones: bool = await _until(
+		func() -> bool: return _body.global_position.x > _level._b_left + 250.0, 120)
+	_body.set_scripted_direction(0.0)
+	WorldTimeManager.stop_slow_time()
+	_body.unlock_input(TEST_LOCK)
+	var fell: bool = await _until(func() -> bool: return _level._is_resetting, 120)
+	_check(on_stones and fell, "神之力在画石上结束 = 落水失败")
+	if fell:
+		await _level.run_reset
+		await _wait_frames(2)
+	_check(absf(_body.global_position.x - checkpoint_x) < 2.0
+		and _level._trap_b_deaths == deaths_before + 1, "落水回到B前，计一次失败")
+	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid(),
+		"重来后河恢复原样（歇脚石沉回去）")
+
 	# --- 1c. 家丁没死，出口不放行 ---
 	var exit_gate = _level.get_node("ToCourtyard04")
 	var early_left: Array[String] = []
@@ -113,24 +195,29 @@ func _run_self_test() -> void:
 	var emerged: bool = await _until(ghost.is_chasing, 300)
 	_check(emerged, "前摇结束进入追击")
 	_check(is_zero_approx(camera.look_offset_x), "追逐时镜头不偏向家丁")
+	_check(absf(ghost.global_position.y - _level.get_floor_y_at(ghost.global_position.x)) < 0.5,
+		"家丁贴着起伏的地面飘")
 
-	# --- 3. 击杀链：两个陷阱各计一次，同陷阱去重 ---
-	_level._on_trap_ghost_hit(ghost, trap_a)
+	# --- 3. 击杀链：两个陷阱各计一次，同陷阱去重；河里硬直更久 ---
+	_level._on_trap_ghost_hit(ghost, trap_b)
 	_check(ghost.get_hp() == 1, "第一次命中扣到 1 HP")
-	_level._on_trap_ghost_hit(ghost, trap_a)
+	_level._on_trap_ghost_hit(ghost, trap_b)
 	_check(ghost.get_hp() == 1, "同一陷阱第二次命中被去重")
+	await _wait_frames(int(ghost.stun_duration * 60.0) + 15)
+	_check(ghost.is_stunned(), "河里的硬直比普通硬直长（%.1fs > %.1fs）"
+		% [trap_b.ghost_stun_seconds, ghost.stun_duration])
 	var recovered: bool = await _until(ghost.is_chasing, 300)
 	_check(recovered, "硬直结束恢复追击")
-	_level._on_trap_ghost_hit(ghost, trap_b)
+	_level._on_trap_ghost_hit(ghost, trap_a)
 	_check(ghost.is_dead(), "另一陷阱命中后死亡")
 	_check(_level._phase == 2, "切到鬼死阶段")
 	await _wait_frames(2) # set_deferred 落地
 	_check(door_shape.disabled, "鬼死后左门碰撞解除")
-	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED
-		and trap_b.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后两个陷阱停用")
-	var traps_gone: bool = await _until(
-		func() -> bool: return not trap_a.visible and not trap_b.visible, 120)
-	_check(traps_gone, "鬼死后两个陷阱淡出消失")
+	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
+	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
+		"鬼死后河平静下来：石头留下、水不再致命")
+	var traps_gone: bool = await _until(func() -> bool: return not trap_a.visible, 120)
+	_check(traps_gone, "鬼死后闸门淡出消失")
 	_check(_level._is_resetting, "鬼死后进入吓晕黑屏")
 	var wake_x: float = _level._window_x - _level.CHASE_RETRY_OFFSET
 	var arrived: bool = await _until(
@@ -166,11 +253,10 @@ func _run_self_test() -> void:
 	_check(_level._phase == 0, "复位回教学段")
 	_check(ghost.is_dormant() and not ghost.visible, "复位后鬼魂回蛰伏")
 	_check(not door_shape.disabled, "复位后左门重新锁死")
-	_check(trap_a.visible and trap_b.visible
-		and is_equal_approx(trap_a.modulate.a, 1.0)
-		and is_equal_approx(trap_b.modulate.a, 1.0)
+	_check(trap_a.visible and is_equal_approx(trap_a.modulate.a, 1.0)
 		and trap_a.process_mode == Node.PROCESS_MODE_INHERIT
-		and trap_b.process_mode == Node.PROCESS_MODE_INHERIT, "复位后两个陷阱恢复")
+		and not trap_b.is_settled() and trap_b.is_lethal_to_player()
+		and not trap_b.is_crossable(), "复位后两个陷阱恢复")
 	_check(absf(_body.global_position.x - _level._spawn.position.x) < 2.0,
 		"复位后玩家回出生点")
 	_check(not _level._finish_shown and is_zero_approx(_level._chase_time),
@@ -243,9 +329,8 @@ func _run_self_test() -> void:
 	trap_b = _level.get_node("TrapB")
 	door_shape = _level.get_node("Geometry/LeftDoor/CollisionShape2D")
 	_check(_level._phase == 2, "带着 Flag 进关直接是家丁已死")
-	_check(not trap_a.visible and not trap_b.visible
-		and trap_a.process_mode == Node.PROCESS_MODE_DISABLED
-		and trap_b.process_mode == Node.PROCESS_MODE_DISABLED, "重进关卡陷阱不在")
+	_check(not trap_a.visible and trap_a.process_mode == Node.PROCESS_MODE_DISABLED
+		and trap_b.is_settled() and trap_b.is_crossable(), "重进关卡闸门不在、河是平静的")
 	_check(door_shape.disabled, "重进关卡左门是开的")
 	_check(_level.get_node("ToCourtyard04").is_open(), "重进关卡出口放行")
 	_place(_level._window_x - 10.0)
@@ -266,7 +351,7 @@ func _on_body_turned(_facing: int) -> void:
 
 
 func _place(x: float) -> void:
-	_body.global_position = Vector2(x, 558.0)
+	_body.global_position = Vector2(x, _level.get_floor_y_at(x) - 30.0)
 	_body.velocity = Vector2.ZERO
 
 

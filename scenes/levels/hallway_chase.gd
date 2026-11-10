@@ -3,22 +3,30 @@ extends CourtyardLevel
 ## 视觉层换成正式关卡约定（FollowCamera2D + FrameBars + 真栏杆前景）。
 ##
 ## 玩法序列：
-##   1. 教学段：向右走，用神之力依次过陷阱 A（周期落闸）与 B（幻象贴片）。
-##      A 前讲解神之力并常驻按键提示；B 不讲，让玩家自己发现，
-##      在 B 上失败只回 B 前，失败两次才提示一句；
+##   1. 教学段：向右走，用神之力依次过陷阱 A（周期落闸）与 B（断桥渡河）。
+##      A 前讲解神之力并常驻按键提示；B 不讲，让玩家自己发现：河挡住去路，
+##      开神之力墙上浮现母亲画的石头、水上出现可踩的石头，一口气过不去，
+##      要在中间的歇脚石上松手等能量回满。落水只回 B 前；在岸边呆站
+##      太久或落水两次才各提示一句；
 ##   2. 右端花窗触发家丁鬼魂，只能往左回跑（左端是锁死的门）；
 ##   3. 反杀：把家丁引进两个陷阱各命中一次即死，左门打开；
 ##   4. 吓晕：黑屏后在右端窗前醒来，左右张望几步，丽娘怀疑刚才是不是一场梦；
 ##   5. 往右走出游廊进 courtyard_04（出口靠 FLAG_GHOST_DEFEATED 放行）。
 ##   教学段踩陷阱 → 黑幕重置回最左端，三方全复位；
 ##   追逐中被抓或踩陷阱 → 黑幕后从窗前重开，不重走教学段；
-##   家丁死后两个陷阱淡出消失，不再伤害玩家。
+##   家丁死后陷阱 A 淡出消失；河平静下来（石头留下、水不再致命），
+##   都不再伤害玩家。
+##
+## 地形：波形起伏的游廊（入口 → 廊亭高点 → A 门洞 → 两道波形 → 水廊低谷
+## 的河 → 爬山廊 → 高台花窗），由高度关键点平滑生成。`terrain_relief = 0`
+## 退回全平（并恢复 hallway2 栏杆贴图）。设计过程见 HALLWAY_CHASE_DESIGN.md。
 ##
 ## 关卡位置：courtyard_03 解开灯谜后的出口 → 本关（第二次路过的游廊内部）
 ## → courtyard_04。两关的接缝处都画着游廊栏杆。
 ##
 ## 骨架范围（美术/叙事终调归用户）：
-##   · 墙面是代码生成的灰盒板（等游廊墙绘替换）；栏杆前景用现成 hallway2；
+##   · 墙面、地面、方块栏杆都是代码生成的灰盒（等游廊墙绘替换）；
+##     全平时栏杆前景用现成 hallway2；
 ##   · 闸门/幻象盖/鬼魂/窗/门都是组件灰盒多边形；
 ##   · 出口在右墙前，用 LevelExit 接 courtyard_04，家丁死前被 Flag 挡住；
 ##   · 无音频。
@@ -55,11 +63,16 @@ const TRAP_A_INTRO_LEAD_SECONDS: float = 1.5
 const PLAYER_CLEAR_MARGIN: float = 30.0
 ## 教学段在 B 上失败后，落在 B 前几旅行秒。
 const TRAP_B_CHECKPOINT_LEAD_SECONDS: float = 1.5
-## 在 B 上失败几次后给一句提示。
+## 在 B 上（落水）失败几次后给一句提示。
 const TRAP_B_HINT_AFTER_DEATHS: int = 2
+## 在河岸边被挡住、没开神之力，呆站几秒后提示一句。
+const TRAP_B_BANK_HINT_SECONDS: float = 4.0
+## 离岸边多近算“站在岸边”（px）。
+const TRAP_B_BANK_ZONE: float = 110.0
 const TRAP_A_INTRO := "前面的石闸起起落落，硬闯会被砸中。\n按住 Shift，就能借神之力让周围的时间停住——机关会原地定住。\n等闸门升起时按住，再从下面穿过去。\n松开就会恢复；神之力用完之后，要等它重新蓄满。"
 const TRAP_A_KEY_HINT := "按住 Shift：神之力（闸门升起时按住，再穿过去）"
-const TRAP_B_HINT := "这块地面……好像哪里不对劲。用神之力看看？"
+const TRAP_B_BANK_HINT := "河水挡住了去路……墙上好像画着什么。用神之力看看？"
+const TRAP_B_HINT := "神之力撑不到对岸……中间那块石头上，能不能先歇一歇？"
 ## 醒来张望的每一步：[朝向 -1/1, 走速比例（0 = 原地转身）, 持续秒]。
 const WAKE_LOOK_STEPS := [
 	[1, 0.0, 0.7],   # 醒来愣一下
@@ -78,8 +91,20 @@ const GHOST_HOME_OFFSET: float = 60.0
 const CHASE_RETRY_OFFSET: float = 120.0
 ## 家丁死后陷阱淡出消失的时长（秒）。
 const TRAP_DISMISS_SECONDS: float = 0.5
-## 地面线（世界 y）。与 courtyard 关卡的地脚一致，背景 648 高、相机 fixed_y 324。
+## 地面线（世界 y）= 全关最低处（水廊低谷的河面）。与 courtyard 关卡的地脚
+## 一致，背景 648 高、相机 fixed_y 324。其余地段按 TERRAIN_* 往上抬。
 const FLOOR_Y: float = 588.0
+# 地形高度（px，负数 = 比河面高；乘 terrain_relief）。起伏幅度归用户终调。
+const TERRAIN_ENTRY: float = -70.0
+const TERRAIN_PAVILION: float = -130.0
+const TERRAIN_GATE: float = -70.0
+const TERRAIN_WAVE_LOW: float = -20.0
+const TERRAIN_WAVE_HIGH_1: float = -110.0
+const TERRAIN_WAVE_HIGH_2: float = -100.0
+const TERRAIN_LANDING: float = -80.0
+const TERRAIN_PLATFORM: float = -160.0
+## 玩家落位比地面高多少（脚底悬空一点，下一帧落地）。
+const STAND_LIFT: float = 28.0
 
 # --- 表现参数（手感终调归用户）---
 const CAM_CHASE_ZOOM: float = 0.88
@@ -97,8 +122,15 @@ const WINDOW_COLOR_DARK := Color(0.12, 0.1, 0.17, 1.0)
 ## 下限约束：A 宽 + 本间距 > DreamGap 持续 3s（一次激活盖不住两个陷阱）。
 ## 与白盒保持同值（2025-11 拉长：追逐全程目标 20–40s）。
 @export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 6.0
-@export_range(0.1, 3.0, 0.05) var trap_b_width_seconds: float = 0.4
+## 河里每段画石的宽。约束：画石 < DreamGap 3s（一段能走完），
+## 画石 × 2 + 歇脚石 > 3s（一口气过不去，必须歇）。
+@export_range(0.5, 3.0, 0.1) var river_stones_seconds: float = 2.2
+@export_range(0.3, 3.0, 0.1) var rest_stone_seconds: float = 1.0
 @export_range(0.5, 10.0, 0.1) var trap_b_to_window_seconds: float = 5.0
+
+@export_group("Terrain")
+## 地形起伏倍率：1 = 设计稿，0 = 全平（恢复 hallway2 栏杆贴图）。
+@export_range(0.0, 1.5, 0.05) var terrain_relief: float = 1.0
 
 var _phase: Phase = Phase.TUTORIAL
 var _is_resetting: bool = false
@@ -117,6 +149,11 @@ var _trap_a_intro_shown: bool = false
 var _passed_trap_a: bool = false
 var _trap_b_deaths: int = 0
 var _trap_b_hint_shown: bool = false
+var _trap_b_bank_time: float = 0.0
+var _trap_b_bank_hint_shown: bool = false
+## 地形高度关键点（世界坐标，x 严格递增），两点之间 smoothstep 过渡。
+var _terrain_x: PackedFloat32Array = PackedFloat32Array()
+var _terrain_y: PackedFloat32Array = PackedFloat32Array()
 
 # 布局结果（世界 x）。
 var _a_left: float = 0.0
@@ -135,7 +172,7 @@ var _length: float = 0.0
 @onready var _spawn: Marker2D = $SpawnPoint
 @onready var _camera: Camera2D = $FollowCamera2D
 @onready var _shake = $FollowCamera2D/ScreenShake
-@onready var _ground_shape: CollisionShape2D = $Geometry/Ground/CollisionShape2D
+@onready var _ground: StaticBody2D = $Geometry/Ground
 @onready var _floor_visual: Polygon2D = $Geometry/FloorVisual
 @onready var _left_door_shape: CollisionShape2D = $Geometry/LeftDoor/CollisionShape2D
 @onready var _left_door_visual: Polygon2D = $Geometry/LeftDoor/Visual
@@ -154,6 +191,7 @@ func _ready() -> void:
 	_apply_layout()
 	super._ready()
 	_ghost.set_player(_player)
+	_ghost.set_ground_height_provider(get_floor_y_at)
 	_wire()
 	_build_vignette()
 	_build_tutorial_hint()
@@ -168,9 +206,9 @@ func _ready() -> void:
 func _restore_defeated_state() -> void:
 	_phase = Phase.GHOST_DEAD
 	_finish_shown = true
-	for trap in [_trap_a, _trap_b]:
-		trap.process_mode = Node.PROCESS_MODE_DISABLED
-		trap.visible = false
+	_trap_a.process_mode = Node.PROCESS_MODE_DISABLED
+	_trap_a.visible = false
+	_trap_b.settle()
 	_set_door_open(true)
 	_window_visual.color = WINDOW_COLOR_DARK
 
@@ -180,7 +218,7 @@ func _process(delta: float) -> void:
 		_chase_time += delta
 	_update_camera(delta)
 	_update_pressure(delta)
-	_update_tutorial()
+	_update_tutorial(delta)
 	_update_finish()
 	_energy_bar.value = WorldTimeManager.get_energy_ratio()
 	match WorldTimeManager.current_state:
@@ -201,38 +239,132 @@ func _apply_layout() -> void:
 	_a_left = spawn_x + spawn_to_trap_a_seconds * v
 	_a_right = _a_left + trap_a_width_seconds * v
 	_b_left = _a_right + trap_a_to_b_seconds * v
-	_b_right = _b_left + trap_b_width_seconds * v
+	var stones_w: float = river_stones_seconds * v
+	var rest_w: float = rest_stone_seconds * v
+	_b_right = _b_left + stones_w * 2.0 + rest_w
 	_window_x = _b_right + trap_b_to_window_seconds * v
 	_length = _window_x + 260.0
+	_build_terrain(v, spawn_x)
 
-	_spawn.position = Vector2(spawn_x, FLOOR_Y - 28.0)
-	_trap_a.position = Vector2((_a_left + _a_right) * 0.5, FLOOR_Y)
+	_spawn.position = _stand_point(spawn_x)
+	var a_mid := (_a_left + _a_right) * 0.5
+	_trap_a.position = Vector2(a_mid, get_floor_y_at(a_mid))
 	_trap_a.set_zone_width(_a_right - _a_left)
 	_trap_b.position = Vector2((_b_left + _b_right) * 0.5, FLOOR_Y)
-	_trap_b.set_zone_width(_b_right - _b_left)
-	_window.position = Vector2(_window_x, FLOOR_Y)
-	_ghost.set_home_position(Vector2(_window_x + GHOST_HOME_OFFSET, FLOOR_Y))
-	_left_door.position = Vector2(40.0, FLOOR_Y)
-	_right_wall.position = Vector2(_length, FLOOR_Y)
-	_exit.position = Vector2(_length - EXIT_INSET, FLOOR_Y)
+	_trap_b.set_layout(stones_w, rest_w, stones_w)
+	_window.position = Vector2(_window_x, get_floor_y_at(_window_x))
+	var home_x := _window_x + GHOST_HOME_OFFSET
+	_ghost.set_home_position(Vector2(home_x, get_floor_y_at(home_x)))
+	_left_door.position = Vector2(40.0, get_floor_y_at(40.0))
+	_right_wall.position = Vector2(_length, get_floor_y_at(_length))
+	var exit_x := _length - EXIT_INSET
+	_exit.position = Vector2(exit_x, get_floor_y_at(exit_x))
 
-	var rect := _ground_shape.shape as RectangleShape2D
-	rect.size = Vector2(_length + 1200.0, 200.0)
-	_ground_shape.position = Vector2(_length * 0.5, FLOOR_Y + 100.0)
-	# 地板带画到 zoom 拉远后的可视下缘之外（648 / 0.88 ≈ 736）。
-	_floor_visual.polygon = PackedVector2Array([
-		Vector2(0.0, FLOOR_Y), Vector2(_length, FLOOR_Y),
-		Vector2(_length, 740.0), Vector2(0.0, 740.0),
-	])
+	_build_ground()
 	_build_wall(v)
-	_extend_railing()
+	_extend_railing(v)
 
 
-## 栏杆前景只有一段贴图（hallway2 ≈ 2261 世界宽），关卡比它长就按段平铺。
-## 平铺份数随贴图宽自动算——将来换更长的游廊绘不用改代码。接缝处的
-## 画面连续性是美术问题，灰盒阶段先接受重复（每段一盏灯笼反而成节奏）。
-func _extend_railing() -> void:
+## 世界 x 处的地面高度（世界 y）。鬼魂、落位、测试都问它，不各自抄公式。
+func get_floor_y_at(x: float) -> float:
+	var n := _terrain_x.size()
+	if n == 0:
+		return FLOOR_Y
+	if x <= _terrain_x[0]:
+		return _terrain_y[0]
+	if x >= _terrain_x[n - 1]:
+		return _terrain_y[n - 1]
+	var i := _terrain_x.bsearch(x)
+	var x0: float = _terrain_x[i - 1]
+	var x1: float = _terrain_x[i]
+	var t := clampf((x - x0) / maxf(x1 - x0, 0.001), 0.0, 1.0)
+	return lerpf(_terrain_y[i - 1], _terrain_y[i], t * t * (3.0 - 2.0 * t))
+
+
+## 玩家在 x 处的落位点（脚底略高于地面）。
+func _stand_point(x: float) -> Vector2:
+	return Vector2(x, get_floor_y_at(x) - STAND_LIFT)
+
+
+## 高度关键点：相邻两点之间 smoothstep，每个关键点都是平顶 / 平底，
+## 所以“同高的两点”之间是平地、“不同高”之间是一道平滑的坡。最陡处约 1.5 倍
+## 平均坡度，下面的点距都让最陡处 < 35°（玩家 floor_max_angle 45°）。
+## 陷阱 A、河、窗前都在平地上：判定和画面才对得齐。
+func _build_terrain(v: float, spawn_x: float) -> void:
+	var pts := [
+		[-400.0, TERRAIN_ENTRY],
+		[spawn_x + 0.9 * v, TERRAIN_ENTRY],         # 入口平地
+		[spawn_x + 1.5 * v, TERRAIN_PAVILION],      # 上廊亭
+		[spawn_x + 1.8 * v, TERRAIN_PAVILION],      # 廊亭顶：先看见 A 起落
+		[spawn_x + 2.4 * v, TERRAIN_GATE],          # 下坡进门洞
+		[_a_right + 0.4 * v, TERRAIN_GATE],         # A 门洞平地
+		[_a_right + 1.1 * v, TERRAIN_WAVE_LOW],     # 波形一 谷
+		[_a_right + 1.8 * v, TERRAIN_WAVE_HIGH_1],  # 波形一 峰
+		[_a_right + 2.5 * v, TERRAIN_WAVE_LOW],     # 波形二 谷
+		[_a_right + 3.2 * v, TERRAIN_WAVE_HIGH_2],  # 波形二 峰
+		[_a_right + 4.2 * v, 0.0],                  # 下到水廊
+		[_b_right + 0.6 * v, 0.0],                  # 河（及两岸）平
+		[_b_right + 1.5 * v, TERRAIN_LANDING],      # 爬山廊 一段
+		[_b_right + 1.9 * v, TERRAIN_LANDING],      # 歇台
+		[_b_right + 2.8 * v, TERRAIN_PLATFORM],     # 爬山廊 二段
+		[_length + 400.0, TERRAIN_PLATFORM],        # 高台花窗
+	]
+	_terrain_x = PackedFloat32Array()
+	_terrain_y = PackedFloat32Array()
+	for p in pts:
+		_terrain_x.append(float(p[0]))
+		_terrain_y.append(FLOOR_Y + float(p[1]) * terrain_relief)
+
+
+## 地面碰撞 + 地面色带，按地形采样；河那一段留空（河自己出石头和水）。
+func _build_ground() -> void:
+	for child in _ground.get_children():
+		child.free()
+	for child in _floor_visual.get_children():
+		child.free()
+	var left_top := _sample_profile(-200.0, _b_left)
+	var right_top := _sample_profile(_b_right, _length + 200.0)
+	for top: PackedVector2Array in [left_top, right_top]:
+		var shape := CollisionPolygon2D.new()
+		shape.polygon = _band(top, FLOOR_Y + 320.0)
+		_ground.add_child(shape)
+	# 地板带画到 zoom 拉远后的可视下缘之外（648 / 0.88 ≈ 736）。
+	_floor_visual.polygon = _band(left_top, 740.0)
+	var right := Polygon2D.new()
+	right.color = _floor_visual.color
+	right.polygon = _band(right_top, 740.0)
+	_floor_visual.add_child(right)
+
+
+func _sample_profile(from_x: float, to_x: float) -> PackedVector2Array:
+	const STEP := 16.0
+	var out := PackedVector2Array()
+	var x := from_x
+	while x < to_x:
+		out.append(Vector2(x, get_floor_y_at(x)))
+		x += STEP
+	out.append(Vector2(to_x, get_floor_y_at(to_x)))
+	return out
+
+
+## 上缘沿 top 走、下缘平到 bottom_y 的一条带。
+func _band(top: PackedVector2Array, bottom_y: float) -> PackedVector2Array:
+	var poly := PackedVector2Array(top)
+	poly.append(Vector2(top[top.size() - 1].x, bottom_y))
+	poly.append(Vector2(top[0].x, bottom_y))
+	return poly
+
+
+## 栏杆前景：全平时用 hallway2 贴图（≈ 2261 世界宽，关卡比它长就按段平铺，
+## 份数随贴图宽自动算）；有起伏时那张平的贴图对不上地面，改用沿地形
+## 生成的方块栏杆（河那段断开——桥断了）。
+func _extend_railing(v: float) -> void:
 	var railing := $Background/FrontParallax/Railing as Sprite2D
+	if terrain_relief > 0.0:
+		if railing != null:
+			railing.visible = false
+		_build_graybox_railing(v)
+		return
 	if railing == null or railing.texture == null:
 		return
 	var seg_w: float = railing.texture.get_size().x * railing.scale.x
@@ -249,11 +381,43 @@ func _extend_railing() -> void:
 		x += seg_w
 
 
+## 灰盒栏杆：一条沿地形的扶手 + 每半旅行秒一根望柱，画在玩家前面。
+func _build_graybox_railing(v: float) -> void:
+	const RAIL_COLOR := Color(0.3, 0.15, 0.11, 1.0)
+	var holder := Node2D.new()
+	holder.name = "GrayboxRailing"
+	holder.z_index = 1
+	$Geometry.add_child(holder)
+	for span: Vector2 in [Vector2(0.0, _b_left), Vector2(_b_right, _length)]:
+		var top := _sample_profile(span.x, span.y)
+		var rail := PackedVector2Array()
+		for p in top:
+			rail.append(p + Vector2(0.0, -96.0))
+		for i in range(top.size() - 1, -1, -1):
+			rail.append(top[i] + Vector2(0.0, -84.0))
+		var rail_poly := Polygon2D.new()
+		rail_poly.color = RAIL_COLOR
+		rail_poly.polygon = rail
+		holder.add_child(rail_poly)
+		var px: float = span.x + 20.0
+		while px < span.y - 10.0:
+			var fy := get_floor_y_at(px)
+			var post := Polygon2D.new()
+			post.color = RAIL_COLOR
+			post.polygon = PackedVector2Array([
+				Vector2(px - 7.0, fy - 104.0), Vector2(px + 7.0, fy - 104.0),
+				Vector2(px + 7.0, fy), Vector2(px - 7.0, fy),
+			])
+			holder.add_child(post)
+			px += v * 0.5
+
+
 ## 灰盒墙面（等游廊墙绘替换）：交替板给移动反馈，立柱每 1 旅行秒一根
-## 与前景栏杆柱呼应，一条腰线作横向基准。上缘画到 zoom 拉远后的可视
-## 上缘之外（y = -50 左右），避免追逐时露底。
+## 与前景栏杆柱呼应，一条腰线沿地形作横向基准。上缘画到 zoom 拉远后的可视
+## 上缘之外（y = -50 左右），避免追逐时露底；下缘画到河面以下，地面带盖住其余。
 func _build_wall(v: float) -> void:
 	const WALL_TOP := -96.0
+	const WALL_BOTTOM := FLOOR_Y + 30.0
 	for child in _wall.get_children():
 		child.queue_free()
 	var panel_w: float = v * 0.5
@@ -265,25 +429,29 @@ func _build_wall(v: float) -> void:
 		var w: float = minf(panel_w, _length - x)
 		panel.polygon = PackedVector2Array([
 			Vector2(x, WALL_TOP), Vector2(x + w, WALL_TOP),
-			Vector2(x + w, FLOOR_Y), Vector2(x, FLOOR_Y),
+			Vector2(x + w, WALL_BOTTOM), Vector2(x, WALL_BOTTOM),
 		])
 		_wall.add_child(panel)
 		x += panel_w
 		i += 1
+	var profile := _sample_profile(0.0, _length)
+	var dado_pts := PackedVector2Array()
+	for p in profile:
+		dado_pts.append(p + Vector2(0.0, -236.0))
+	for j in range(profile.size() - 1, -1, -1):
+		dado_pts.append(profile[j] + Vector2(0.0, -220.0))
 	var dado := Polygon2D.new()
 	dado.color = Color(0.175, 0.15, 0.135)
-	dado.polygon = PackedVector2Array([
-		Vector2(0.0, FLOOR_Y - 236.0), Vector2(_length, FLOOR_Y - 236.0),
-		Vector2(_length, FLOOR_Y - 220.0), Vector2(0.0, FLOOR_Y - 220.0),
-	])
+	dado.polygon = dado_pts
 	_wall.add_child(dado)
 	var px: float = _spawn.position.x + v
 	while px < _length - 120.0:
+		var fy := get_floor_y_at(px)
 		var column := Polygon2D.new()
 		column.color = Color(0.205, 0.17, 0.15)
 		column.polygon = PackedVector2Array([
 			Vector2(px - 22.0, WALL_TOP), Vector2(px + 22.0, WALL_TOP),
-			Vector2(px + 22.0, FLOOR_Y), Vector2(px - 22.0, FLOOR_Y),
+			Vector2(px + 22.0, fy), Vector2(px - 22.0, fy),
 		])
 		_wall.add_child(column)
 		px += v
@@ -322,9 +490,9 @@ func _update_pressure(delta: float) -> void:
 
 ## 反杀成功后走到打开的左门即报完成（一次性）。出口去向由叙事定，暂不切场景。
 ## 神之力教学。陷阱 A：走近时用对话框讲效果和用法，之后常驻按键提示，
-## 直到穿过 A。陷阱 B 不讲，留给玩家自己发现；在 B 上失败只回 B 前，
-## 失败够次数才轻轻提示一句。
-func _update_tutorial() -> void:
+## 直到穿过 A。陷阱 B（河）不讲，留给玩家自己发现：河本身挡路不杀人，
+## 在岸边呆站够久才轻轻提示一句；落水只回 B 前，落水够次数再提示歇脚石。
+func _update_tutorial(delta: float) -> void:
 	if _phase != Phase.TUTORIAL or _is_resetting:
 		_tutorial_hint.visible = false
 		return
@@ -335,8 +503,23 @@ func _update_tutorial() -> void:
 	if not _trap_a_intro_shown and x >= intro_from and x < _a_left:
 		_trap_a_intro_shown = true
 		_show_text(TRAP_A_INTRO)
+	var dialogue_open: bool = _dialogue != null and _dialogue.is_showing()
 	_tutorial_hint.visible = _trap_a_intro_shown and not _passed_trap_a \
-		and not (_dialogue != null and _dialogue.is_showing())
+		and not dialogue_open
+	_update_bank_hint(x, delta, dialogue_open)
+
+
+## 在河岸边被挡住、还没想到用神之力：累计呆站够久提示一句（整关一次）。
+func _update_bank_hint(x: float, delta: float, dialogue_open: bool) -> void:
+	if _trap_b_bank_hint_shown or not _passed_trap_a or dialogue_open:
+		return
+	var at_bank := x >= _b_left - TRAP_B_BANK_ZONE and x <= _b_left
+	if not at_bank or WorldTimeManager.is_slow_time_active():
+		return
+	_trap_b_bank_time += delta
+	if _trap_b_bank_time >= TRAP_B_BANK_HINT_SECONDS:
+		_trap_b_bank_hint_shown = true
+		_show_text(TRAP_B_BANK_HINT)
 
 
 func _build_tutorial_hint() -> void:
@@ -395,6 +578,7 @@ func _wire() -> void:
 	_trap_a.player_hit.connect(_on_trap_player_hit.bind(_trap_a))
 	_trap_b.player_hit.connect(_on_trap_player_hit.bind(_trap_b))
 	_trap_a.ghost_hit.connect(_on_trap_ghost_hit.bind(_trap_a))
+	# 陷阱 B 是 RiverCrossing：同名 player_hit / ghost_hit 信号，接法不变。
 	_trap_b.ghost_hit.connect(_on_trap_ghost_hit.bind(_trap_b))
 	_trap_a.gate_slammed.connect(_on_gate_slammed)
 	_trap_a.ghost_passed_safely.connect(_on_ghost_passed_safely)
@@ -467,7 +651,11 @@ func _on_trap_ghost_hit(ghost, trap) -> void:
 	if _counted_hits.has(trap) or _is_resetting:
 		return
 	_counted_hits[trap] = true
-	ghost.take_trap_hit()
+	# 陷阱可以带自己的硬直时长（河里更久：玩家要在歇脚石上回能量）。
+	var stun: float = -1.0
+	if "ghost_stun_seconds" in trap:
+		stun = trap.ghost_stun_seconds
+	ghost.take_trap_hit(stun)
 
 
 func _on_ghost_wounded(remaining_hp: int) -> void:
@@ -504,8 +692,7 @@ func _faint_and_wake() -> void:
 	if _fade != null:
 		await _fade.fade_out(FAINT_FADE_OUT_SECONDS)
 	WorldTimeManager.reset_state()
-	_player.global_position = Vector2(
-		_window_x - CHASE_RETRY_OFFSET, get_default_spawn_position().y)
+	_player.global_position = _stand_point(_window_x - CHASE_RETRY_OFFSET)
 	_player.velocity = Vector2.ZERO
 	_player.set_spawn_point(_player.global_position)
 	await get_tree().create_timer(FAINT_HOLD_SECONDS, true, false, true).timeout
@@ -568,9 +755,10 @@ func _do_full_reset(restart: Restart) -> void:
 	var restart_position := get_default_spawn_position()
 	match restart:
 		Restart.CHASE_WINDOW:
-			restart_position.x = _window_x - CHASE_RETRY_OFFSET
+			restart_position = _stand_point(_window_x - CHASE_RETRY_OFFSET)
 		Restart.TRAP_B:
-			restart_position.x = _b_left - TRAP_B_CHECKPOINT_LEAD_SECONDS * _player.move_speed
+			restart_position = _stand_point(
+				_b_left - TRAP_B_CHECKPOINT_LEAD_SECONDS * _player.move_speed)
 		Restart.SPAWN:
 			_passed_trap_a = false
 	_reset_run_state(restart_position)
@@ -613,28 +801,28 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_window_visual.color = WINDOW_COLOR
 
 
-## 家丁死后两个陷阱撤场：立刻停用（不再判定），视觉淡出后隐藏。
+## 家丁死后陷阱撤场。闸门 A：立刻停用（不再判定），视觉淡出后隐藏；
 ## 鬼魂死亡发生在陷阱自己的物理回调里，停用必须 deferred。
+## 河 B 不能“消失”——那是地形，消失了地上就是个窟窿：改成平静下来
+## （石头全部留下、水不再致命），玩家往回走也不会被困、不会被复位。
 func _dismiss_traps() -> void:
 	if _trap_tween != null:
 		_trap_tween.kill()
-	_trap_tween = create_tween().set_parallel(true)
-	for trap in [_trap_a, _trap_b]:
-		trap.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
-		_trap_tween.tween_property(trap, "modulate:a", 0.0, TRAP_DISMISS_SECONDS)
-	_trap_tween.chain().tween_callback(func() -> void:
-		_trap_a.visible = false
-		_trap_b.visible = false)
+	_trap_a.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+	_trap_tween = create_tween()
+	_trap_tween.tween_property(_trap_a, "modulate:a", 0.0, TRAP_DISMISS_SECONDS)
+	_trap_tween.tween_callback(func() -> void: _trap_a.visible = false)
+	_trap_b.settle.call_deferred()
 
 
+## 复位时把闸门 A 请回来（河 B 由 reset_trap() 复原）。
 func _restore_traps() -> void:
 	if _trap_tween != null:
 		_trap_tween.kill()
 		_trap_tween = null
-	for trap in [_trap_a, _trap_b]:
-		trap.process_mode = Node.PROCESS_MODE_INHERIT
-		trap.modulate.a = 1.0
-		trap.visible = true
+	_trap_a.process_mode = Node.PROCESS_MODE_INHERIT
+	_trap_a.modulate.a = 1.0
+	_trap_a.visible = true
 
 
 func _exit_tree() -> void:

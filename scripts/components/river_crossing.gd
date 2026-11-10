@@ -1,0 +1,346 @@
+class_name RiverCrossing
+extends Node2D
+## 断桥渡河（游廊追逐关的陷阱 B，“看破虚妄”面）：廊下一段水面，桥断了。
+##
+## 规则：
+##   · 平时过不去：两岸边缘有挡板，玩家走到岸边就停住，不会掉下去；
+##   · 神之力激活时：墙上浮现母亲画的石头，水面上出现对应的可踩石头，
+##     挡板撤掉；神之力一结束石头沉下去，站在画石上 = 落水 = player_hit；
+##   · 歇脚石（中间那块）：第一次被照见后留下来（`rest_stone_persists`），
+##     它两侧也有挡板——神之力在歇脚石上结束是安全的，可以松手等回满；
+##   · 家丁（group `&"chase_ghost"`）进入河面即 ghost_hit，与显形无关；
+##   · settle()：家丁死后河平静下来，石头全部留下、水不再致命。
+##
+## 节点原点 = 水面正中、两岸**地面线**高度（y = 0 是行走面）。宽度由编排方
+## 按“旅行秒 × 玩家速度”下发（set_layout），子节点全部运行时生成。
+## 命中后果（重置 / 扣血 / 去重）归编排方，这里只发信号；危险时**每帧**扫
+## overlap（与 IllusionHazard 一致，黑幕期间的连发由编排方挡）。
+##
+## 灰盒视觉占位：墙上的画、石头、水都是多边形；“画变成石头”怎么呈现归美术。
+
+signal player_hit(player: Player)
+signal ghost_hit(ghost: Area2D)
+signal revealed_changed(revealed: bool)
+
+## 家丁在河里被命中后的硬直秒数（普通陷阱用 ChaseGhost.stun_duration）。
+## 要比普通硬直长：追逐时玩家得在歇脚石上停约 3 秒回能量。
+@export_range(0.2, 6.0, 0.1) var ghost_stun_seconds: float = 2.0
+## 歇脚石第一次被神之力照见后是否留下。false = 只在神之力下存在
+## （那样就没有安全的歇脚处，仅供对比试玩）。
+@export var rest_stone_persists: bool = true
+## 墙上画的离地高度（px，正数 = 往上）。腰线在地面上方 236。
+@export var painting_height: float = 300.0
+## 观察提示：平时每隔几秒，墙上的画极淡地闪一下。
+@export var hint_flicker: bool = true
+
+const WATER_DEPTH: float = 170.0
+const WATER_SURFACE_Y: float = 26.0
+## 落水判定区从水面下多深开始（玩家脚底过了这条线才算落水）。
+const KILL_TOP_Y: float = 60.0
+const STONE_THICKNESS: float = 34.0
+const GUARD_WIDTH: float = 12.0
+const GUARD_HEIGHT: float = 320.0
+const REVEAL_FADE_IN: float = 0.12
+const REVEAL_FADE_OUT: float = 0.3
+const FLICKER_PERIOD: float = 3.7
+const FLICKER_LENGTH: float = 0.14
+const STONE_COLOR := Color(0.36, 0.38, 0.42, 1.0)
+const STONE_TOP_COLOR := Color(0.5, 0.52, 0.56, 1.0)
+const INK_COLOR := Color(0.78, 0.8, 0.86, 1.0)
+const WATER_COLOR := Color(0.05, 0.08, 0.13, 1.0)
+const WATER_LINE_COLOR := Color(0.25, 0.34, 0.45, 1.0)
+
+var _seg1_w: float = 660.0
+var _rest_w: float = 300.0
+var _seg2_w: float = 660.0
+var _revealed: bool = false
+var _rest_solid: bool = false
+var _settled: bool = false
+var _flicker_t: float = 0.0
+
+var _dream: DreamAffectedComponent = null
+var _kill_zone: Area2D = null
+var _ghost_zone: Area2D = null
+## 0 = 画石一，1 = 歇脚石，2 = 画石二。
+var _stones: Array[StaticBody2D] = []
+## 0 = 左岸，1 = 歇脚石左，2 = 歇脚石右，3 = 右岸。
+var _guards: Array[StaticBody2D] = []
+var _paintings: Node2D = null
+var _water: Node2D = null
+var _fade_tween: Tween = null
+
+
+func _ready() -> void:
+	_dream = DreamAffectedComponent.new()
+	_dream.name = "DreamAffected"
+	_dream.effect_type = DreamAffectedComponent.DreamEffectType.VISUAL_REVEAL
+	_dream.auto_apply_reveal = false
+	add_child(_dream)
+	_dream.reveal_changed.connect(_on_reveal_changed)
+	_build()
+	# 组件的初始 reveal 事件先于这里的 connect，初始状态直接查。
+	_revealed = WorldTimeManager.is_slow_time_active()
+	if _revealed:
+		_rest_solid = true
+	_apply_state(false)
+
+
+func _physics_process(delta: float) -> void:
+	if _settled:
+		return
+	if not _revealed:
+		_update_flicker(delta)
+	for body in _kill_zone.get_overlapping_bodies():
+		if body is Player:
+			player_hit.emit(body)
+	for area in _ghost_zone.get_overlapping_areas():
+		if area.is_in_group(&"chase_ghost"):
+			ghost_hit.emit(area)
+
+
+# --- 编排方 API ----------------------------------------------------------------
+
+## 三段宽度（px）：画石一、歇脚石、画石二。水面总宽 = 三者之和。
+func set_layout(seg1_width: float, rest_width: float, seg2_width: float) -> void:
+	_seg1_w = maxf(seg1_width, 20.0)
+	_rest_w = maxf(rest_width, 20.0)
+	_seg2_w = maxf(seg2_width, 20.0)
+	if is_node_ready():
+		_build()
+		_apply_state(false)
+
+
+func get_span() -> float:
+	return _seg1_w + _rest_w + _seg2_w
+
+
+## 歇脚石在本地 x 上的范围（x = 左缘，y = 右缘）。
+func get_rest_range() -> Vector2:
+	var left := -get_span() * 0.5 + _seg1_w
+	return Vector2(left, left + _rest_w)
+
+
+## 黑幕全复位：回到“没人来过”的样子（歇脚石沉回去、河重新致命）。
+## 复位前编排方应已调 WorldTimeManager.reset_state()，此时必然未显形。
+func reset_trap() -> void:
+	_settled = false
+	_revealed = WorldTimeManager.is_slow_time_active()
+	_rest_solid = _revealed
+	_flicker_t = 0.0
+	_apply_state(false)
+
+
+## 家丁死后：河平静下来，石头全部留下、挡板撤掉、水不再致命，玩家不会被困。
+func settle() -> void:
+	_settled = true
+	_rest_solid = true
+	_apply_state(true)
+
+
+func is_revealed() -> bool:
+	return _revealed
+
+
+func is_settled() -> bool:
+	return _settled
+
+
+## 现在能不能踩着画石过河（神之力激活中，或河已平静）。
+func is_crossable() -> bool:
+	return _revealed or _settled
+
+
+func is_rest_stone_solid() -> bool:
+	return _rest_solid
+
+
+func is_lethal_to_player() -> bool:
+	return not _settled
+
+
+# --- 内部 ---------------------------------------------------------------------
+
+func _on_reveal_changed(revealed: bool) -> void:
+	if _settled:
+		return
+	_revealed = revealed
+	if revealed:
+		_rest_solid = true
+	elif not rest_stone_persists:
+		_rest_solid = false
+	_apply_state(true)
+	revealed_changed.emit(revealed)
+
+
+## 碰撞立刻切换（所见即判定）；视觉做一个很短的淡入/沉下。
+func _apply_state(animate: bool) -> void:
+	var crossable := is_crossable()
+	_set_body_enabled(_stones[0], crossable)
+	_set_body_enabled(_stones[2], crossable)
+	_set_body_enabled(_stones[1], _rest_solid)
+	# 岸边挡板：过不去的时候挡住；歇脚石两侧只在它立着、画石不在时挡。
+	_set_body_enabled(_guards[0], not crossable)
+	_set_body_enabled(_guards[3], not crossable)
+	_set_body_enabled(_guards[1], _rest_solid and not crossable)
+	_set_body_enabled(_guards[2], _rest_solid and not crossable)
+	_kill_zone.monitoring = not _settled
+	_ghost_zone.monitoring = not _settled
+
+	var stone_alpha := 1.0 if crossable else 0.0
+	var rest_alpha := 1.0 if _rest_solid else 0.0
+	var paint_alpha := 1.0 if _revealed else (0.35 if _settled else 0.0)
+	if _fade_tween != null:
+		_fade_tween.kill()
+		_fade_tween = null
+	if not animate:
+		_stones[0].modulate.a = stone_alpha
+		_stones[2].modulate.a = stone_alpha
+		_stones[1].modulate.a = rest_alpha
+		_paintings.modulate.a = paint_alpha
+		return
+	var seconds := REVEAL_FADE_IN if crossable else REVEAL_FADE_OUT
+	_fade_tween = create_tween().set_parallel(true)
+	_fade_tween.tween_property(_stones[0], "modulate:a", stone_alpha, seconds)
+	_fade_tween.tween_property(_stones[2], "modulate:a", stone_alpha, seconds)
+	_fade_tween.tween_property(_stones[1], "modulate:a", rest_alpha, seconds)
+	_fade_tween.tween_property(_paintings, "modulate:a", paint_alpha, seconds)
+
+
+func _set_body_enabled(body: StaticBody2D, enabled: bool) -> void:
+	for child in body.get_children():
+		var shape := child as CollisionShape2D
+		if shape != null:
+			shape.set_deferred("disabled", not enabled)
+
+
+## 观察提示：每隔 FLICKER_PERIOD 秒，墙上的画淡淡浮现一瞬。
+func _update_flicker(delta: float) -> void:
+	if not hint_flicker or _fade_tween != null and _fade_tween.is_running():
+		return
+	_flicker_t += delta
+	_paintings.modulate.a = 0.14 if fmod(_flicker_t, FLICKER_PERIOD) < FLICKER_LENGTH else 0.0
+
+
+func _build() -> void:
+	for child in get_children():
+		if child != _dream:
+			child.free()
+	_stones.clear()
+	_guards.clear()
+	var span := get_span()
+	var left := -span * 0.5
+	var rest := get_rest_range()
+
+	_water = Node2D.new()
+	_water.name = "Water"
+	add_child(_water)
+	_water.add_child(_poly(PackedVector2Array([
+		Vector2(left, WATER_SURFACE_Y), Vector2(-left, WATER_SURFACE_Y),
+		Vector2(-left, WATER_SURFACE_Y + WATER_DEPTH), Vector2(left, WATER_SURFACE_Y + WATER_DEPTH),
+	]), WATER_COLOR))
+	_water.add_child(_poly(PackedVector2Array([
+		Vector2(left, WATER_SURFACE_Y), Vector2(-left, WATER_SURFACE_Y),
+		Vector2(-left, WATER_SURFACE_Y + 4.0), Vector2(left, WATER_SURFACE_Y + 4.0),
+	]), WATER_LINE_COLOR))
+
+	_kill_zone = _area("KillZone", Rect2(left, KILL_TOP_Y, span, 260.0))
+	_ghost_zone = _area("GhostZone", Rect2(left, -220.0, span, 220.0))
+
+	_stones.append(_stone("PaintedStones1", left, left + _seg1_w))
+	_stones.append(_stone("RestStone", rest.x, rest.y))
+	_stones.append(_stone("PaintedStones2", rest.y, -left))
+
+	# 挡板都立在水面一侧，紧贴岸 / 歇脚石边缘。
+	_guards.append(_guard("GuardLeftBank", left + GUARD_WIDTH * 0.5))
+	_guards.append(_guard("GuardRestLeft", rest.x - GUARD_WIDTH * 0.5))
+	_guards.append(_guard("GuardRestRight", rest.y + GUARD_WIDTH * 0.5))
+	_guards.append(_guard("GuardRightBank", -left - GUARD_WIDTH * 0.5))
+
+	_build_paintings(left, rest)
+
+
+func _poly(points: PackedVector2Array, color: Color) -> Polygon2D:
+	var p := Polygon2D.new()
+	p.polygon = points
+	p.color = color
+	return p
+
+
+func _area(node_name: String, rect: Rect2) -> Area2D:
+	var area := Area2D.new()
+	area.name = node_name
+	area.monitorable = false
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size
+	shape.shape = box
+	shape.position = rect.get_center()
+	area.add_child(shape)
+	add_child(area)
+	return area
+
+
+## 一段可踩的石头：碰撞是一整条（不能跳，石缝会卡脚），视觉是一排卵石。
+func _stone(node_name: String, from_x: float, to_x: float) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = node_name
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(to_x - from_x, STONE_THICKNESS)
+	shape.shape = box
+	shape.position = Vector2((from_x + to_x) * 0.5, STONE_THICKNESS * 0.5)
+	body.add_child(shape)
+	var count := maxi(1, roundi((to_x - from_x) / 110.0))
+	var step := (to_x - from_x) / float(count)
+	for i in count:
+		var cx := from_x + step * (float(i) + 0.5)
+		var rx := step * 0.56
+		body.add_child(_poly(_ellipse(Vector2(cx, 14.0), rx, 20.0, 14), STONE_COLOR))
+		body.add_child(_poly(_ellipse(Vector2(cx, 4.0), rx * 0.82, 7.0, 12), STONE_TOP_COLOR))
+	add_child(body)
+	return body
+
+
+func _guard(node_name: String, x: float) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = node_name
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(GUARD_WIDTH, GUARD_HEIGHT)
+	shape.shape = box
+	shape.position = Vector2(x, -GUARD_HEIGHT * 0.5)
+	body.add_child(shape)
+	add_child(body)
+	return body
+
+
+## 墙上母亲画的石头：每段石头上方一组墨线卵石，歇脚石那块画得最大。
+func _build_paintings(left: float, rest: Vector2) -> void:
+	_paintings = Node2D.new()
+	_paintings.name = "WallPaintings"
+	add_child(_paintings)
+	var y := -painting_height
+	var spots := [
+		[left + _seg1_w * 0.3, 46.0], [left + _seg1_w * 0.72, 38.0],
+		[(rest.x + rest.y) * 0.5, 64.0],
+		[rest.y + _seg2_w * 0.28, 40.0], [rest.y + _seg2_w * 0.7, 48.0],
+	]
+	for spot in spots:
+		var c := Vector2(spot[0], y)
+		var r: float = spot[1]
+		var fill := _poly(_ellipse(c, r, r * 0.62, 16), Color(INK_COLOR, 0.18))
+		_paintings.add_child(fill)
+		var line := Line2D.new()
+		line.points = _ellipse(c, r, r * 0.62, 16)
+		line.closed = true
+		line.width = 3.0
+		line.default_color = INK_COLOR
+		_paintings.add_child(line)
+
+
+func _ellipse(center: Vector2, rx: float, ry: float, points: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points:
+		var a := TAU * float(i) / float(points)
+		out.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	return out
