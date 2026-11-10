@@ -133,7 +133,8 @@
     `_apply_inner_gate_lock()` 摆终态。读档恢复走同一条路。
   - 回归：`tests/test_courtyard_01.gd`（陷阱 / 档位 / 判定 / 门槛，headless
     可跑）；`tests/test_rotary_lock_view.tscn` 是占位视觉的肉眼检查房。
-- 正式关卡（2026-08-30）：`courtyard_01` → `02` → `03` → `04` →
+- 正式关卡（2026-08-30）：`courtyard_01` → `02` → `03` →
+  `hallway_chase`（第二次路过的游廊内部，2026-11 插入）→ `04` →
   `interior_01` → `interior_02`。四个 courtyard **共用**关卡脚本
   `scenes/levels/courtyard_level.gd`，各有自己的 StoryDirector。
   新游戏入口 = `SaveManager.NEW_GAME_SCENE_PATH` → courtyard_01，
@@ -155,15 +156,34 @@
     （`interior_02.gd`，换幕是关卡机制不是剧情）。数值全在
     `scripts/globals/shadow_play_config.gd`；十幕贴图用 String 路径 +
     `CACHE_MODE_IGNORE` 逐幕加载 / 释放，**不要改成 preload**。
-  - `hallway_chase`（游廊追逐，骨架，2026-11-03，章节位置未定）：机制与
+  - `hallway_chase`（游廊追逐，骨架，2026-11-03）：机制与
     编排从 `tests/chase_whitebox/` 移植进 `hallway_chase.gd`（继承
     CourtyardLevel；追逐相位流转是关卡机制不是剧情）。布局用"旅行秒"
     导出 × move_speed 运行时换算；相机边界由布局喂 `world_bounds`
     （没有整幅长卷可推）；栏杆前景 hallway2（3768×1080，世界宽约 2261）
     按段自动平铺盖满全长。墙面 / 闸门 / 幻象盖 / 鬼魂 / 窗 / 门仍是灰盒，
-    出口去向未定——鬼死只开左门报完成，不挂 LevelExit。追逐的相机注视
-    偏移走 `FollowCamera2D.look_offset_x`（演出钩子，变量不是导出；
-    limit 仍兜底钳制贴边）。回归：`tests/test_hallway_chase.gd`
+    美术后续补齐（用户方向：之后会有更恐怖的庭院样貌，如地上血迹、纸人
+    碎片）。位置（用户定）：`courtyard_03` 解开灯谜后的出口 → 本关（第二次
+    路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
+    03 的右端和 04 的左端都画着游廊栏杆，接缝自然。出口 `ToCourtyard04`
+    （LevelExit，走到即触发）在右墙前，`required_flag =
+    hallway_chase.ghost_defeated`：家丁死时写下这个持久 Flag，出口才放行；
+    带着 Flag 进关（读档）直接摆成家丁已死的样子，不重演教学和追逐。左门
+    开 / 走到左门报完成仍保留，只是调试反馈。本关是神之力的
+    **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
+    和用法、陷阱 B 让玩家自己发现并练习。A 前 1.5 旅行秒用对话框讲解（只讲
+    一次），之后屏幕上方常驻按键提示直到穿过 A；B 不讲，教学段在 B 上失败
+    只回 B 前，失败两次才提示一句（文案均为占位）。重来规则：教学段没过 A
+    失败回最左端，过了 A 回 B 前；追逐中被抓或踩陷阱从窗前重开（不写存档，黑幕后才开始
+    鬼魂前摇）；家丁死后两个陷阱立刻停用（deferred 设 `PROCESS_MODE_DISABLED`）并
+    淡出隐藏，重来时恢复。家丁死后玩家吓晕（用户设定）：慢黑 → 在右端
+    窗前醒来 → 左右张望走几步（`WAKE_LOOK_STEPS`）→ 丽娘说"刚刚……是不是
+    做了一场梦？"（占位文案）；存档在
+    醒来之后写，读档落在窗前。醒来后往右几步就是出口。
+    家丁速度 `speed_ratio = 1.2`（场景内覆盖，组件默认仍 1.08）。追逐时
+    相机只略拉远、始终以玩家为中心——用户明确不要偏向鬼魂（鬼魂落后太多
+    时前方陷阱会出画）；`FollowCamera2D.look_offset_x` 钩子保留但本关
+    不用。回归：`tests/test_hallway_chase.gd`
     （接线冒烟；机制全量断言仍在白盒，不在正式关里重复）。
 - 新增的交互物与解谜组件（都在 `scripts/components/`）：
   `passage_gate.gd`（PassageGate，交互一次清掉挡路障碍，发 `cleared`）、
@@ -278,6 +298,10 @@
   控制。不要让各系统直接翻转 `can_move` 之类的布尔值。交互/对话流程用
   `begin_interaction()` / `end_interaction()` 配对（状态显示 INTERACT）。
   LevelBase 进关时调用 `clear_input_locks()` 兜底，防止锁跨场景残留。
+- 过场里让角色自己动：持锁期间用 `set_scripted_direction(-1..1)`（按
+  move_speed 比例走，0 停；只在锁定时生效，解锁后真实输入优先）和
+  `face(±1)`（原地转身）。脚本行走期间状态照常报 RUN；
+  `clear_input_locks()` 会顺手清零。仅横版模式。
 - **原点约定**：玩家节点原点是**脚底（接触地面的那一点）**，不是身体中心。
   横版模式下碰撞盒站在原点之上（`CollisionShape2D` 偏移 -24），2.5D 模式下
   改用居中于原点的浅脚印（`DepthCollisionShape2D`，32×28），两者由

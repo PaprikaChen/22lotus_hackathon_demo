@@ -66,7 +66,12 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
 
 - `test_hallway_chase.tscn` — 游廊追逐正式关
   （`scenes/levels/hallway_chase.tscn`）的接线冒烟测试：布局次序、相机
-  边界、栏杆平铺覆盖全长、窗户触发、击杀去重、开门收尾、黑幕全复位。
+  边界、栏杆平铺覆盖全长、窗户触发、击杀去重、开门收尾、黑幕全复位，
+  神之力教学（A 前讲解只讲一次、按键提示穿过 A 后消失、B 上失败回 B 前、
+  失败两次才提示），以及重来规则（追逐中失败窗前重开，教学段没过 A 回
+  最左端，家丁死后两个陷阱消失、不再伤人，重来时恢复），以及家丁死后
+  吓晕、在右端窗前醒来、出口放行去 courtyard_04，以及带着家丁已死的 Flag
+  重进关卡不重演。
   机制全量断言在 chase_whitebox，这里不重复。开窗运行 = 直接加载关卡
   当观察房。
 
