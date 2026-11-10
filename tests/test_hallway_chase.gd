@@ -119,7 +119,11 @@ func _run_self_test() -> void:
 	_check(trap_b.get_span() > 3.0 * v, "河宽超过一条能量（一口气过不去）")
 	_check(rest_range.x - _level._b_left < 3.0 * v and _level._b_right - rest_range.y < 3.0 * v,
 		"每段画石一条能量走得完")
-	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid(), "平时河上没有石头")
+	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid()
+		and not trap_b.is_carving_visible(), "平时只看得见水：没有石头、墙上没有记号")
+	var rest_mid: float = (rest_range.x + rest_range.y) * 0.5
+	_check(absf(trap_b.global_position.x + trap_b.get_carving_position().x - rest_mid) < 1.0
+		and trap_b.get_node_or_null("WallPaintings") == null, "墙上只有一处记号，就在歇脚石上方")
 	_place(_level._b_left - 60.0)
 	await _wait_frames(3)
 	_body.lock_input(TEST_LOCK)
@@ -133,7 +137,9 @@ func _run_self_test() -> void:
 	dialogue.hide_box()
 	WorldTimeManager.request_slow_time()
 	await _wait_frames(2)
-	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后画石与歇脚石出现")
+	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后石头与歇脚石出现")
+	var carved: bool = await _until(trap_b.is_carving_visible, 20)
+	_check(carved, "开神之力后歇脚石上方的刻痕显出来")
 	var reached_rest: bool = await _until(
 		func() -> bool: return _body.global_position.x > rest_range.x + 60.0, 240)
 	_body.set_scripted_direction(0.0)
@@ -141,6 +147,7 @@ func _run_self_test() -> void:
 	_check(reached_rest and not _level._is_resetting, "开着神之力踩画石走到歇脚石")
 	await _wait_frames(20)
 	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "神之力结束后歇脚石留下")
+	_check(not trap_b.is_carving_visible(), "收力后刻痕跟着隐去")
 	_body.set_scripted_direction(1.0)
 	await _wait_frames(40)
 	_check(not _level._is_resetting and _body.is_on_floor()
