@@ -1,10 +1,10 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
 [ext_resource type="Script" uid="uid://crcswhbbr6st2" path="res://scripts/components/periodic_hazard.gd" id="4"]
-[ext_resource type="Script" uid="uid://bb7knkq22q8l5" path="res://scripts/components/illusion_hazard.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/components/river_crossing.gd" id="5"]
 [ext_resource type="Script" uid="uid://ccdaj2wx2634k" path="res://scripts/components/chase_ghost.gd" id="6"]
 [ext_resource type="Script" uid="uid://bkfcts3bdhee5" path="res://scripts/components/dream_affected_component.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/components/screen_shake.gd" id="8"]
@@ -15,9 +15,6 @@
 [ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="13"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="14"]
 
-[sub_resource type="RectangleShape2D" id="GroundShape_1"]
-size = Vector2(2000, 200)
-
 [sub_resource type="RectangleShape2D" id="LeftDoorShape_1"]
 size = Vector2(60, 400)
 
@@ -25,9 +22,6 @@ size = Vector2(60, 400)
 size = Vector2(60, 400)
 
 [sub_resource type="RectangleShape2D" id="ZoneShapeA_1"]
-size = Vector2(300, 150)
-
-[sub_resource type="RectangleShape2D" id="ZoneShapeB_1"]
 size = Vector2(300, 150)
 
 [sub_resource type="RectangleShape2D" id="GhostShape_1"]
@@ -83,9 +77,6 @@ color = Color(0.16, 0.14, 0.13, 1)
 
 [node name="Ground" type="StaticBody2D" parent="Geometry"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/Ground"]
-shape = SubResource("GroundShape_1")
-
 [node name="LeftDoor" type="StaticBody2D" parent="Geometry"]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/LeftDoor"]
@@ -122,24 +113,8 @@ color = Color(0.55, 0.55, 0.6, 1)
 script = ExtResource("7")
 custom_time_scale = 0.0
 
-[node name="TrapB" type="Area2D" parent="."]
+[node name="TrapB" type="Node2D" parent="."]
 script = ExtResource("5")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="TrapB"]
-position = Vector2(0, -75)
-shape = SubResource("ZoneShapeB_1")
-
-[node name="DisguiseVisual" type="Polygon2D" parent="TrapB"]
-color = Color(0.4, 0.34, 0.3, 1)
-
-[node name="TrueFormVisual" type="Polygon2D" parent="TrapB"]
-visible = false
-color = Color(0.72, 0.2, 0.22, 1)
-
-[node name="DreamAffected" type="Node" parent="TrapB"]
-script = ExtResource("7")
-effect_type = 1
-auto_apply_reveal = false
 
 [node name="Ghost" type="Area2D" parent="."]
 script = ExtResource("6")
