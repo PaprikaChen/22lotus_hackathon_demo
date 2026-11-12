@@ -86,4 +86,35 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
   的正常进关什么都不演。courtyard_04 的花枝骨骼会打印 `det == 0` 报错，
   与本测试无关。
 
+- `collage_whitebox/collage_whitebox.tscn` — 皮影拼贴白盒（调参台，不是关卡，
+  色块代替美术），给 interior_02 十幕改造打样：每幕素材栏从下方升起 → 鼠标拖
+  零件到合法落点（每块 2–3 个，靠近即吸附，远处松手回栏）→ 全部摆好收栏才开演
+  → 走到右端换幕。压缩成 7 幕曲线：全由你摆 / 一半预放 / 爸爸预放锁定 /
+  灰衣拖到人物身上换装 + 怀孕（从此 `RatchetWall` 挡住往左，第一次按左出
+  「戏文里，没有回头这一折。」）/ 两幕各一扇窗让戏幕加深 / 终幕素材栏为空直接开演。
+  零件在玩家走过时"活"一下——落点不同演出时机不同。手动：鼠标拖、A/D 走、
+  N 下一幕、R 重演。组件：`scripts/components/collage_board.gd` /
+  `collage_piece.gd` / `collage_slot.gd` / `ratchet_wall.gd`。
+- `test_collage.tscn` — 上面白盒的 headless 回归（`[TEST:collage]`）；开窗运行 =
+  直接玩白盒。
+
+- `shadow_play_collage/shadow_play_collage.tscn` — **interior_02 十幕皮影戏的拼贴
+  测试副本**（用真实美术与现有机制；正式关卡不动）。脚本
+  `ShadowPlayCollageLevel extends Interior02Level`，只在每幕 `_apply_stage()` 后
+  叠摆放阶段。第 1 幕摆鱼（自由，妈妈走近会跳）+ 船（吸附到脚下后照常载人）；
+  第 2–3 幕布景与爸爸全部自由摆；第 4 幕只摆月洞门；第 5 幕只摆灰衣（红衣
+  mom1 → mom2，此后不能往左）；第 6–9 幕只摆本幕整张 front 层
+  （窗）；第 10 幕直接开演。零件图由 `shadow_play_collage/tools/extract_pieces.py`
+  从原图粗切到 `shadow_play_collage/art/`（原图不动；改切法后重跑脚本再
+  `--import`）。幕后（占位手形，代码画的，`paper_corner.gd` / `backstage_view.gd`）：
+  第 2–4 幕开演后右上角纸折一角，点了翻到背面——妈妈第一人称看自己
+  四指握竿的双手轻摇，左上折角翻回；第 5 幕起第一次按左 → 慢黑幕进幕后 → 三帧硬切
+  定格，爸爸更大的两只手从左右两侧压进来盖住她的拳头（四周逐帧压暗）、
+  妈妈的手停住 → 幕后幕布上浮出爸爸的话“戏文里，没有回头这一折。”→ 点折角翻回台前；此后台前再没有折角，
+  不能再回幕后。去幕后时背景音乐渐弱暂停，回台前从停处渐强续播。妈妈皮影身下有三根操纵杆。
+  素材栏是一本摊开的线装书（`book_tray.gd`，代码画）：皮影分在左右两页（右页先），
+  用纸相角夹住，拖走后相角留在页上；两侧有书页厚度，书口露出夹在别页里的皮影角。
+- `test_shadow_play_collage.tscn` — 上面副本的 headless 回归
+  （`[TEST:shadow_collage]`）；开窗运行 = 直接玩副本。
+
 Never test these base systems inside real story levels.

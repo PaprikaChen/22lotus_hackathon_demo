@@ -1,0 +1,747 @@
+class_name ShadowPlayCollageLevel
+extends Interior02Level
+## interior_02 十幕皮影戏的「拼贴」测试副本（原型，不是正式关卡）。
+##
+## 全部沿用 Interior02Level：十幕配置、妈妈 / 爸爸皮影、字幕、黑幕换幕、终幕。
+## 本脚本只在每幕 `_apply_stage()` 之后叠一层摆放阶段：
+##   素材栏升起（玩家锁住）→ 拖零件 → 全部摆好收栏 → 解锁开演。
+## 各幕摆什么（2026-11-11 与用户确认的第一版）：
+##   1 鱼（自由摆，靠近会跳）+ 船（吸附到妈妈脚下，摆好后船照常载着她走）
+##   2 云、左右两块山石（自由摆）
+##   3 树、石头、桥、爸爸……全部自由摆
+##   4 只摆月洞门（吸附回原位）
+##   5 只摆灰衣（拖到妈妈身上 → 换 mom2；怀孕版素材待美术）；从这一幕起不能往左
+##   6–9 只摆这一幕新套上的那层窗（整张 front 层，吸附到画面中心）
+##   10 无可摆放，直接开演
+## 零件图由 `tools/extract_pieces.py` 从原图粗切，原图不动。
+##
+## 幕后（2026-11-12 确认）：
+##   第 2–4 幕开演后右上角纸折起一角，点了翻到背面——只看得到妈妈的两只手
+##   在轻轻摇（固定动画）；左上角折角再点翻回台前。
+##   第 5 幕起第一次按左：慢慢黑幕 → 亮起时已在幕后 → 三帧定格，爸爸的手
+##   由远到近按在妈妈手上，妈妈的手不动了 →
+##   幕后幕布上浮出爸爸的话“戏文里，没有回头这一折。” → 点折角翻回台前。
+##   此后台前再没有折角，不能再回幕后。
+
+const PLACEMENT_LOCK: StringName = &"collage_placement"
+const MANIFEST_PATH: String = "res://tests/shadow_play_collage/art/manifest.json"
+## 爸爸说的话：定格演完直接出现在幕后的幕布上（引号 = 是爸爸说的）。
+const BACKTRACK_LINE: String = "“戏文里，没有回头这一折。”"
+## 从第几幕（0 起）开始不能往左。
+const NO_BACKTRACK_FROM: int = 4
+const TRAY_HEIGHT: float = 230.0
+const TRAY_THUMB: float = 190.0
+## 皮影在书页摆放格里占多满（留点边给纸相角）。
+const TRAY_SLOT_FILL: float = 0.92
+const FISH_PREFIX: String = "a1_fish"
+const MOM1_CENTER: Vector2 = Vector2(628.0, 632.0)
+const LAYER_Z: Dictionary = {"middle": -10, "front": 20, "player": 25}
+const BACKSTAGE_LOCK: StringName = &"collage_backstage"
+## 幕后层：在字幕 / 提示之上，在换幕黑幕（ScreenFade 95）之下。
+const BACKSTAGE_LAYER: int = 35
+## 从第几幕（0 起）开始台前有折角可以翻到幕后（第一幕没有）。
+const PEEK_FROM: int = 1
+
+enum Backstage { FRONT, FLIPPING, BACK, CUTSCENE }
+
+## 每幕（0 起）：free = 自由摆放的零件；boat / gate / dress 各一块吸附零件；
+## window = 本幕 front 层整张当"窗"。
+const ACT_PIECES: Dictionary = {
+	0: {"free": [&"a1_fish_1", &"a1_fish_2"], "boat": &"a1_boat"},
+	1: {"free": [&"a2_cloud", &"a2_rock_left", &"a2_rock_right"]},
+	2: {"free": [&"a3_tree", &"a3_rock_small", &"a3_bridge", &"a3_dad", &"a3_rock_tall",
+		&"a3_rocks_left", &"a3_arch", &"a3_rocks_right"]},
+	3: {"gate": &"a4_gate"},
+	4: {"dress": &"a5_dress"},
+	5: {"window": true},
+	6: {"window": true},
+	7: {"window": true},
+	8: {"window": true},
+}
+
+@export_range(0.0, 2.0, 0.05) var board_timing_scale: float = 1.0
+## 妈妈离鱼多近（世界像素）鱼开始跳。
+@export var fish_wake_distance: float = 230.0
+@export var fish_hop_height: float = 90.0
+@export var fish_hop_duration: float = 0.55
+## 开演时字幕淡入的时长。
+@export_range(0.0, 3.0, 0.05) var caption_fade_duration: float = 0.6
+## 幕后相关所有时长的倍率（测试设 0）。
+@export_range(0.0, 3.0, 0.05) var backstage_timing_scale: float = 1.0
+@export var flip_duration: float = 0.5
+## 第五幕起按左：渐黑 / 渐亮各多久（慢）。
+@export var cutscene_fade_duration: float = 1.4
+## 亮起后先看妈妈的手摇一会儿，爸爸的手才出现。
+@export var cutscene_lead_in: float = 1.2
+## 定格每帧停多久。
+@export var dad_frame_hold: float = 0.8
+## 爸爸那句话淡入多久、淡入后多久才出折角。
+@export var line_fade_duration: float = 1.0
+@export var line_hold_before_corner: float = 1.2
+## 去幕后时背景音乐渐弱后暂停、回台前从停下的地方渐强接着放（秒）。
+@export var bgm_pause_fade: float = 1.2
+@export var bgm_resume_fade: float = 1.5
+
+var _manifest: Dictionary = {}
+var _board: CollageBoard = null
+var _hint_shown: bool = false
+var _ratchet: RatchetWall = null
+var _fish_tweens: Dictionary = {}
+var _caption_tween: Tween = null
+var _playing: bool = false
+var _backstage: ShadowBackstage = null
+var _corner: PaperCorner = null
+var _blackout: ColorRect = null
+var _backstage_state: Backstage = Backstage.FRONT
+var _bgm: LevelBgm = null
+var _bgm_tween: Tween = null
+## 第五幕起的幕后定格只演一次。
+var _cutscene_done: bool = false
+
+
+func _ready() -> void:
+	_ratchet = get_node_or_null(^"RatchetWall") as RatchetWall
+	if _ratchet != null:
+		_ratchet.backtrack_attempted.connect(_on_backtrack_attempted)
+	_build_backstage()
+	_bgm = get_node_or_null(^"Bgm") as LevelBgm
+	super._ready()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_update_fish()
+	_hold_dad_facing()
+	_clip_mom_rods()
+
+
+# --- 测试 / 调试用公共查询 ------------------------------------------------------
+
+func get_board() -> CollageBoard:
+	return _board
+
+
+func is_playing() -> bool:
+	return _playing
+
+
+func is_hint_shown() -> bool:
+	return _hint_shown
+
+
+func get_backstage() -> ShadowBackstage:
+	return _backstage
+
+
+func get_paper_corner() -> PaperCorner:
+	return _corner
+
+
+func get_backstage_state() -> Backstage:
+	return _backstage_state
+
+
+## 和鼠标点折角走同一条路（测试用）。
+func press_paper_corner() -> void:
+	_on_corner_pressed()
+
+
+func get_hopping_fish() -> Array:
+	var out: Array = []
+	for piece: CollagePiece in _fish_tweens.keys():
+		var tween: Tween = _fish_tweens[piece] as Tween
+		if tween != null and tween.is_valid():
+			out.append(piece.piece_id)
+	return out
+
+
+# --- Interior02Level 钩子 -------------------------------------------------------
+
+func _apply_stage(index: int) -> void:
+	super._apply_stage(index)
+	_load_manifest()
+	_apply_base_overrides(index)
+	if _ratchet != null:
+		_ratchet.armed = index >= NO_BACKTRACK_FROM
+	_start_placement(index)
+
+
+func _clear_stage_visuals() -> void:
+	_playing = false
+	_stop_all_fish()
+	if _board != null:
+		_board.queue_free()
+		_board = null
+	_update_corner()
+	super._clear_stage_visuals()
+
+
+# --- 摆放阶段 ---------------------------------------------------------------------
+
+func _start_placement(index: int) -> void:
+	var player: Player = _player as Player
+	_playing = false
+	_board = _build_board(index)
+	if player != null:
+		player.lock_input(PLACEMENT_LOCK)
+	# 字幕等开演（玩家能走）时再出现，摆放阶段先藏起来。
+	if _caption != null:
+		_caption.visible = false
+	print("[SHADOW_COLLAGE] act %d placement start" % (index + 1))
+	_board.begin_placement()
+
+
+func _on_placement_finished(_placements: Dictionary) -> void:
+	var player: Player = _player as Player
+	if player != null:
+		player.unlock_input(PLACEMENT_LOCK)
+		if _ratchet != null:
+			_ratchet.reset_progress()
+	_playing = true
+	_reveal_caption()
+	_update_corner()
+	print("[SHADOW_COLLAGE] act %d placement done -> play" % (_current_stage + 1))
+
+
+func _reveal_caption() -> void:
+	if _caption == null or _caption.text.is_empty():
+		return
+	if _caption_tween != null and _caption_tween.is_valid():
+		_caption_tween.kill()
+	_caption.visible = true
+	_caption.modulate.a = 0.0
+	_caption_tween = create_tween()
+	_caption_tween.tween_property(_caption, "modulate:a", 1.0, caption_fade_duration)
+
+
+func _on_piece_placed(piece: CollagePiece, _slot: CollageSlot) -> void:
+	var data: Dictionary = ShadowPlayConfig.get_stage(_current_stage)
+	var spec: Dictionary = ACT_PIECES.get(_current_stage, {})
+	if piece.piece_id == spec.get("boat", &""):
+		piece.visible = false
+		_apply_boat(data)
+	elif piece.piece_id == spec.get("dress", &""):
+		piece.visible = false
+		_apply_player_art(data)
+	elif bool(spec.get("window", false)) and _front != null:
+		# 窗零件就是本幕整张 front 层；放下后它盖住上一幕的 front。
+		_front.visible = false
+
+
+func _build_board(index: int) -> CollageBoard:
+	var board: CollageBoard = CollageBoard.new()
+	board.name = "CollageBoard"
+	var canvas: Vector2 = ShadowPlayConfig.CANVAS_SIZE
+	board.tray_shown_position = Vector2(0.0, canvas.y - TRAY_HEIGHT)
+	board.tray_hidden_position = Vector2(0.0, canvas.y + TRAY_HEIGHT + 120.0)
+	board.free_area = Rect2(Vector2.ZERO, Vector2(canvas.x, canvas.y - TRAY_HEIGHT))
+	board.tray_slide_duration *= board_timing_scale
+	board.snap_duration *= board_timing_scale
+	board.finish_delay *= board_timing_scale
+	_stage_visual.add_child(board)
+
+	var tray: Node2D = Node2D.new()
+	tray.name = "Tray"
+	tray.z_index = 60
+	board.add_child(tray)
+	# 素材栏 = 一本摊开的线装书，皮影夹在书页上（浅色纸底：素材半透明，深底会发闷）。
+	var book: BookTray = BookTray.new()
+	book.name = "Book"
+	tray.add_child(book)
+
+	var spec: Dictionary = ACT_PIECES.get(index, {})
+	var tray_pieces: Array[CollagePiece] = []
+	for piece_id: StringName in spec.get("free", []):
+		var piece: CollagePiece = _make_piece(piece_id)
+		if piece != null:
+			piece.free_place = true
+			tray_pieces.append(piece)
+	if spec.has("boat"):
+		tray_pieces.append(_make_snap_piece(board, spec["boat"], _boat_slot_position(), 260.0))
+	if spec.has("gate"):
+		var gate: CollagePiece = _make_piece(spec["gate"])
+		tray_pieces.append(_make_snap_piece(board, spec["gate"], gate.position, 320.0, gate))
+	if spec.has("dress"):
+		# 衣服要和台上的妈妈一样大：人物缩放是 player_scale（世界），
+		# 而零件在画布坐标里（已乘过 _art_scale），所以按两者之比缩。
+		var dress: CollagePiece = _make_piece(spec["dress"])
+		if dress != null:
+			var k: float = _actor_scale / maxf(_art_scale, 0.001)
+			(dress.get_node(^"Sprite") as Sprite2D).scale = Vector2.ONE * k
+			_fit_piece(dress, dress.hit_size * k)
+		tray_pieces.append(_make_snap_piece(board, spec["dress"], _mom_slot_position(), 200.0, dress))
+	if bool(spec.get("window", false)):
+		var window: CollagePiece = _make_window_piece(index)
+		if window != null:
+			tray_pieces.append(_make_snap_piece(board, &"window", canvas * 0.5, 380.0, window))
+
+	var present: Array[CollagePiece] = []
+	for piece: CollagePiece in tray_pieces:
+		if piece != null:
+			present.append(piece)
+	book.setup(canvas.x, present.size())
+	var slots: Array[Vector2] = book.get_slot_positions()
+	var slot_size: Vector2 = book.get_slot_size()
+	for i: int in present.size():
+		var piece: CollagePiece = present[i]
+		tray.add_child(piece)
+		piece.position = slots[i]
+		var fit: Vector2 = slot_size / piece.hit_size.max(Vector2.ONE)
+		piece.tray_scale = minf(1.0, minf(fit.x, fit.y) * TRAY_SLOT_FILL)
+	# 纸相角压在皮影上面才像"夹住"；零件拖走后相角留在书页上。
+	var corners: Node2D = book.make_corner_overlay()
+	corners.z_index = board.tray_piece_z + 1
+	tray.add_child(corners)
+	board.placement_finished.connect(_on_placement_finished)
+	board.piece_placed.connect(_on_piece_placed)
+	return board
+
+
+## 第一幕开场：船先不出现，等玩家把船零件摆到脚下。
+## 第五幕开场：妈妈还穿红衣（mom1），等灰衣摆上身再换 mom2。
+## 有切过零件的幕：middle / front 换成去掉零件后的底图。
+## 第六至九幕：front 先显示上一幕的 front，本幕 front 作为"窗"零件。
+func _apply_base_overrides(index: int) -> void:
+	var spec: Dictionary = ACT_PIECES.get(index, {})
+	if spec.has("boat") and _boat_sprite != null:
+		_boat_sprite.visible = false
+	if spec.has("dress"):
+		var red: Dictionary = ShadowPlayConfig.get_stage(index).duplicate()
+		red["player_texture"] = ShadowPlayConfig.MOM1_PATH
+		red["player_anchor"] = ShadowPlayConfig.MOM1_ANCHOR
+		_apply_player_art(red)
+	var bases: Dictionary = _manifest.get("bases", {})
+	for layer: String in ["middle", "front"]:
+		var key: String = "act%02d_%s" % [index + 1, layer]
+		if bases.has(key):
+			_assign_full_canvas_texture(_middle if layer == "middle" else _front, String(bases[key]))
+	if bool(spec.get("window", false)):
+		var previous: Dictionary = ShadowPlayConfig.get_stage(index - 1)
+		_assign_full_canvas_texture(_front, String(previous.get("front", "")))
+
+
+# --- 妈妈身下的皮影操纵杆 ---------------------------------------------------------------
+
+## 每套妈妈素材上杆子的挂点（整张 1920×972 素材里的像素坐标，量自原图）：
+## 一根在颈后撑身子，两根在手上。
+const MOM_ROD_POINTS: Dictionary = {
+	ShadowPlayConfig.MOM1_PATH: [Vector2(630.0, 528.0), Vector2(692.0, 636.0), Vector2(566.0, 650.0)],
+	ShadowPlayConfig.MOM2_PATH: [Vector2(545.0, 430.0), Vector2(600.0, 646.0), Vector2(457.0, 606.0)],
+}
+## 杆子往下伸到素材坐标的这个 y（远低于画面底边，看起来是从台下伸上来的）。
+const ROD_BOTTOM_Y: float = 1700.0
+const ROD_COLOR: Color = Color(0.13, 0.09, 0.06, 0.92)
+## 杆子在世界里的粗细（像素，不随人物缩放变细）。
+const ROD_WORLD_WIDTH: float = 3.0
+
+
+func _apply_player_art(data: Dictionary) -> void:
+	super._apply_player_art(data)
+	_update_mom_rods(String(data.get("player_texture", "")))
+
+
+## 杆子挂在妈妈贴图下面（show_behind_parent），跟着她翻面、摆动。
+func _update_mom_rods(texture_path: String) -> void:
+	var sprite: Sprite2D = _puppet_actor.get_node_or_null(^"Sprite") as Sprite2D if _puppet_actor != null else null
+	if sprite == null:
+		return
+	var old: Node = sprite.get_node_or_null(^"Rods")
+	if old != null:
+		sprite.remove_child(old)
+		old.queue_free()
+	var points: Array = MOM_ROD_POINTS.get(texture_path, [])
+	if points.is_empty():
+		return
+	var rods: Node2D = Node2D.new()
+	rods.name = "Rods"
+	rods.show_behind_parent = true
+	sprite.add_child(rods)
+	var width: float = ROD_WORLD_WIDTH / maxf(sprite.scale.x, 0.01)
+	for i: int in points.size():
+		var top: Vector2 = points[i]
+		# 颈后那根往身后斜，两根手杆略微外撇，底端都在台下。
+		var lean: float = -110.0 if i == 0 else (40.0 if top.x > points[0].x else -60.0)
+		var line: Line2D = Line2D.new()
+		line.name = "Rod%d" % i
+		line.width = width
+		line.default_color = ROD_COLOR
+		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		line.points = PackedVector2Array([top, Vector2(top.x + lean, ROD_BOTTOM_Y)])
+		line.set_meta(&"lean_per_y", lean / (ROD_BOTTOM_Y - top.y))
+		rods.add_child(line)
+	_clip_mom_rods()
+
+
+## 杆子底端截在戏台画布的下边缘，不伸进画面外的黑边。妈妈会上下摆动，所以每帧算。
+func _clip_mom_rods() -> void:
+	var sprite: Sprite2D = _puppet_actor.get_node_or_null(^"Sprite") as Sprite2D if _puppet_actor != null else null
+	var rods: Node = sprite.get_node_or_null(^"Rods") if sprite != null else null
+	if rods == null or _stage_visual == null:
+		return
+	var bottom: Vector2 = _stage_visual.to_global(Vector2(0.0, ShadowPlayConfig.CANVAS_SIZE.y))
+	for child: Node in rods.get_children():
+		var line: Line2D = child as Line2D
+		if line == null or line.get_point_count() < 2:
+			continue
+		var top: Vector2 = line.get_point_position(0)
+		var top_global: Vector2 = sprite.to_global(top)
+		var end_y: float = sprite.to_local(Vector2(top_global.x, bottom.y)).y
+		var k: float = float(line.get_meta(&"lean_per_y", 0.0))
+		line.set_point_position(1, Vector2(top.x + k * (end_y - top.y), end_y))
+
+
+func get_mom_rod_count() -> int:
+	var sprite: Sprite2D = _puppet_actor.get_node_or_null(^"Sprite") as Sprite2D if _puppet_actor != null else null
+	var rods: Node = sprite.get_node_or_null(^"Rods") if sprite != null else null
+	return rods.get_child_count() if rods != null else 0
+
+
+# --- 零件构建 ---------------------------------------------------------------------
+
+func _load_manifest() -> void:
+	if not _manifest.is_empty():
+		return
+	var text: String = FileAccess.get_file_as_string(MANIFEST_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed is Dictionary:
+		_manifest = parsed
+	else:
+		push_error("ShadowPlayCollageLevel: 读不到零件清单 %s（先跑 tools/extract_pieces.py）" % MANIFEST_PATH)
+
+
+## 用清单里的裁图建一块零件：原点在裁剪框中心，position = 它在画布上的原位。
+func _make_piece(piece_id: StringName) -> CollagePiece:
+	var info: Dictionary = _manifest.get("pieces", {}).get(String(piece_id), {})
+	if info.is_empty():
+		push_error("ShadowPlayCollageLevel: 清单里没有零件 %s" % piece_id)
+		return null
+	var rect_data: Array = info["rect"]
+	var rect: Rect2 = Rect2(rect_data[0], rect_data[1], rect_data[2], rect_data[3])
+	var piece: CollagePiece = CollagePiece.new()
+	piece.name = String(piece_id)
+	piece.piece_id = piece_id
+	piece.position = rect.get_center()
+	piece.z_index = int(LAYER_Z.get(String(info.get("layer", "front")), 20))
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "Sprite"
+	sprite.texture = _load_texture(String(info["path"]))
+	piece.add_child(sprite)
+	_fit_piece(piece, rect.size)
+	return piece
+
+
+## 第六至九幕的"窗"：本幕整张 front 层。
+func _make_window_piece(index: int) -> CollagePiece:
+	var path: String = String(ShadowPlayConfig.get_stage(index).get("front", ""))
+	var texture: Texture2D = _load_texture(path)
+	if texture == null:
+		return null
+	var piece: CollagePiece = CollagePiece.new()
+	piece.name = "Window"
+	piece.piece_id = &"window"
+	piece.z_index = 20
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "Sprite"
+	sprite.texture = texture
+	piece.add_child(sprite)
+	_fit_piece(piece, ShadowPlayConfig.CANVAS_SIZE)
+	return piece
+
+
+## 吸附零件：落点在 `slot_pos`（画布坐标），只收这一块。
+func _make_snap_piece(board: CollageBoard, piece_id: StringName, slot_pos: Vector2,
+		radius: float, existing: CollagePiece = null) -> CollagePiece:
+	var piece: CollagePiece = existing if existing != null else _make_piece(piece_id)
+	if piece == null:
+		return null
+	var slot: CollageSlot = CollageSlot.new()
+	slot.name = "Slot_%s" % piece_id
+	slot.slot_id = StringName("slot_%s" % piece_id)
+	slot.accepts = [piece.piece_id]
+	slot.snap_radius = radius
+	slot.position = slot_pos
+	board.add_child(slot)
+	return piece
+
+
+func _fit_piece(piece: CollagePiece, size: Vector2) -> void:
+	piece.hit_size = size
+	piece.tray_scale = minf(1.0, TRAY_THUMB / maxf(size.x, size.y))
+
+
+## 船零件的落点 = 船在妈妈脚下显示时的位置（换算到画布坐标）。
+func _boat_slot_position() -> Vector2:
+	var info: Dictionary = _manifest.get("pieces", {}).get("a1_boat", {})
+	if info.is_empty() or _boat_sprite == null:
+		return Vector2.ZERO
+	var rect_data: Array = info["rect"]
+	var center: Vector2 = Rect2(rect_data[0], rect_data[1], rect_data[2], rect_data[3]).get_center()
+	return _stage_visual.to_local(_boat_sprite.to_global(center))
+
+
+## 灰衣的落点 = 妈妈（红衣 mom1）身体中心，换算到画布坐标。
+func _mom_slot_position() -> Vector2:
+	var sprite: Sprite2D = _puppet_actor.get_node_or_null(^"Sprite") as Sprite2D if _puppet_actor != null else null
+	if sprite == null:
+		return Vector2.ZERO
+	return _stage_visual.to_local(sprite.to_global(MOM1_CENTER))
+
+
+# --- 鱼：妈妈走近就跳 -------------------------------------------------------------
+
+func _update_fish() -> void:
+	if _board == null or not _playing:
+		return
+	var player_x: float = (_player as Node2D).global_position.x
+	for piece: CollagePiece in _board.get_pieces():
+		if not String(piece.piece_id).begins_with(FISH_PREFIX) or not piece.is_placed():
+			continue
+		var near: bool = absf(piece.global_position.x - player_x) <= fish_wake_distance
+		var tween: Tween = _fish_tweens.get(piece, null) as Tween
+		var hopping: bool = tween != null and tween.is_valid()
+		if near and not hopping:
+			_fish_tweens[piece] = _start_hop(piece)
+		elif not near and hopping:
+			tween.kill()
+			_fish_tweens.erase(piece)
+			_settle(piece)
+
+
+## 一跳一落一翻身，循环：鱼在原位附近来回跃出水面。
+func _start_hop(piece: CollagePiece) -> Tween:
+	var base: Vector2 = piece.position
+	piece.set_meta(&"hop_base", base)
+	var half: float = fish_hop_duration * 0.5
+	var tween: Tween = piece.create_tween().set_loops()
+	tween.tween_property(piece, "position", base + Vector2(-50.0, -fish_hop_height), half) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(piece, "rotation", deg_to_rad(-18.0), half)
+	tween.tween_property(piece, "position", base, half) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(piece, "rotation", deg_to_rad(12.0), half)
+	tween.tween_property(piece, "scale:x", -1.0, 0.12)
+	tween.tween_property(piece, "position", base + Vector2(50.0, -fish_hop_height * 0.75), half) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(piece, "rotation", deg_to_rad(18.0), half)
+	tween.tween_property(piece, "position", base, half) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(piece, "rotation", deg_to_rad(-12.0), half)
+	tween.tween_property(piece, "scale:x", 1.0, 0.12)
+	return tween
+
+
+func _settle(piece: CollagePiece) -> void:
+	piece.position = piece.get_meta(&"hop_base", piece.position)
+	piece.rotation = 0.0
+	piece.scale = Vector2.ONE
+
+
+func _stop_all_fish() -> void:
+	for piece: CollagePiece in _fish_tweens.keys():
+		var tween: Tween = _fish_tweens[piece] as Tween
+		if tween != null and tween.is_valid():
+			tween.kill()
+	_fish_tweens.clear()
+
+
+# --- 不能回头 -----------------------------------------------------------------------
+
+## 不能往左之后，妈妈按左时爸爸不再跟着转身：爸爸的皮影本来跟着玩家的
+## direction_changed 翻面，这里每帧把它压回朝右（渲染前生效，不会闪一下）。
+func _hold_dad_facing() -> void:
+	if _ratchet != null and _ratchet.armed and _dad_actor != null:
+		_dad_actor.scale.x = 1.0
+
+
+## 第五幕起第一次按左：进幕后演定格，爸爸那句话出现在幕后的幕布上。
+func _on_backtrack_attempted(_count: int) -> void:
+	if _cutscene_done or _backstage_state != Backstage.FRONT:
+		return
+	_cutscene_done = true
+	_play_hand_cutscene()
+
+
+# --- 幕后：妈妈的手 / 爸爸的手 ---------------------------------------------------------
+
+func _build_backstage() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "BackstageLayer"
+	layer.layer = BACKSTAGE_LAYER
+	add_child(layer)
+	_backstage = ShadowBackstage.new()
+	_backstage.name = "Backstage"
+	layer.add_child(_backstage)
+	_corner = PaperCorner.new()
+	_corner.name = "PaperCorner"
+	_corner.visible = false
+	layer.add_child(_corner)
+	_corner.pressed.connect(_on_corner_pressed)
+	_blackout = ColorRect.new()
+	_blackout.name = "Blackout"
+	_blackout.color = Color.BLACK
+	_blackout.modulate.a = 0.0
+	_blackout.visible = false
+	_blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blackout.size = get_viewport().get_visible_rect().size
+	layer.add_child(_blackout)
+
+
+## 折角什么时候在：背面时一直在（用来翻回去）；台前只在第 1–4 幕开演后、
+## 玩家没被别的东西锁住时。
+func _update_corner() -> void:
+	if _corner == null:
+		return
+	match _backstage_state:
+		Backstage.BACK:
+			_corner.left_side = true
+			_corner.hint_text = "翻回台前"
+			_corner.visible = true
+		Backstage.FRONT:
+			_corner.left_side = false
+			_corner.hint_text = "翻到幕后"
+			_corner.visible = _can_peek()
+		_:
+			_corner.visible = false
+
+
+## 只有第 2–4 幕开演后可以翻。第五幕起台前不再有折角（爸爸的手那段定格演完
+## 后也不能再回幕后）；终幕（没有出口、妈妈被锁住）同样不给翻。
+func _can_peek() -> bool:
+	if not _playing or _current_stage < PEEK_FROM:
+		return false
+	if not bool(ShadowPlayConfig.get_stage(_current_stage).get("has_exit", true)):
+		return false
+	return _current_stage < NO_BACKTRACK_FROM
+
+
+func _on_corner_pressed() -> void:
+	match _backstage_state:
+		Backstage.FRONT:
+			var player: Player = _player as Player
+			if _can_peek() and (player == null or not player.is_input_locked()):
+				_flip_to_back()
+		Backstage.BACK:
+			_flip_to_front()
+
+
+func _flip_to_back() -> void:
+	_backstage_state = Backstage.FLIPPING
+	_update_corner()
+	_lock_backstage(true)
+	_pause_bgm()
+	_backstage.reset()
+	_backstage.start_sway()
+	print("[SHADOW_COLLAGE] flip -> backstage")
+	await _backstage.open_flip(flip_duration * backstage_timing_scale)
+	_backstage_state = Backstage.BACK
+	_update_corner()
+
+
+func _flip_to_front() -> void:
+	_backstage_state = Backstage.FLIPPING
+	_update_corner()
+	await _backstage.close_flip(flip_duration * backstage_timing_scale)
+	_backstage.reset()
+	_backstage_state = Backstage.FRONT
+	_lock_backstage(false)
+	_resume_bgm()
+	_update_corner()
+	print("[SHADOW_COLLAGE] flip -> front")
+
+
+## 慢慢黑 → 亮起已在幕后（妈妈的手在摇）→ 三帧定格爸爸的手按上来 →
+## 妈妈的手停住 → 幕布上浮出爸爸那句话 → 折角出现，等玩家翻回台前。
+func _play_hand_cutscene() -> void:
+	_backstage_state = Backstage.CUTSCENE
+	_update_corner()
+	_lock_backstage(true)
+	_pause_bgm()
+	print("[SHADOW_COLLAGE] backtrack -> hand cutscene")
+	var k: float = backstage_timing_scale
+	await _fade_blackout(1.0, cutscene_fade_duration * k)
+	_backstage.reset()
+	_backstage.start_sway()
+	_backstage.set_open(true)
+	await _fade_blackout(0.0, cutscene_fade_duration * k)
+	await _wait(cutscene_lead_in * k)
+	await _backstage.play_dad_frames(dad_frame_hold * k)
+	_hint_shown = true
+	await _backstage.show_line(BACKTRACK_LINE, line_fade_duration * k)
+	await _wait(line_hold_before_corner * k)
+	_backstage_state = Backstage.BACK
+	_update_corner()
+	print("[SHADOW_COLLAGE] hand cutscene done, waiting for flip back")
+
+
+func _fade_blackout(alpha: float, duration: float) -> void:
+	_blackout.visible = true
+	if duration <= 0.0:
+		_blackout.modulate.a = alpha
+	else:
+		var tween: Tween = create_tween()
+		tween.tween_property(_blackout, "modulate:a", alpha, duration) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await tween.finished
+	_blackout.visible = alpha > 0.0
+
+
+func _wait(seconds: float) -> void:
+	if seconds > 0.0:
+		await get_tree().create_timer(seconds).timeout
+	else:
+		await get_tree().process_frame
+
+
+func _lock_backstage(locked: bool) -> void:
+	var player: Player = _player as Player
+	if player == null:
+		return
+	if locked:
+		player.lock_input(BACKSTAGE_LOCK)
+	else:
+		player.unlock_input(BACKSTAGE_LOCK)
+
+
+# --- 幕后时的背景音乐 -----------------------------------------------------------------
+
+## 渐弱到听不见再暂停（不是 stop：stop 后再 play 会从头放）。
+func _pause_bgm() -> void:
+	if _bgm == null or not _bgm.playing or _bgm.stream_paused:
+		return
+	_take_over_bgm_volume()
+	var silent: float = _bgm.bgm_volume_db - LevelBgm.SILENT_OFFSET_DB
+	var seconds: float = bgm_pause_fade * backstage_timing_scale
+	if seconds <= 0.0:
+		_bgm.volume_db = silent
+		_bgm.stream_paused = true
+		return
+	_bgm_tween = create_tween()
+	_bgm_tween.tween_property(_bgm, "volume_db", silent, seconds)
+	_bgm_tween.tween_callback(func() -> void: _bgm.stream_paused = true)
+
+
+## 从暂停处接着放，渐强回正常音量。
+func _resume_bgm() -> void:
+	# 注意：暂停中的播放器 `playing` 读出来是 false，所以看 stream_paused。
+	if _bgm == null or not (_bgm.playing or _bgm.stream_paused):
+		return
+	_take_over_bgm_volume()
+	_bgm.stream_paused = false
+	var seconds: float = bgm_resume_fade * backstage_timing_scale
+	if seconds <= 0.0:
+		_bgm.volume_db = _bgm.bgm_volume_db
+		return
+	_bgm_tween = create_tween()
+	_bgm_tween.tween_property(_bgm, "volume_db", _bgm.bgm_volume_db, seconds)
+
+
+## 进关时 LevelBgm 自己的渐入可能还没跑完，先停掉它，免得两个 Tween 抢音量。
+func _take_over_bgm_volume() -> void:
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	if _bgm.is_fading():
+		_bgm.call(&"_kill_tween")
+
+
+func is_bgm_paused() -> bool:
+	return _bgm != null and _bgm.stream_paused
