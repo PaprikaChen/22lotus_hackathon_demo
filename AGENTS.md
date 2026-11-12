@@ -228,6 +228,19 @@
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
   **答案是 Inspector 里的数组顺序，不要写进代码**；正式架子谜题启动后右下角
   显示高亮“跳过谜题”，复用 `_complete()` 写原 Flag、恢复玩家并发 `solved`）。
+- 拼贴摆放组件（`scripts/components/`，目前只有测试场景在用）：
+  `collage_board.gd`（CollageBoard：一幕的「摆放阶段」——素材栏升起 → 鼠标拖
+  `CollagePiece` 到 `CollageSlot` 吸附或在 `free_area` 里自由放下 → 全部摆好 →
+  收素材栏、发 `placement_finished`。不碰 Player / Flag / 换幕。
+  `require_confirm = true` 时全部摆好后不自动收尾，发 `ready_changed(true)`，
+  等关卡调 `confirm_placement()`；这期间自由零件还能挪、吸附过的固定零件不能
+  再拿起；`close_tray()` 之后零件不能再回栏，落到区域外回拿起前的位置）、
+  `collage_piece.gd` / `collage_slot.gd`（零件 / 落点）、
+  `ratchet_wall.gd`（RatchetWall：`armed` 时跟着玩家推进、挡住回头，玩家未锁时
+  按左发 `backtrack_attempted(count)`）。
+  使用方：`tests/collage_whitebox/`（灰盒）与 `tests/shadow_play_collage/`
+  （interior_02 十幕皮影戏拼贴副本，书本素材栏 / 开演印 / 幕后看手，
+  详见 `tests/README.md`；正式 interior_02 未接入）。
 - 演出件（`scripts/ui/`，全部只管画面：不锁玩家、不写 Flag、不切场景，
   编排权在 Director）。层号是硬约定，新增前先想清楚该压在谁上面：
   `FrameBars`(50，影院黑边，@tool) → `DialogueBox`(60) →
@@ -570,6 +583,7 @@ components / props）、`scripts/`（autoload / components / globals）、
 | 纯文本调查物 | `text_interactable.gd`，文案写在 `display_text` 导出属性 |
 | 能力 UI（冷却条等） | 监听玩家 `DreamGapAbility` 的 `cooldown_changed` / `duration_changed` 等信号 |
 | 对话/过场锁玩家 | `player.begin_interaction()` / `lock_input(&"来源")` 配对解锁 |
+| 拖放摆放 / 拼贴谜题 | `CollageBoard` + `CollagePiece` + `CollageSlot`；摆放期间关卡自己锁玩家；多块需玩家确认才开演时开 `require_confirm` |
 
 ## 11. 特别限制
 

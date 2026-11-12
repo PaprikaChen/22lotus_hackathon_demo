@@ -32,6 +32,9 @@ const STACK_STEP: Vector2 = Vector2(4.6, 1.3)
 var _slots: Array[Vector2] = []
 var _slot_size: Vector2 = Vector2.ZERO
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## 每个摆放格画在书页上的投影 / 叠在皮影上的相角，按格分组，好整格藏起来。
+var _slot_groups: Array[Node2D] = []
+var _overlay_groups: Array[Node2D] = []
 
 
 ## 画一本能放 `count` 块皮影的书；`tray_width` 是素材栏宽（书居中）。
@@ -54,12 +57,36 @@ func setup(tray_width: float, count: int) -> void:
 	_gutter(gutter_x, top, bottom)
 	_bookmark(gutter_x, top, bottom)
 	_layout_slots(pages, count)
+	_slot_groups.clear()
 	for i: int in _slots.size():
+		var first: int = get_child_count()
 		_slot_decor(_slots[i])
+		var group: Node2D = Node2D.new()
+		group.name = "Slot%d" % i
+		var added: Array[Node] = []
+		for k: int in range(first, get_child_count()):
+			added.append(get_child(k))
+		add_child(group)
+		for node: Node in added:
+			node.reparent(group, false)
+		_slot_groups.append(group)
+	_overlay_groups.clear()
 
 
 func get_slot_positions() -> Array[Vector2]:
 	return _slots
+
+
+## 皮影拿走 → 这一格连投影带相角整个不显示；放回来再显示。
+func set_slot_filled(index: int, filled: bool) -> void:
+	if index >= 0 and index < _slot_groups.size():
+		_slot_groups[index].visible = filled
+	if index >= 0 and index < _overlay_groups.size():
+		_overlay_groups[index].visible = filled
+
+
+func is_slot_shown(index: int) -> bool:
+	return index >= 0 and index < _slot_groups.size() and _slot_groups[index].visible
 
 
 ## 每个摆放格的大小（皮影缩略图应缩到这里面）。
@@ -301,7 +328,11 @@ func make_corner_overlay() -> Node2D:
 	overlay.name = "Corners"
 	var half: Vector2 = _slot_size * 0.5
 	var k: float = 34.0
+	_overlay_groups.clear()
 	for c: Vector2 in _slots:
+		var group: Node2D = Node2D.new()
+		overlay.add_child(group)
+		_overlay_groups.append(group)
 		for corner: Array in [[c - half, Vector2(1, 1)], [c + half, Vector2(-1, -1)]]:
 			var p: Vector2 = corner[0]
 			var d: Vector2 = corner[1]
@@ -310,12 +341,12 @@ func make_corner_overlay() -> Node2D:
 			poly.polygon = tri
 			poly.color = CORNER
 			poly.antialiased = true
-			overlay.add_child(poly)
+			group.add_child(poly)
 			var edge: Line2D = Line2D.new()
 			edge.points = PackedVector2Array([p + Vector2(d.x * k, 0), p + Vector2(0, d.y * k)])
 			edge.width = 1.2
 			edge.default_color = CORNER.darkened(0.25)
-			overlay.add_child(edge)
+			group.add_child(edge)
 	return overlay
 
 
