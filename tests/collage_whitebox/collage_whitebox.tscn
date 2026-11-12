@@ -1,0 +1,111 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://tests/collage_whitebox/collage_whitebox.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/components/ratchet_wall.gd" id="4"]
+
+[sub_resource type="RectangleShape2D" id="GroundShape"]
+size = Vector2(1600, 100)
+
+[sub_resource type="RectangleShape2D" id="WallShape"]
+size = Vector2(32, 2000)
+
+[node name="CollageWhitebox" type="Node2D"]
+script = ExtResource("1")
+level_id = &"test_collage"
+player_can_jump = false
+player_footsteps = false
+player_path = NodePath("Player")
+spawn_point_path = NodePath("SpawnPoint")
+
+[node name="Paper" type="ColorRect" parent="."]
+z_index = -50
+offset_left = 60.0
+offset_top = 40.0
+offset_right = 1412.0
+offset_bottom = 660.0
+mouse_filter = 2
+color = Color(0.86, 0.83, 0.76, 1)
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(736, 700)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("GroundShape")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+position = Vector2(160, 650)
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="Frames" type="Node2D" parent="."]
+z_index = 40
+
+[node name="Player" parent="." instance=ExtResource("2")]
+position = Vector2(160, 650)
+move_speed = 200.0
+acceleration = 1800.0
+deceleration = 2200.0
+
+[node name="MomVisual" type="Node2D" parent="Player"]
+
+[node name="Body" type="ColorRect" parent="Player/MomVisual"]
+offset_left = -22.0
+offset_top = -130.0
+offset_right = 22.0
+mouse_filter = 2
+color = Color(0.72, 0.2, 0.18, 1)
+
+[node name="Belly" type="ColorRect" parent="Player/MomVisual"]
+visible = false
+offset_left = 18.0
+offset_top = -82.0
+offset_right = 36.0
+offset_bottom = -44.0
+mouse_filter = 2
+color = Color(0.62, 0.62, 0.64, 1)
+
+[node name="RatchetWall" type="StaticBody2D" parent="."]
+script = ExtResource("4")
+player_path = NodePath("../Player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RatchetWall"]
+shape = SubResource("WallShape")
+disabled = true
+
+[node name="Hud" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="Title" type="Label" parent="Hud"]
+offset_left = 24.0
+offset_top = 6.0
+offset_right = 900.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 24
+
+[node name="Info" type="Label" parent="Hud"]
+offset_left = 900.0
+offset_top = 6.0
+offset_right = 1460.0
+offset_bottom = 70.0
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="Hint" type="Label" parent="Hud"]
+offset_top = 110.0
+offset_right = 1472.0
+offset_bottom = 170.0
+theme_override_colors/font_color = Color(0.15, 0.12, 0.1, 1)
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+
+[node name="Debug" type="Label" parent="Hud"]
+offset_left = 24.0
+offset_top = 772.0
+offset_right = 1460.0
+offset_bottom = 824.0
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+theme_override_font_sizes/font_size = 14
+
+[node name="ScreenFade" parent="." instance=ExtResource("3")]

@@ -1,0 +1,176 @@
+{
+ "canvas": [
+  1920,
+  972
+ ],
+ "pieces": {
+  "a2_cloud": {
+   "path": "res://tests/shadow_play_collage/art/a2_cloud.png",
+   "layer": "middle",
+   "rect": [
+    0,
+    0,
+    1046,
+    295
+   ]
+  },
+  "a2_rock_left": {
+   "path": "res://tests/shadow_play_collage/art/a2_rock_left.png",
+   "layer": "front",
+   "rect": [
+    0,
+    122,
+    814,
+    850
+   ]
+  },
+  "a2_rock_right": {
+   "path": "res://tests/shadow_play_collage/art/a2_rock_right.png",
+   "layer": "front",
+   "rect": [
+    1010,
+    23,
+    910,
+    949
+   ]
+  },
+  "a3_tree": {
+   "path": "res://tests/shadow_play_collage/art/a3_tree.png",
+   "layer": "middle",
+   "rect": [
+    0,
+    0,
+    641,
+    573
+   ]
+  },
+  "a3_rock_small": {
+   "path": "res://tests/shadow_play_collage/art/a3_rock_small.png",
+   "layer": "middle",
+   "rect": [
+    619,
+    275,
+    198,
+    267
+   ]
+  },
+  "a3_bridge": {
+   "path": "res://tests/shadow_play_collage/art/a3_bridge.png",
+   "layer": "middle",
+   "rect": [
+    797,
+    594,
+    500,
+    216
+   ]
+  },
+  "a3_dad": {
+   "path": "res://tests/shadow_play_collage/art/a3_dad.png",
+   "layer": "middle",
+   "rect": [
+    1355,
+    458,
+    129,
+    393
+   ]
+  },
+  "a3_rock_tall": {
+   "path": "res://tests/shadow_play_collage/art/a3_rock_tall.png",
+   "layer": "middle",
+   "rect": [
+    1703,
+    168,
+    217,
+    447
+   ]
+  },
+  "a3_rocks_left": {
+   "path": "res://tests/shadow_play_collage/art/a3_rocks_left.png",
+   "layer": "front",
+   "rect": [
+    160,
+    493,
+    347,
+    447
+   ]
+  },
+  "a3_arch": {
+   "path": "res://tests/shadow_play_collage/art/a3_arch.png",
+   "layer": "front",
+   "rect": [
+    476,
+    649,
+    831,
+    323
+   ]
+  },
+  "a3_rocks_right": {
+   "path": "res://tests/shadow_play_collage/art/a3_rocks_right.png",
+   "layer": "front",
+   "rect": [
+    1322,
+    684,
+    472,
+    288
+   ]
+  },
+  "a4_gate": {
+   "path": "res://tests/shadow_play_collage/art/a4_gate.png",
+   "layer": "front",
+   "rect": [
+    0,
+    0,
+    1920,
+    972
+   ]
+  },
+  "a1_fish_1": {
+   "path": "res://tests/shadow_play_collage/art/a1_fish_1.png",
+   "layer": "front",
+   "rect": [
+    226,
+    752,
+    278,
+    180
+   ]
+  },
+  "a1_fish_2": {
+   "path": "res://tests/shadow_play_collage/art/a1_fish_2.png",
+   "layer": "front",
+   "rect": [
+    1201,
+    598,
+    614,
+    373
+   ]
+  },
+  "a1_boat": {
+   "path": "res://tests/shadow_play_collage/art/a1_boat.png",
+   "layer": "player",
+   "rect": [
+    419,
+    240,
+    530,
+    630
+   ]
+  },
+  "a5_dress": {
+   "path": "res://tests/shadow_play_collage/art/a5_dress.png",
+   "layer": "player",
+   "rect": [
+    442,
+    348,
+    183,
+    381
+   ]
+  }
+ },
+ "bases": {
+  "act02_middle": "res://tests/shadow_play_collage/art/act02_middle.png",
+  "act02_front": "",
+  "act03_middle": "",
+  "act03_front": "",
+  "act04_front": "res://tests/shadow_play_collage/art/act04_front.png",
+  "act01_front": "res://tests/shadow_play_collage/art/act01_front.png"
+ }
+}
