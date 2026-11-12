@@ -139,11 +139,17 @@ func _test_act1() -> void:
 	var caption: Label = _level.get_node("CaptionLayer/Caption") as Label
 	_check(not caption.text.is_empty() and not caption.visible, "摆放期间字幕先藏着")
 
+	var book: BookTray = _level.get_book_tray()
+	var fish_slot: int = _level._book_pieces.find(board.get_piece(&"a1_fish_1"))
 	_drag(&"a1_fish_1", Vector2(700, 600))
 	var fish: CollagePiece = board.get_piece(&"a1_fish_1")
 	_check(fish.free_placed and fish.position.is_equal_approx(Vector2(700, 600)), "鱼可以自由摆在台上任意处")
+	await _process_frames(2)
+	_check(not book.is_slot_shown(fish_slot), "皮影拿出书 → 这一格的相角也不显示")
 	_drag(&"a1_fish_1", Vector2(700, 900))
 	_check(not fish.is_placed(), "拖进素材栏区域松手 → 回栏")
+	await _process_frames(2)
+	_check(book.is_slot_shown(fish_slot), "放回书里 → 相角重新出现")
 	_drag(&"a1_fish_1", Vector2(500, 650))
 
 	_drag(&"a1_boat", _slot_canvas("Slot_a1_boat") + Vector2(60, -40))
@@ -151,7 +157,23 @@ func _test_act1() -> void:
 	_check(not _level.is_playing(), "还有一条鱼没摆，不开演")
 	_drag(&"a1_fish_2", Vector2(1300, 640))
 	await _frames(1)
-	_check(_level.is_playing() and not _player.is_input_locked(), "全部摆好 → 解锁开演")
+	var seal: StartSeal = _level.get_start_seal()
+	_check(not _level.is_playing() and _player.is_input_locked() and seal.visible,
+		"多块皮影全部摆好 → 不自动开演，出现开演印")
+	_check(not _level.is_book_shown(), "全部摆上台 → 书消失，只留开演印")
+	_drag(&"a1_fish_2", Vector2(1200, 600))
+	_check(board.get_piece(&"a1_fish_2").position.is_equal_approx(Vector2(1200, 600)) and seal.visible,
+		"开演前台上的皮影还能挪")
+	var boat: CollagePiece = board.get_piece(&"a1_boat")
+	_check(not board.pick_at(boat.global_position) or board.get_dragging() != boat, "固定落点的船吸附后不能再拿起")
+	_drag(&"a1_fish_2", Vector2(1200, 900))
+	_check(board.get_piece(&"a1_fish_2").position.is_equal_approx(Vector2(1200, 600))
+		and not _level.is_book_shown() and seal.visible,
+		"书收起后皮影拖到下方 → 回到原处，书不再出现、开演印还在")
+	_drag(&"a1_fish_2", Vector2(1300, 640))
+	_check(_level.press_start_seal(), "点开演印")
+	await _frames(1)
+	_check(_level.is_playing() and not _player.is_input_locked(), "点了开演 → 解锁开演")
 	_check(caption.visible, "开演时字幕出现")
 	_check(not _level.get_paper_corner().visible, "第一幕没有折角")
 
@@ -197,7 +219,10 @@ func _test_act2_3() -> void:
 	for piece_id: StringName in [&"a2_cloud", &"a2_rock_left", &"a2_rock_right"]:
 		_drag(piece_id, Vector2(900, 300))
 	await _frames(1)
-	_check(_level.is_playing(), "第二幕摆完开演")
+	_check(not _level.is_playing(), "第二幕摆完先不开演")
+	_level.press_start_seal()
+	await _frames(1)
+	_check(_level.is_playing(), "第二幕点开演后开演")
 	await _test_peek_backstage()
 
 	await _next_act()
@@ -208,7 +233,9 @@ func _test_act2_3() -> void:
 		_drag(piece.piece_id, Vector2(x, 400))
 		x += 200.0
 	await _frames(1)
-	_check(_level.is_playing(), "第三幕摆完开演")
+	_level.press_start_seal()
+	await _frames(1)
+	_check(_level.is_playing(), "第三幕点开演后开演")
 
 
 func _test_act4_gate() -> void:
@@ -222,7 +249,7 @@ func _test_act4_gate() -> void:
 	await _frames(1)
 	var gate: CollagePiece = _level.get_board().get_piece(&"a4_gate")
 	_check(gate.is_placed() and gate.position.is_equal_approx(Vector2(960, 486)), "月洞门吸附回原位")
-	_check(_level.is_playing(), "第四幕摆完开演")
+	_check(_level.is_playing() and not _level.get_start_seal().visible, "第四幕只有一块：摆上自动开演")
 
 
 func _test_act5_dress() -> void:
@@ -233,6 +260,9 @@ func _test_act5_dress() -> void:
 	_check(not caption.visible, "第五幕摆放期间字幕藏着")
 	var ratchet: RatchetWall = _level.get_node("RatchetWall") as RatchetWall
 	_check(ratchet.armed, "第五幕起不能往左")
+	_check(is_equal_approx(_player.global_position.x, 560.0), "第五幕妈妈从中间偏左开始")
+	var mom_canvas: Vector2 = _level.get_board().to_local(_player.global_position)
+	_check(absf(_slot_canvas("Slot_a5_dress").x - mom_canvas.x) < 150.0, "灰衣落点跟着妈妈的新起点")
 	_drag(&"a5_dress", _slot_canvas("Slot_a5_dress") + Vector2(20, 30))
 	await _frames(1)
 	_check(_level.get_player_texture_path() == ShadowPlayConfig.MOM2_PATH, "灰衣穿上 → 换成灰衣妈妈")
@@ -240,6 +270,7 @@ func _test_act5_dress() -> void:
 	_check(caption.visible == not caption.text.is_empty(), "第五幕开演后字幕按需出现")
 
 	_check(not _level.get_paper_corner().visible, "第五幕定格演出前台前没有折角")
+	_check(not _level.is_dad_leading(), "定格前爸爸在妈妈左后方")
 	_player.global_position.x += 40.0
 	await _frames(3)
 	ratchet.reset_progress()
@@ -267,6 +298,8 @@ func _test_act5_dress() -> void:
 	_check(not _level.is_bgm_paused(), "定格后回到台前背景音乐接着放")
 	_check(backstage.get_line_text().is_empty(), "翻回台前后那句话收起")
 	_check(not _level.get_paper_corner().visible, "定格演过之后台前不再有折角")
+	await _frames(2)
+	_check(_level.is_dad_leading(), "定格之后爸爸换到妈妈右前方，带着她走")
 	Input.action_press(&"move_left")
 	await _frames(5)
 	await _process_frames(2)
@@ -290,7 +323,11 @@ func _test_windows_and_final() -> void:
 		_check(_level.get_board().get_piece(&"window").is_placed() and _level.is_playing(),
 			"第%d幕窗吸附到中心并开演" % act)
 		_check(not _level.get_paper_corner().visible, "第%d幕开演后没有折角" % act)
+		if _level.is_dad_visible():
+			await _frames(2)
+			_check(_level.is_dad_leading(), "第%d幕爸爸仍在妈妈右前方" % act)
 	await _next_act()
 	_check(not _level.get_paper_corner().visible, "终幕没有折角")
 	_check(_level.get_current_stage_number() == 10, "到第十幕")
 	_check(_level.get_board().is_finished() and _level.is_playing(), "第十幕无可摆放，直接开演")
+	_check(_level.get_mom_rod_count() == 0, "终幕妈妈没有操纵杆")

@@ -31,6 +31,10 @@ const BACKTRACK_LINE: String = "“戏文里，没有回头这一折。”"
 const NO_BACKTRACK_FROM: int = 4
 const TRAY_HEIGHT: float = 230.0
 const TRAY_THUMB: float = 190.0
+## 幕序号（0 起）→ 起点 x（世界坐标，视口宽 1472）。第五幕换衣：妈妈和爸爸从中间偏左开始。
+const SPAWN_X_OVERRIDES: Dictionary = {4: 560.0}
+## 幕序号 → 字幕位置（CaptionLayer 屏幕坐标）。第五幕妈妈起点挪到中间后，字幕挪到她右下方空白处。
+const CAPTION_POSITION_OVERRIDES: Dictionary = {4: Vector2(660.0, 690.0)}
 ## 皮影在书页摆放格里占多满（留点边给纸相角）。
 const TRAY_SLOT_FILL: float = 0.92
 const FISH_PREFIX: String = "a1_fish"
@@ -81,7 +85,14 @@ const ACT_PIECES: Dictionary = {
 ## 去幕后时背景音乐渐弱后暂停、回台前从停下的地方渐强接着放（秒）。
 @export var bgm_pause_fade: float = 1.2
 @export var bgm_resume_fade: float = 1.5
+## 全部皮影摆上台后书淡出 / 有皮影拖回时淡入的时长（乘 board_timing_scale）。
+@export var book_fade_duration: float = 0.4
 
+var _book: BookTray = null
+## 素材栏里的皮影，按书上摆放格的顺序。
+var _book_pieces: Array[CollagePiece] = []
+var _start_seal: StartSeal = null
+var _book_tween: Tween = null
 var _manifest: Dictionary = {}
 var _board: CollageBoard = null
 var _hint_shown: bool = false
@@ -113,6 +124,7 @@ func _process(delta: float) -> void:
 	_update_fish()
 	_hold_dad_facing()
 	_clip_mom_rods()
+	_sync_book_slots()
 
 
 # --- 测试 / 调试用公共查询 ------------------------------------------------------
@@ -166,8 +178,27 @@ func _apply_stage(index: int) -> void:
 	_start_placement(index)
 
 
+## 副本里个别幕换起点（不改正式关卡共用的 ShadowPlayConfig）。
+func _apply_stage_geometry(data: Dictionary) -> void:
+	if SPAWN_X_OVERRIDES.has(_current_stage):
+		data = data.duplicate()
+		data["spawn_x"] = SPAWN_X_OVERRIDES[_current_stage]
+	super._apply_stage_geometry(data)
+
+
+## 副本里个别幕换字幕位置。
+func _apply_caption(data: Dictionary) -> void:
+	if CAPTION_POSITION_OVERRIDES.has(_current_stage):
+		data = data.duplicate()
+		data["caption_position"] = CAPTION_POSITION_OVERRIDES[_current_stage]
+	super._apply_caption(data)
+
+
 func _clear_stage_visuals() -> void:
 	_playing = false
+	_book = null
+	_book_pieces.clear()
+	_start_seal = null
 	_stop_all_fish()
 	if _board != null:
 		_board.queue_free()
@@ -279,6 +310,8 @@ func _build_board(index: int) -> CollageBoard:
 	for piece: CollagePiece in tray_pieces:
 		if piece != null:
 			present.append(piece)
+	_book = book
+	_book_pieces = present
 	book.setup(canvas.x, present.size())
 	var slots: Array[Vector2] = book.get_slot_positions()
 	var slot_size: Vector2 = book.get_slot_size()
@@ -292,6 +325,16 @@ func _build_board(index: int) -> CollageBoard:
 	var corners: Node2D = book.make_corner_overlay()
 	corners.z_index = board.tray_piece_z + 1
 	tray.add_child(corners)
+	# 多于一块：全摆上台后不自动开演，书中缝上盖一方"开演"印，点了才开演；
+	# 之前自由摆的皮影还能挪。只有一块：摆上就开演。
+	board.require_confirm = present.size() > 1
+	_start_seal = StartSeal.new()
+	_start_seal.name = "StartSeal"
+	_start_seal.position = Vector2(canvas.x * 0.5, book.book_top + book.book_height * 0.5) - StartSeal.SIZE * 0.5
+	_start_seal.z_index = board.tray_piece_z + 2
+	tray.add_child(_start_seal)
+	_start_seal.pressed.connect(press_start_seal)
+	board.ready_changed.connect(_on_board_ready_changed)
 	board.placement_finished.connect(_on_placement_finished)
 	board.piece_placed.connect(_on_piece_placed)
 	return board
@@ -350,8 +393,8 @@ func _update_mom_rods(texture_path: String) -> void:
 		sprite.remove_child(old)
 		old.queue_free()
 	var points: Array = MOM_ROD_POINTS.get(texture_path, [])
-	if points.is_empty():
-		return
+	if points.is_empty() or _current_stage == ShadowPlayConfig.get_stage_count() - 1:
+		return # 终幕妈妈不带杆子
 	var rods: Node2D = Node2D.new()
 	rods.name = "Rods"
 	rods.show_behind_parent = true
@@ -479,6 +522,81 @@ func _boat_slot_position() -> Vector2:
 	return _stage_visual.to_local(_boat_sprite.to_global(center))
 
 
+func _on_board_ready_changed(ready: bool) -> void:
+	if _start_seal == null:
+		return
+	# 全摆上台：书淡出、只留"开演"印，书不再回来（皮影也不能再收回书里，
+	# 开演前只能在台上挪）。拖动中印照样留着。
+	if not ready:
+		return
+	if _board != null and not _board.is_tray_closed():
+		_board.close_tray()
+		_fade_book(false)
+	if not _start_seal.visible:
+		_start_seal.appear()
+
+
+func _fade_book(show: bool) -> void:
+	if _board == null:
+		return
+	if _book_tween != null and _book_tween.is_valid():
+		_book_tween.kill()
+	var targets: Array[CanvasItem] = []
+	for path: NodePath in [^"Tray/Book", ^"Tray/Corners"]:
+		var item: CanvasItem = _board.get_node_or_null(path) as CanvasItem
+		if item != null:
+			targets.append(item)
+	var duration: float = book_fade_duration * board_timing_scale
+	for item: CanvasItem in targets:
+		if show:
+			item.visible = true
+		if duration <= 0.0:
+			item.modulate.a = 1.0 if show else 0.0
+			item.visible = show
+	if duration <= 0.0 or targets.is_empty():
+		return
+	_book_tween = create_tween().set_parallel(true)
+	for item: CanvasItem in targets:
+		_book_tween.tween_property(item, "modulate:a", 1.0 if show else 0.0, duration)
+	if not show:
+		_book_tween.chain().tween_callback(func() -> void:
+			for item: CanvasItem in targets:
+				if is_instance_valid(item):
+					item.visible = false)
+
+
+func is_book_shown() -> bool:
+	var book: CanvasItem = _board.get_node_or_null(^"Tray/Book") as CanvasItem if _board != null else null
+	return book != null and book.visible
+
+
+## 点"开演"印（测试也走这里）。返回是否真的开演了。
+func press_start_seal() -> bool:
+	if _board == null or not _board.confirm_placement():
+		return false
+	if _start_seal != null:
+		_start_seal.disappear()
+	return true
+
+
+func get_start_seal() -> StartSeal:
+	return _start_seal
+
+
+func get_book_tray() -> BookTray:
+	return _book
+
+
+## 皮影在书里 ↔ 这一格（投影 + 相角）显示；拿出书就整格不显示。
+func _sync_book_slots() -> void:
+	if _book == null or _board == null:
+		return
+	var tray: Node = _board.get_node_or_null(^"Tray")
+	for i: int in _book_pieces.size():
+		var piece: CollagePiece = _book_pieces[i]
+		_book.set_slot_filled(i, is_instance_valid(piece) and piece.get_parent() == tray)
+
+
 ## 灰衣的落点 = 妈妈（红衣 mom1）身体中心，换算到画布坐标。
 func _mom_slot_position() -> Vector2:
 	var sprite: Sprite2D = _puppet_actor.get_node_or_null(^"Sprite") as Sprite2D if _puppet_actor != null else null
@@ -548,6 +666,21 @@ func _stop_all_fish() -> void:
 
 ## 不能往左之后，妈妈按左时爸爸不再跟着转身：爸爸的皮影本来跟着玩家的
 ## direction_changed 翻面，这里每帧把它压回朝右（渲染前生效，不会闪一下）。
+## 定格动画之后爸爸换到妈妈右前方：从妈妈带着他变成他带着妈妈（之后有爸爸的幕都这样）。
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if not _cutscene_done or _dad_pivot == null or not _dad_pivot.visible:
+		return
+	var player: Node2D = _player as Node2D
+	if player != null:
+		_dad_pivot.global_position = Vector2(player.global_position.x + _dad_distance, player.global_position.y)
+
+
+func is_dad_leading() -> bool:
+	var player: Node2D = _player as Node2D
+	return _dad_pivot != null and player != null and _dad_pivot.global_position.x > player.global_position.x
+
+
 func _hold_dad_facing() -> void:
 	if _ratchet != null and _ratchet.armed and _dad_actor != null:
 		_dad_actor.scale.x = 1.0

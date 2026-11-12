@@ -1,7 +1,7 @@
 class_name CollageBoard
 extends Node2D
 ## 一幕戏的「摆放阶段」：素材栏升起 → 拖零件到落点吸附 → 全部摆好 →
-## 素材栏收起 → 发 `placement_finished` 让关卡开演。
+## （`require_confirm` 时等关卡确认）→ 素材栏收起 → 发 `placement_finished` 让关卡开演。
 ##
 ## 职责边界：不碰 Player、不知道演出内容、不换幕、不写 Flag。关卡负责
 ## 开场调 `begin_placement()`、摆放期间自己锁玩家输入、收到
@@ -23,6 +23,8 @@ signal piece_placed(piece: CollagePiece, slot: CollageSlot)
 signal piece_returned(piece: CollagePiece)
 signal locked_piece_touched(piece: CollagePiece)
 signal placement_finished(placements: Dictionary)
+## `require_confirm` 模式下"是否全部摆好、可以开演"变化时发出。
+signal ready_changed(ready: bool)
 
 @export var tray_path: NodePath = ^"Tray"
 ## 素材栏升起 / 收起后的位置（本节点坐标）。
@@ -39,6 +41,10 @@ signal placement_finished(placements: Dictionary)
 ## 自由摆放零件（`CollagePiece.free_place`）可以落下的区域（本节点坐标）。
 ## 零件原点落在区域外 = 回素材栏。
 @export var free_area: Rect2 = Rect2()
+## 开：全部摆好后不自动收尾，等关卡调 `confirm_placement()`（例如玩家点"开演"）；
+## 在那之前自由摆放的零件还能再拖动，吸附到固定落点的零件不能再拿起。
+## 关（默认）：最后一块落稳就自动收尾。
+@export var require_confirm: bool = false
 
 var _tray: Node2D = null
 var _pieces: Array[CollagePiece] = []
@@ -49,6 +55,9 @@ var _active: bool = false
 var _finished: bool = false
 var _dragging: CollagePiece = null
 var _drag_offset: Vector2 = Vector2.ZERO
+var _ready_to_finish: bool = false
+var _tray_closed: bool = false
+var _pick_position: Vector2 = Vector2.ZERO
 
 
 func begin_placement() -> void:
@@ -57,6 +66,8 @@ func begin_placement() -> void:
 	_slots.clear()
 	_collect(self)
 	_finished = false
+	_ready_to_finish = false
+	_tray_closed = false
 	for piece: CollagePiece in _pieces:
 		piece.stage_z = piece.z_index
 		var start: CollageSlot = piece.get_start_slot()
@@ -138,10 +149,13 @@ func pick_at(point: Vector2) -> bool:
 	if piece.locked:
 		locked_piece_touched.emit(piece)
 		return false
+	if require_confirm and piece.slot != null:
+		return false # 固定落点的零件吸附后就不再动
 	if piece.slot != null:
 		piece.slot.occupant = null
 		piece.slot = null
 	piece.free_placed = false
+	_pick_position = piece.position if piece.get_parent() == self else Vector2.INF
 	_kill_piece_tween(piece)
 	if piece.get_parent() != self:
 		piece.reparent(self, true)
@@ -149,6 +163,31 @@ func pick_at(point: Vector2) -> bool:
 	piece.z_index = drag_z
 	_drag_offset = piece.global_position - point
 	_dragging = piece
+	_update_ready()
+	return true
+
+
+## `require_confirm` 下全部摆好后关掉素材栏：之后零件不能再回栏，
+## 自由零件落到 `free_area` 外会回到拿起前的位置。
+func close_tray() -> void:
+	_tray_closed = true
+
+
+func is_tray_closed() -> bool:
+	return _tray_closed
+
+
+## 是否已全部摆好、正等着 `confirm_placement()`（只在 `require_confirm` 下为真）。
+func is_ready_to_finish() -> bool:
+	return _ready_to_finish
+
+
+## `require_confirm` 下确认开演：全部摆好且没在拖时收尾，返回是否生效。
+func confirm_placement() -> bool:
+	if not _active or not require_confirm or _dragging != null or not _all_placed():
+		return false
+	_ready_to_finish = false
+	_finish()
 	return true
 
 
@@ -170,12 +209,20 @@ func release() -> CollageSlot:
 	elif piece.free_place and free_area.has_point(piece.position):
 		piece.free_placed = true
 		piece.z_index = piece.stage_z
+	elif _tray_closed and piece.free_place and _pick_position != Vector2.INF:
+		# 素材栏已收：落到区域外就回到拿起前的位置，不回栏。
+		piece.position = _pick_position
+		piece.free_placed = true
+		piece.z_index = piece.stage_z
 	else:
 		_return_to_tray(piece)
 		piece_returned.emit(piece)
+		_update_ready()
 		return null
 	piece_placed.emit(piece, target)
-	if _all_placed():
+	if require_confirm:
+		_update_ready()
+	elif _all_placed():
 		_finish()
 	return target
 
@@ -195,6 +242,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _dragging != null:
 		drag_to(get_global_mouse_position())
 		get_viewport().set_input_as_handled()
+
+
+func _update_ready() -> void:
+	if not require_confirm:
+		return
+	var ready: bool = _active and _dragging == null and _all_placed()
+	if ready != _ready_to_finish:
+		_ready_to_finish = ready
+		ready_changed.emit(ready)
 
 
 func _collect(node: Node) -> void:
