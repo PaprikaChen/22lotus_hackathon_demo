@@ -3,7 +3,7 @@ extends StoryDirector
 ##
 ## 开场醒来：从游廊追逐（hallway_chase）吓晕过来时，那边写下
 ## FLAG_WAKE_PENDING。进关时先黑屏，慢慢亮起，丽娘在开头左右张望几步，
-## 再说她是不是做了一场梦。演完清掉 Flag 再存档，读档不会重演。
+## 再说刚刚好像是一场噩梦。演完清掉 Flag 再存档，读档不会重演。
 
 signal wake_finished ## 开场醒来演完、操作已交还（测试钩子）
 
@@ -19,7 +19,7 @@ const INTERIOR_01_SCENE := "res://scenes/levels/interior_01.tscn"
 ## 与 hallway_chase.gd 的 FLAG_WAKE_PENDING 必须一致。
 const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
 const WAKE_LOCK := &"courtyard_04_wake"
-const WAKE_LINE := "刚刚……是不是做了一场梦？"
+const WAKE_LINE := "刚刚……好像是一场噩梦？"
 ## 黑屏停留 → 慢慢亮起。
 const WAKE_HOLD_SECONDS: float = 1.0
 const WAKE_FADE_IN_SECONDS: float = 1.2
