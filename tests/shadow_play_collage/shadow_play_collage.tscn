@@ -1,6 +1,6 @@
 [gd_scene load_steps=14 format=3]
 
-[ext_resource type="Script" path="res://tests/shadow_play_collage/shadow_play_collage.gd" id="1"]
+[ext_resource type="Script" uid="uid://cqtky2vd5flde" path="res://scenes/levels/interior_02_collage.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/components/ratchet_wall.gd" id="ratchet"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]

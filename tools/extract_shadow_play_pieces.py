@@ -1,7 +1,7 @@
 """从 interior_02 的现有十幕素材里切出拼贴原型要用的皮影零件（测试用，粗切）。
 
 只读 assets/art/backgrounds/drama/ 下的原图，绝不改它们；输出全部写进
-tests/shadow_play_collage/art/：
+assets/art/backgrounds/drama/pieces/：
   - 每块零件一张裁好的 PNG（只含该零件的像素，其余透明）；
   - 去掉零件之后的底图（只有被切过的层才生成）；
   - manifest.json：零件在 1920×972 画布上的裁剪框、底图路径。
@@ -10,7 +10,7 @@ tests/shadow_play_collage/art/：
 上→下排序，面积 > 4000，排除铺满全屏的块）。第一幕的鱼和浪粘在一起，
 改按"深色 + 闭运算 + 填洞"粗抠。等美术交正式拆分素材后，整套可以废弃。
 
-用法（在仓库根目录）：python -I tests/shadow_play_collage/tools/extract_pieces.py
+用法（在仓库根目录）：python -I tools/extract_shadow_play_pieces.py
 依赖：Pillow、numpy、scipy。
 """
 import json
@@ -21,10 +21,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(ROOT, "assets", "art", "backgrounds", "drama")
-OUT = os.path.join(ROOT, "tests", "shadow_play_collage", "art")
-RES_OUT = "res://tests/shadow_play_collage/art/"
+OUT = os.path.join(ROOT, "assets", "art", "backgrounds", "drama", "pieces")
+RES_OUT = "res://assets/art/backgrounds/drama/pieces/"
 
 # 每幕：层 → {零件 id: [连通块编号(1 起)...]}。没列出的块留在底图里。
 # drop_layer=True：这一层的块全部被切走，底图不再需要。

@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv0ge535y5dl0"
-path="res://.godot/imported/a1_boat.png-0591854394476e1c76973bb254660350.ctex"
+path="res://.godot/imported/a1_boat.png-561927d08563bf00b9bdf1c1fe2de56b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/a1_boat.png"
-dest_files=["res://.godot/imported/a1_boat.png-0591854394476e1c76973bb254660350.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/a1_boat.png"
+dest_files=["res://.godot/imported/a1_boat.png-561927d08563bf00b9bdf1c1fe2de56b.ctex"]
 
 [params]
 

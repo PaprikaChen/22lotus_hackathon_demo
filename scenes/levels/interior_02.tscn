@@ -1,6 +1,7 @@
-[gd_scene load_steps=12 format=3 uid="uid://c43in1d305bnd"]
+[gd_scene load_steps=14 format=3 uid="uid://c43in1d305bnd"]
 
-[ext_resource type="Script" uid="uid://djwgg3eud2o1y" path="res://scenes/levels/interior_02.gd" id="1"]
+[ext_resource type="Script" uid="uid://cqtky2vd5flde" path="res://scenes/levels/interior_02_collage.gd" id="1"]
+[ext_resource type="Script" uid="uid://bpjipg35e2n3m" path="res://scripts/components/ratchet_wall.gd" id="ratchet"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
 [ext_resource type="Script" uid="uid://vnoslbt4phyd" path="res://scripts/components/shadow_puppet_actor.gd" id="4"]
@@ -14,6 +15,9 @@ size = Vector2(1800, 200)
 
 [sub_resource type="RectangleShape2D" id="LeftWallShape"]
 size = Vector2(64, 1100)
+
+[sub_resource type="RectangleShape2D" id="RatchetShape"]
+size = Vector2(32, 2000)
 
 [sub_resource type="RectangleShape2D" id="ExitShape"]
 size = Vector2(72, 360)
@@ -175,5 +179,13 @@ vertical_alignment = 1
 [node name="Bgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_stream")
 script = ExtResource("bgm_script")
+
+[node name="RatchetWall" type="StaticBody2D" parent="."]
+script = ExtResource("ratchet")
+player_path = NodePath("../Player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RatchetWall"]
+shape = SubResource("RatchetShape")
+disabled = true
 
 [editable path="Player"]

@@ -153,8 +153,17 @@
   - `interior_01`：药碗 → 失焦 → 黑幕 → 定格 CG → 黑底解说；架子顺序解谜
     （`SequencePuzzle`）解开后露出一封信；`ColorZoneX` 按世界 X 分段去色。
   - `interior_02`：十幕皮影舞台，**唯一自己写关卡脚本的关**
-    （`interior_02.gd`，换幕是关卡机制不是剧情）。数值全在
-    `scripts/globals/shadow_play_config.gd`；十幕贴图用 String 路径 +
+    （换幕是关卡机制不是剧情）。两层脚本：`interior_02.gd`（Interior02Level：
+    十幕换幕、妈妈 / 爸爸皮影、字幕、终幕）+ 场景实际挂的
+    `interior_02_collage.gd`（ShadowPlayCollageLevel，2026-11-14 从
+    `tests/shadow_play_collage/` 移植）：每幕先在书本素材栏里把皮影拖上台、
+    多块时点"开演"印才开演；第 2–4 幕可翻到幕后看妈妈的手，第 5 幕起不能往左、
+    第一次按左播爸爸的手三帧定格，之后爸爸走在妈妈右前方。细节见
+    `tests/README.md` 的 `test_shadow_play_collage` 条目。数值全在
+    `scripts/globals/shadow_play_config.gd`，每幕摆什么在 `ACT_PIECES`；
+    皮影零件图在 `assets/art/backgrounds/drama/pieces/`（由
+    `tools/extract_shadow_play_pieces.py` 从原图切出，原图不动）；书本 / 开演印 /
+    折角 / 幕后画面在 `scripts/ui/shadow_play/`。十幕贴图用 String 路径 +
     `CACHE_MODE_IGNORE` 逐幕加载 / 释放，**不要改成 preload**。
   - `hallway_chase`（游廊追逐，骨架，2026-11-03）：机制与
     编排从 `tests/chase_whitebox/` 移植进 `hallway_chase.gd`（继承
@@ -238,9 +247,8 @@
   `collage_piece.gd` / `collage_slot.gd`（零件 / 落点）、
   `ratchet_wall.gd`（RatchetWall：`armed` 时跟着玩家推进、挡住回头，玩家未锁时
   按左发 `backtrack_attempted(count)`）。
-  使用方：`tests/collage_whitebox/`（灰盒）与 `tests/shadow_play_collage/`
-  （interior_02 十幕皮影戏拼贴副本，书本素材栏 / 开演印 / 幕后看手，
-  详见 `tests/README.md`；正式 interior_02 未接入）。
+  使用方：`tests/collage_whitebox/`（灰盒）与正式关卡 `interior_02`
+  （`scenes/levels/interior_02_collage.gd`）。
 - 演出件（`scripts/ui/`，全部只管画面：不锁玩家、不写 Flag、不切场景，
   编排权在 Director）。层号是硬约定，新增前先想清楚该压在谁上面：
   `FrameBars`(50，影院黑边，@tool) → `DialogueBox`(60) →

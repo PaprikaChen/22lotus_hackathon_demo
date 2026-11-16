@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7518lc1iq8xg"
-path="res://.godot/imported/a3_rock_small.png-ed83dacd9884491edb5179495f73b4c0.ctex"
+path="res://.godot/imported/a3_rock_small.png-e0f1d9148c5d7bea048674aee586d588.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/a3_rock_small.png"
-dest_files=["res://.godot/imported/a3_rock_small.png-ed83dacd9884491edb5179495f73b4c0.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/a3_rock_small.png"
+dest_files=["res://.godot/imported/a3_rock_small.png-e0f1d9148c5d7bea048674aee586d588.ctex"]
 
 [params]
 

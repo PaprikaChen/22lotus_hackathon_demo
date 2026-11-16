@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gdv26wnhinhe"
-path="res://.godot/imported/a4_gate.png-ecf2d19623d4526190e5031e1f5e1fb6.ctex"
+path="res://.godot/imported/a4_gate.png-e425a5a29b6055f0c1b696a84d29cb4a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/a4_gate.png"
-dest_files=["res://.godot/imported/a4_gate.png-ecf2d19623d4526190e5031e1f5e1fb6.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/a4_gate.png"
+dest_files=["res://.godot/imported/a4_gate.png-e425a5a29b6055f0c1b696a84d29cb4a.ctex"]
 
 [params]
 

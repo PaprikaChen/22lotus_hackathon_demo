@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcwl6cjonvka0"
-path="res://.godot/imported/a5_dress.png-c134b26379ce73c7e4993dc0270bec8a.ctex"
+path="res://.godot/imported/a5_dress.png-3db46650bf65f851c96c2cfb0bc5ad68.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/a5_dress.png"
-dest_files=["res://.godot/imported/a5_dress.png-c134b26379ce73c7e4993dc0270bec8a.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/a5_dress.png"
+dest_files=["res://.godot/imported/a5_dress.png-3db46650bf65f851c96c2cfb0bc5ad68.ctex"]
 
 [params]
 
