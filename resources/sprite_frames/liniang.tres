@@ -1,7 +1,7 @@
 [gd_resource type="SpriteFrames" load_steps=13 format=3 uid="uid://ch5i5d1jefsmc"]
 
 [ext_resource type="Texture2D" uid="uid://chgrcrdk84gii" path="res://assets/art/sprites/liniang/liniang_idle.png" id="1"]
-[ext_resource type="Texture2D" uid="uid://da7c4em467w5c" path="res://assets/art/sprites/liniang/liniang_walk.png.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://buf8lasq5cqph" path="res://assets/art/sprites/liniang/liniang_walk_centered.png" id="2"]
 
 [sub_resource type="AtlasTexture" id="idle_0"]
 atlas = ExtResource("1")
