@@ -1,13 +1,13 @@
 extends Node
-## interior_02 拼贴测试副本（`tests/shadow_play_collage/`）的 headless 回归；
-## 输出 `[TEST:shadow_collage] PASS/FAIL`，跑完自动退出。开窗运行 = 直接玩副本。
+## interior_02 十幕皮影戏（拼贴版，正式关卡）的 headless 回归；
+## 输出 `[TEST:shadow_collage] PASS/FAIL`，跑完自动退出。开窗运行 = 直接玩 interior_02。
 ##
 ## 覆盖：每幕素材栏零件数、自由摆放 / 落进素材栏区回栏、船吸附后船照常出现、
 ## 全部摆好才解锁、鱼靠近才跳、切过零件的幕换底图、月洞门吸附、
 ## 第五幕红衣 → 拖灰衣换 mom2 + 不能往左 + 幕后爸爸的手与那句话、窗幕先显示上一幕 front、
 ## 放窗后换成本幕 front、第十幕无可摆放直接开演。
 
-const SCENE_PATH: String = "res://tests/shadow_play_collage/shadow_play_collage.tscn"
+const SCENE_PATH: String = "res://scenes/levels/interior_02.tscn"
 
 var _pass_count: int = 0
 var _fail_count: int = 0
@@ -214,7 +214,7 @@ func _test_act2_3() -> void:
 	await _next_act()
 	_check(_level.get_current_stage_number() == 2 and _tray_count() == 3, "第二幕：云 + 两块山石待摆")
 	var paths: PackedStringArray = _level.get_loaded_stage_texture_paths()
-	_check(paths.has("res://tests/shadow_play_collage/art/act02_middle.png"), "第二幕 middle 换成去掉云的底图")
+	_check(paths.has("res://assets/art/backgrounds/drama/pieces/act02_middle.png"), "第二幕 middle 换成去掉云的底图")
 	_check(_player.is_input_locked(), "第二幕摆放期间锁玩家")
 	for piece_id: StringName in [&"a2_cloud", &"a2_rock_left", &"a2_rock_right"]:
 		_drag(piece_id, Vector2(900, 300))
@@ -241,7 +241,7 @@ func _test_act2_3() -> void:
 func _test_act4_gate() -> void:
 	await _next_act()
 	_check(_level.get_current_stage_number() == 4 and _tray_count() == 1, "第四幕只摆月洞门")
-	_check(_level.get_loaded_stage_texture_paths().has("res://tests/shadow_play_collage/art/act04_front.png"),
+	_check(_level.get_loaded_stage_texture_paths().has("res://assets/art/backgrounds/drama/pieces/act04_front.png"),
 		"第四幕 front 换成去掉月洞门的底图")
 	_drag(&"a4_gate", Vector2(300, 150))
 	_check(not _level.get_board().get_piece(&"a4_gate").is_placed(), "月洞门离原位太远 → 回栏")

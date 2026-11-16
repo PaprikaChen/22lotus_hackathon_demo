@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq3s46qfttnv8"
-path="res://.godot/imported/a1_fish_1.png-b9048a87b9ea3ac71fc9c0028560ad3b.ctex"
+path="res://.godot/imported/a1_fish_1.png-002951a4ab80158f69b2129749430afa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/a1_fish_1.png"
-dest_files=["res://.godot/imported/a1_fish_1.png-b9048a87b9ea3ac71fc9c0028560ad3b.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/a1_fish_1.png"
+dest_files=["res://.godot/imported/a1_fish_1.png-002951a4ab80158f69b2129749430afa.ctex"]
 
 [params]
 

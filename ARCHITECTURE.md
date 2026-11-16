@@ -402,7 +402,7 @@ Interactable / Cutscene / StoryNPC / DialogueBox
 | 配置类 | 覆盖 | 谁来执行 |
 | --- | --- | --- |
 | `InnerGateLockConfig` | courtyard_01 尾部三重旋锁：触发区间、黑幕重置坐标、档位手感、谜底顺序、解锁 Flag | `backtrack_trap.gd` / `rotary_lock_ui.gd` / `rotary_lock_ring.gd` / `courtyard_01_story_director.gd` |
-| `ShadowPlayConfig` | interior_02 十幕皮影：每幕贴图路径、舞台尺寸、出口位置、逐幕参数 | `interior_02.gd` |
+| `ShadowPlayConfig` | interior_02 十幕皮影：每幕贴图路径、舞台尺寸、出口位置、逐幕参数 | `interior_02.gd` / `interior_02_collage.gd` |
 
 `ShadowPlayConfig` 刻意用 `String` 路径而不是 `preload`：十幕贴图不该在进关时
 同时常驻。`interior_02.gd` 换幕时先清空所有旧 `Texture` 引用，再用
@@ -518,7 +518,8 @@ courtyard_01 ─LevelExit→ courtyard_02 ─LevelExit→ courtyard_03 ─LevelE
   回来后要站到能继续往前的位置，不能沿用进入时的存档坐标。
 - **`interior_02` 是唯一一个自己写关卡脚本的关**：十幕换幕要逐幕加载 / 释放
   贴图、换玩家表现件、走黑幕过渡，这些是**关卡机制**而非剧情，所以在关卡
-  脚本里而不是 Director 里。
+  脚本里而不是 Director 里。场景挂的是 `interior_02_collage.gd`（继承
+  `interior_02.gd`），在每幕开演前叠一层皮影拼贴摆放，并负责幕后看手的演出。
 
 **「前情提要只在新游戏播一次」是流程保证的，不靠 Flag。** 读档分支直接跳
 `current_scene`，而新档里写的是关卡而不是前情提要——所以在前情提要期间退出

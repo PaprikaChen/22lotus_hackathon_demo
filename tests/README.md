@@ -98,17 +98,18 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
 - `test_collage.tscn` — 上面白盒的 headless 回归（`[TEST:collage]`）；开窗运行 =
   直接玩白盒。
 
-- `shadow_play_collage/shadow_play_collage.tscn` — **interior_02 十幕皮影戏的拼贴
-  测试副本**（用真实美术与现有机制；正式关卡和 `ShadowPlayConfig` 都不动）。脚本
-  `ShadowPlayCollageLevel extends Interior02Level`，只在每幕 `_apply_stage()` 后
-  叠摆放阶段；副本自己的改动用覆盖钩子做（`SPAWN_X_OVERRIDES` /
-  `CAPTION_POSITION_OVERRIDES` 等）。
+- `test_shadow_play_collage.tscn` — **interior_02 十幕皮影戏（拼贴版）的 headless 回归**
+  （`[TEST:shadow_collage]`），直接测正式关卡 `scenes/levels/interior_02.tscn`；
+  开窗运行 = 直接玩 interior_02。关卡脚本 `scenes/levels/interior_02_collage.gd`
+  （`ShadowPlayCollageLevel extends Interior02Level`），只在每幕 `_apply_stage()` 后
+  叠摆放阶段。2026-11-14 从 `tests/shadow_play_collage/` 原型移植进正式关卡；
+  那里只剩一个挂同一脚本的旧场景壳。被测行为：
   - **每幕摆什么**：第 1 幕鱼（自由，妈妈走近会跳）+ 船（吸附到脚下后照常载人）；
     第 2–3 幕布景与爸爸全部自由摆；第 4 幕只摆月洞门；第 5 幕只摆灰衣（红衣
     mom1 → mom2，此后不能往左）；第 6–9 幕只摆本幕整张 front 层（窗）；第 10 幕直接开演。
-    零件图由 `shadow_play_collage/tools/extract_pieces.py` 从原图粗切到
-    `shadow_play_collage/art/`（原图不动；改切法后重跑脚本再 `--import`）。
-  - **素材栏 = 一本摊开的线装书**（`book_tray.gd`，代码画）：皮影分在左右两页
+    零件图由 `tools/extract_shadow_play_pieces.py` 从原图粗切到
+    `assets/art/backgrounds/drama/pieces/`（原图不动；改切法后重跑脚本再 `--import`）。
+  - **素材栏 = 一本摊开的线装书**（`scripts/ui/shadow_play/book_tray.gd`，代码画）：皮影分在左右两页
     （右页先），用纸相角夹住；拖出书后这一格（皮影 + 相角）整个不显示，拖回来再出现。
     两侧有书页厚度，书口露出夹在别页里的皮影角。
   - **开演**：只有一块皮影的幕摆上就开演。多于一块的幕全部摆上台后不自动开演：
@@ -124,8 +125,6 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
   - **爸爸**：第 5 幕起妈妈按左转身时爸爸不跟着转；定格之后有爸爸的幕里，爸爸换到
     妈妈右前方（从妈妈带着他变成他带着妈妈）。
   - **其他**：妈妈皮影身下有三根操纵杆（终幕没有）；第 5 幕妈妈和爸爸从中间偏左
-    （x=560）开始，字幕挪到右下空白处。
-- `test_shadow_play_collage.tscn` — 上面副本的 headless 回归
-  （`[TEST:shadow_collage]`）；开窗运行 = 直接玩副本。
+    （x=560）开始，字幕在右下空白处（都写在 `ShadowPlayConfig`）。
 
 Never test these base systems inside real story levels.

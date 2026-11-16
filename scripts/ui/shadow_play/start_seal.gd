@@ -1,6 +1,6 @@
 class_name StartSeal
 extends Button
-## "开演"按钮：一方朱红印章，盖在素材栏那本书的中缝上（拼贴副本原型用）。
+## "开演"按钮：一方朱红印章，盖在素材栏那本书的中缝上（interior_02 皮影戏用）。
 ## 多于一块皮影的幕，全部摆上台后才出现；点了由关卡确认开演。
 
 const FONT_PATH: String = "res://assets/fonts/汇文明朝体.otf"

@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwjov3do0l7ds"
-path="res://.godot/imported/act02_middle.png-59ff05400af11294c9dfd955d46be24f.ctex"
+path="res://.godot/imported/act02_middle.png-1a285b91ec8c4eb7f7e017d7a5ef10bb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tests/shadow_play_collage/art/act02_middle.png"
-dest_files=["res://.godot/imported/act02_middle.png-59ff05400af11294c9dfd955d46be24f.ctex"]
+source_file="res://assets/art/backgrounds/drama/pieces/act02_middle.png"
+dest_files=["res://.godot/imported/act02_middle.png-1a285b91ec8c4eb7f7e017d7a5ef10bb.ctex"]
 
 [params]
 

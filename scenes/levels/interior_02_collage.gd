@@ -1,6 +1,7 @@
 class_name ShadowPlayCollageLevel
 extends Interior02Level
-## interior_02 十幕皮影戏的「拼贴」测试副本（原型，不是正式关卡）。
+## interior_02 十幕皮影戏的正式关卡脚本：在十幕舞台上叠「拼贴」摆放（2026-11-14 从
+## `tests/shadow_play_collage/` 原型移植）。
 ##
 ## 全部沿用 Interior02Level：十幕配置、妈妈 / 爸爸皮影、字幕、黑幕换幕、终幕。
 ## 本脚本只在每幕 `_apply_stage()` 之后叠一层摆放阶段：
@@ -13,7 +14,8 @@ extends Interior02Level
 ##   5 只摆灰衣（拖到妈妈身上 → 换 mom2；怀孕版素材待美术）；从这一幕起不能往左
 ##   6–9 只摆这一幕新套上的那层窗（整张 front 层，吸附到画面中心）
 ##   10 无可摆放，直接开演
-## 零件图由 `tools/extract_pieces.py` 从原图粗切，原图不动。
+## 零件图由 `tools/extract_shadow_play_pieces.py` 从原图粗切到
+## `assets/art/backgrounds/drama/pieces/`，原图不动。
 ##
 ## 幕后（2026-11-12 确认）：
 ##   第 2–4 幕开演后右上角纸折起一角，点了翻到背面——只看得到妈妈的两只手
@@ -24,17 +26,13 @@ extends Interior02Level
 ##   此后台前再没有折角，不能再回幕后。
 
 const PLACEMENT_LOCK: StringName = &"collage_placement"
-const MANIFEST_PATH: String = "res://tests/shadow_play_collage/art/manifest.json"
+const MANIFEST_PATH: String = "res://assets/art/backgrounds/drama/pieces/manifest.json"
 ## 爸爸说的话：定格演完直接出现在幕后的幕布上（引号 = 是爸爸说的）。
 const BACKTRACK_LINE: String = "“戏文里，没有回头这一折。”"
 ## 从第几幕（0 起）开始不能往左。
 const NO_BACKTRACK_FROM: int = 4
 const TRAY_HEIGHT: float = 230.0
 const TRAY_THUMB: float = 190.0
-## 幕序号（0 起）→ 起点 x（世界坐标，视口宽 1472）。第五幕换衣：妈妈和爸爸从中间偏左开始。
-const SPAWN_X_OVERRIDES: Dictionary = {4: 560.0}
-## 幕序号 → 字幕位置（CaptionLayer 屏幕坐标）。第五幕妈妈起点挪到中间后，字幕挪到她右下方空白处。
-const CAPTION_POSITION_OVERRIDES: Dictionary = {4: Vector2(660.0, 690.0)}
 ## 皮影在书页摆放格里占多满（留点边给纸相角）。
 const TRAY_SLOT_FILL: float = 0.92
 const FISH_PREFIX: String = "a1_fish"
@@ -176,22 +174,6 @@ func _apply_stage(index: int) -> void:
 	if _ratchet != null:
 		_ratchet.armed = index >= NO_BACKTRACK_FROM
 	_start_placement(index)
-
-
-## 副本里个别幕换起点（不改正式关卡共用的 ShadowPlayConfig）。
-func _apply_stage_geometry(data: Dictionary) -> void:
-	if SPAWN_X_OVERRIDES.has(_current_stage):
-		data = data.duplicate()
-		data["spawn_x"] = SPAWN_X_OVERRIDES[_current_stage]
-	super._apply_stage_geometry(data)
-
-
-## 副本里个别幕换字幕位置。
-func _apply_caption(data: Dictionary) -> void:
-	if CAPTION_POSITION_OVERRIDES.has(_current_stage):
-		data = data.duplicate()
-		data["caption_position"] = CAPTION_POSITION_OVERRIDES[_current_stage]
-	super._apply_caption(data)
 
 
 func _clear_stage_visuals() -> void:

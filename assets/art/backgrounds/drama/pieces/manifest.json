@@ -5,7 +5,7 @@
  ],
  "pieces": {
   "a2_cloud": {
-   "path": "res://tests/shadow_play_collage/art/a2_cloud.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a2_cloud.png",
    "layer": "middle",
    "rect": [
     0,
@@ -15,7 +15,7 @@
    ]
   },
   "a2_rock_left": {
-   "path": "res://tests/shadow_play_collage/art/a2_rock_left.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a2_rock_left.png",
    "layer": "front",
    "rect": [
     0,
@@ -25,7 +25,7 @@
    ]
   },
   "a2_rock_right": {
-   "path": "res://tests/shadow_play_collage/art/a2_rock_right.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a2_rock_right.png",
    "layer": "front",
    "rect": [
     1010,
@@ -35,7 +35,7 @@
    ]
   },
   "a3_tree": {
-   "path": "res://tests/shadow_play_collage/art/a3_tree.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_tree.png",
    "layer": "middle",
    "rect": [
     0,
@@ -45,7 +45,7 @@
    ]
   },
   "a3_rock_small": {
-   "path": "res://tests/shadow_play_collage/art/a3_rock_small.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_rock_small.png",
    "layer": "middle",
    "rect": [
     619,
@@ -55,7 +55,7 @@
    ]
   },
   "a3_bridge": {
-   "path": "res://tests/shadow_play_collage/art/a3_bridge.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_bridge.png",
    "layer": "middle",
    "rect": [
     797,
@@ -65,7 +65,7 @@
    ]
   },
   "a3_dad": {
-   "path": "res://tests/shadow_play_collage/art/a3_dad.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_dad.png",
    "layer": "middle",
    "rect": [
     1355,
@@ -75,7 +75,7 @@
    ]
   },
   "a3_rock_tall": {
-   "path": "res://tests/shadow_play_collage/art/a3_rock_tall.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_rock_tall.png",
    "layer": "middle",
    "rect": [
     1703,
@@ -85,7 +85,7 @@
    ]
   },
   "a3_rocks_left": {
-   "path": "res://tests/shadow_play_collage/art/a3_rocks_left.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_rocks_left.png",
    "layer": "front",
    "rect": [
     160,
@@ -95,7 +95,7 @@
    ]
   },
   "a3_arch": {
-   "path": "res://tests/shadow_play_collage/art/a3_arch.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_arch.png",
    "layer": "front",
    "rect": [
     476,
@@ -105,7 +105,7 @@
    ]
   },
   "a3_rocks_right": {
-   "path": "res://tests/shadow_play_collage/art/a3_rocks_right.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a3_rocks_right.png",
    "layer": "front",
    "rect": [
     1322,
@@ -115,7 +115,7 @@
    ]
   },
   "a4_gate": {
-   "path": "res://tests/shadow_play_collage/art/a4_gate.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a4_gate.png",
    "layer": "front",
    "rect": [
     0,
@@ -125,7 +125,7 @@
    ]
   },
   "a1_fish_1": {
-   "path": "res://tests/shadow_play_collage/art/a1_fish_1.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a1_fish_1.png",
    "layer": "front",
    "rect": [
     226,
@@ -135,7 +135,7 @@
    ]
   },
   "a1_fish_2": {
-   "path": "res://tests/shadow_play_collage/art/a1_fish_2.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a1_fish_2.png",
    "layer": "front",
    "rect": [
     1201,
@@ -145,7 +145,7 @@
    ]
   },
   "a1_boat": {
-   "path": "res://tests/shadow_play_collage/art/a1_boat.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a1_boat.png",
    "layer": "player",
    "rect": [
     419,
@@ -155,7 +155,7 @@
    ]
   },
   "a5_dress": {
-   "path": "res://tests/shadow_play_collage/art/a5_dress.png",
+   "path": "res://assets/art/backgrounds/drama/pieces/a5_dress.png",
    "layer": "player",
    "rect": [
     442,
@@ -166,11 +166,11 @@
   }
  },
  "bases": {
-  "act02_middle": "res://tests/shadow_play_collage/art/act02_middle.png",
+  "act02_middle": "res://assets/art/backgrounds/drama/pieces/act02_middle.png",
   "act02_front": "",
   "act03_middle": "",
   "act03_front": "",
-  "act04_front": "res://tests/shadow_play_collage/art/act04_front.png",
-  "act01_front": "res://tests/shadow_play_collage/art/act01_front.png"
+  "act04_front": "res://assets/art/backgrounds/drama/pieces/act04_front.png",
+  "act01_front": "res://assets/art/backgrounds/drama/pieces/act01_front.png"
  }
 }

@@ -57,8 +57,8 @@ const STAGES: Array[Dictionary] = [
 		"show_dad": true, "dad_distance": 142.0, "boat_texture": "",
 	},
 	{
-		"spawn_x": 205.0, "exit_x": 1360.0, "ground_y": 580.0, "player_scale": 0.50,
-		"caption": "今日风大，改日再出去。", "caption_position": Vector2(500,550),
+		"spawn_x": 560.0, "exit_x": 1360.0, "ground_y": 580.0, "player_scale": 0.50,
+		"caption": "今日风大，改日再出去。", "caption_position": Vector2(660,690),
 		"caption_size": Vector2(540.0, 90.0), "caption_alignment": HORIZONTAL_ALIGNMENT_LEFT,
 		"left_bound": 72.0, "background": ART_DIR + "bg.png",
 		"middle": ART_DIR + "py_05_middle.png", "front": ART_DIR + "py_05_front.png",

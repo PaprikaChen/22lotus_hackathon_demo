@@ -1,5 +1,8 @@
 extends Node
 ## Interior_02 十幕皮影戏自动回归；输出 `[TEST:interior_02] PASS/FAIL`。
+## 关卡已换成拼贴版（ShadowPlayCollageLevel）：每幕先摆皮影再开演，这里用
+## `_finish_placement()` 把每幕摆完，只验舞台本身；摆放 / 幕后的细节归
+## `test_shadow_play_collage`。
 ##
 ## 覆盖自动出口、十幕资源映射、旧幕引用清理、层级、人物切换、dad、boat、
 ## 禁用额外能力，以及第十幕居中锁定。
@@ -24,15 +27,58 @@ func _check(condition: bool, label: String) -> void:
 		print("[TEST:interior_02] FAIL  %s" % label)
 
 
+## 把当前幕素材栏里的皮影全摆上台：能吸附的拖到落点，其余放在台上空处；
+## 多块的幕再点"开演"印。
+func _finish_placement(level: Node) -> void:
+	var board: CollageBoard = level.call("get_board") as CollageBoard
+	if board == null or board.is_finished():
+		return
+	var x: float = 300.0
+	for piece: CollagePiece in board.get_pieces():
+		if piece.is_placed():
+			continue
+		var target: Vector2 = Vector2(x, 300.0)
+		x += 160.0
+		for child: Node in board.get_children():
+			var slot: CollageSlot = child as CollageSlot
+			if slot != null and slot.can_accept(piece):
+				target = slot.position
+				break
+		var grab: Vector2 = _grab_point(piece)
+		if board.pick_at(grab):
+			board.drag_to(board.to_global(target) - (piece.global_position - grab))
+			board.release()
+	if board.is_ready_to_finish():
+		level.call("press_start_seal")
+	for _frame: int in 4:
+		await get_tree().physics_frame
+
+
+func _grab_point(piece: CollagePiece) -> Vector2:
+	for gy: int in range(1, 20):
+		for gx: int in range(1, 20):
+			var point: Vector2 = piece.to_global(-piece.hit_size * 0.5 + piece.hit_size * Vector2(gx, gy) / 20.0)
+			if piece.contains_global_point(point):
+				return point
+	return piece.global_position
+
+
+func _cut_bases() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ShadowPlayCollageLevel.MANIFEST_PATH))
+	return (parsed as Dictionary).get("bases", {}) if parsed is Dictionary else {}
+
+
 func _run_self_test() -> void:
 	print("[TEST:interior_02] --- start ---")
 	var packed: PackedScene = load(LEVEL_PATH) as PackedScene
 	var level: Interior02Level = packed.instantiate() as Interior02Level
 	level.fade_duration = 0.0
+	level.set("board_timing_scale", 0.0)
 	add_child(level)
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	await _finish_placement(level)
 
 	var player: Player = level.get_node("Player") as Player
 	var exit_trigger: Area2D = level.get_node("ExitTrigger") as Area2D
@@ -63,7 +109,7 @@ func _run_self_test() -> void:
 	_check(is_equal_approx(absf((puppet.get_node("Sprite") as Sprite2D).scale.x), 0.70),
 		"第 1 幕 player_scale=0.70")
 	_check(caption.text == "姑娘只身千里,岂不惧乎?" and caption.visible,
-		"第 1 幕右上字幕正确")
+		"第 1 幕摆完开演后右上字幕正确")
 
 	# 用真实 Area2D 触发第 1→2 幕，后续再用公共换幕入口快速遍历。
 	player.global_position = exit_trigger.global_position
@@ -73,6 +119,7 @@ func _run_self_test() -> void:
 			break
 	while level.is_transitioning():
 		await get_tree().process_frame
+	await _finish_placement(level)
 	_check(level.get_current_stage_number() == 2,
 		"进入右侧出口自动且只切到第 2 幕（实际 %d）" % level.get_current_stage_number())
 	_check(not level.is_boat_visible(), "离开第 1 幕后 boat 已清理")
@@ -82,6 +129,7 @@ func _run_self_test() -> void:
 			await level.advance_stage()
 			await get_tree().process_frame
 			await get_tree().physics_frame
+			await _finish_placement(level)
 		var number: int = level.get_current_stage_number()
 		var data: Dictionary = ShadowPlayConfig.get_stage(number - 1)
 		var expected_player: String = String(data.get("player_texture", ""))
@@ -92,7 +140,11 @@ func _run_self_test() -> void:
 			"第 %d 幕 dad 显示规则正确" % number)
 		_check(caption.text == String(data.get("caption", "")),
 			"第 %d 幕字幕随配置切换" % number)
-		_check(loaded.has(String(data.get("middle", ""))),
+		# 拼贴版：切过零件的幕 middle 换成去掉零件的底图（切空了就不挂贴图）。
+		var cut_key: String = "act%02d_middle" % number
+		var cut_middle: Variant = _cut_bases().get(cut_key, null)
+		var expected_middle: String = String(cut_middle) if cut_middle != null else String(data.get("middle", ""))
+		_check(expected_middle.is_empty() or loaded.has(expected_middle),
 			"第 %d 幕只引用当前 middle" % number)
 		var previous: Dictionary = ShadowPlayConfig.get_stage(number - 2)
 		if String(previous.get("middle", "")) != String(data.get("middle", "")):
