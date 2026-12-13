@@ -41,8 +41,11 @@ const DAD_ART_SUFFIX: String = "_scholar"
 const DAD_SCALE: float = 1.10
 ## 轻摇幅度：竿子和皮影都画在手的图层里、离手腕很远，角度要小。
 const SWAY_DEG: float = 1.2
-const SWAY_RISE: float = 14.0
-const SWAY_SINK: float = 10.0
+## 上下浮动的高低两点（画布像素，向上为正）。皮影在 PSD 里画到画布顶边就截断了，
+## 手转 SWAY_DEG 时皮影顶边离手腕最远的一角会下沉约 11px，所以最低点也要比原位高，
+## 截断的边才不会露进画面。
+const SWAY_HIGH: float = 28.0
+const SWAY_LOW: float = 16.0
 ## 三帧：用哪张图、离画好的位置还差多远（画布像素，左手的；右手 x 取反）、暗角浓度。
 const DAD_FRAMES: Array[Dictionary] = [
 	{"pose": &"open", "back": Vector2(-260, 300), "vignette": 0.45},
@@ -188,11 +191,11 @@ func start_sway() -> void:
 		var tween: Tween = create_tween().set_loops()
 		tween.tween_property(hand, "rotation", rest.get_rotation() + deg_to_rad(SWAY_DEG * dir), period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.parallel().tween_property(hand, "position:y", rest.origin.y - SWAY_RISE, period) \
+		tween.parallel().tween_property(hand, "position:y", rest.origin.y - SWAY_HIGH, period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_property(hand, "rotation", rest.get_rotation() - deg_to_rad(SWAY_DEG * dir), period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.parallel().tween_property(hand, "position:y", rest.origin.y + SWAY_SINK, period) \
+		tween.parallel().tween_property(hand, "position:y", rest.origin.y - SWAY_LOW, period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_sway_tweens.append(tween)
 
@@ -324,7 +327,7 @@ func _build() -> void:
 	_line.add_theme_constant_override(&"shadow_offset_y", 3)
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_line.position = Vector2(0.0, view.y * 0.14)
+	_line.position = Vector2(0.0, view.y * 0.17)
 	_line.size = Vector2(view.x, view.y * 0.14)
 	_line.visible = false
 	_line.z_index = 10
