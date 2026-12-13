@@ -1,38 +1,55 @@
 class_name ShadowBackstage
 extends Control
 ## 戏台背面（interior_02 皮影戏用），妈妈的第一人称视角：
-## 低头看见自己的两只手四指握着竿子（伸向前面被灯照透的幕布），轻轻摇。
+## 低头看见自己的两只手握着竿子（伸向前面被灯照透的幕布），轻轻摇。
 ##
-## 全部是代码画的占位（Polygon2D），等美术出图后替换。
-## 构图按第一人称惯例：手大、在画面下三分之一、小臂被下边框裁掉。
+## 美术来自 `皮影幕后（合并版.psd`（2944×1656 画布），图层按原位裁切导出到
+## `assets/art/sprites/backstage/`，偏移见同目录 `backstage_layers.json`。
+## 整张画布按视口等比缩放、居中。爸爸的手见 `DAD_ART_SUFFIX` / `DAD_SCALE`。
 ## 提供：
 ##   - `open_flip()` / `close_flip()`：像翻纸一样从右边翻进 / 翻出；
 ##   - `set_open()`：瞬间打开 / 关上（黑幕下切换用）；
-##   - 妈妈双手固定的轻摇循环（`start_sway()` / `stop_sway()`）；
+##   - 妈妈双手固定的轻摇循环（`start_sway()` / `stop_sway()`）：手绕手腕摆，
+##     袖子不动、盖住手腕；
 ##   - `play_dad_frames()`：三帧硬切定格——爸爸（站在她身后）更大的两只手
-##     突然从左右两侧压进来、逼近、盖住她的拳头，画面四周一帧比一帧暗；
-##     第三帧落下时妈妈的手停住。
+##     突然从左右两侧下方压进来（张开）、逼近（张开，画在原位）、盖住她的拳头
+##     （握），画面四周一帧比一帧暗；第三帧落下时妈妈的手停住。
 ## 不碰玩家、不知道第几幕；流程由关卡驱动。
 
 signal dad_frame_shown(frame: int)
 
-const MOM_SKIN: Color = Color(0.93, 0.80, 0.70)
-const MOM_SLEEVE: Color = Color(0.36, 0.34, 0.33)
-const DAD_SKIN: Color = Color(0.60, 0.48, 0.38)
-const DAD_SLEEVE: Color = Color(0.08, 0.08, 0.10)
-const ROD_COLOR: Color = Color(0.30, 0.20, 0.12)
+const ART_DIR: String = "res://assets/art/sprites/backstage/"
+const CANVAS: Vector2 = Vector2(2944, 1656)
 const FONT_PATH: String = "res://assets/fonts/汇文明朝体.otf"
-const MOM_SCALE: float = 2.0
-## 爸爸的手比妈妈的大一圈。
-const DAD_SCALE: float = 2.4
-## 三帧：离终点还差多远（沿手臂方向，基准像素）、四周暗角的浓度。
+## 图层在 PSD 画布上的左上角（与 backstage_layers.json 一致）。
+const LAYER_OFFSETS: Dictionary = {
+	&"backstage_bg": Vector2(0, 0),
+	&"mom_left_hand": Vector2(660, 0),
+	&"mom_left_sleeve": Vector2(262, 1401),
+	&"mom_right_hand": Vector2(1309, 0),
+	&"mom_right_sleeve": Vector2(1540, 1356),
+	&"dad_open_left": Vector2(675, 630),
+	&"dad_open_right": Vector2(1543, 629),
+	&"dad_grip_left": Vector2(679, 723),
+	&"dad_grip_right": Vector2(1578, 724),
+}
+## 手腕支点（画布坐标）：袖口上沿和手相交处。
+const MOM_WRISTS: Array[Vector2] = [Vector2(944, 1402), Vector2(1830, 1356)]
+## 爸爸的手用调过色的版本（`*_scholar.png`：原图偏暖偏暗 50%，书生的手），
+## 并以图层底边中点为锚放大一圈，手腕仍从画面底边伸进来。
+const DAD_ART_SUFFIX: String = "_scholar"
+const DAD_SCALE: float = 1.10
+## 轻摇幅度：竿子和皮影都画在手的图层里、离手腕很远，角度要小。
+const SWAY_DEG: float = 1.2
+const SWAY_RISE: float = 14.0
+const SWAY_SINK: float = 10.0
+## 三帧：用哪张图、离画好的位置还差多远（画布像素，左手的；右手 x 取反）、暗角浓度。
 const DAD_FRAMES: Array[Dictionary] = [
-	{"back": 430.0, "vignette": 0.45},
-	{"back": 170.0, "vignette": 0.7},
-	{"back": 0.0, "vignette": 0.9},
+	{"pose": &"open", "back": Vector2(-260, 300), "vignette": 0.45},
+	{"pose": &"open", "back": Vector2(0, 0), "vignette": 0.7},
+	{"pose": &"grip", "back": Vector2(0, 0), "vignette": 0.9},
 ]
 
-var _unit: float = 1.0
 var _mom_hands: Array[Node2D] = []
 var _mom_rest: Array[Transform2D] = []
 var _dad_hands: Array[Node2D] = []
@@ -122,8 +139,6 @@ func close_flip(duration: float) -> void:
 
 # --- 妈妈的手 --------------------------------------------------------------------
 
-# --- 妈妈的手 --------------------------------------------------------------------
-
 ## 回到初始：妈妈双手原位、爸爸的手藏起来、没有暗角。
 func reset() -> void:
 	stop_sway()
@@ -171,13 +186,13 @@ func start_sway() -> void:
 		var dir: float = -1.0 if i == 0 else 1.0
 		var period: float = 1.15 + 0.2 * float(i)
 		var tween: Tween = create_tween().set_loops()
-		tween.tween_property(hand, "rotation", rest.get_rotation() + deg_to_rad(2.5 * dir), period) \
+		tween.tween_property(hand, "rotation", rest.get_rotation() + deg_to_rad(SWAY_DEG * dir), period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.parallel().tween_property(hand, "position:y", rest.origin.y - 8.0 * _unit, period) \
+		tween.parallel().tween_property(hand, "position:y", rest.origin.y - SWAY_RISE, period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.tween_property(hand, "rotation", rest.get_rotation() - deg_to_rad(2.5 * dir), period) \
+		tween.tween_property(hand, "rotation", rest.get_rotation() - deg_to_rad(SWAY_DEG * dir), period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.parallel().tween_property(hand, "position:y", rest.origin.y + 6.0 * _unit, period) \
+		tween.parallel().tween_property(hand, "position:y", rest.origin.y + SWAY_SINK, period) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_sway_tweens.append(tween)
 
@@ -206,11 +221,14 @@ func play_dad_frames(hold: float) -> void:
 
 func _show_dad_frame(i: int) -> void:
 	var frame: Dictionary = DAD_FRAMES[i]
-	var back: float = float(frame["back"]) * _unit
-	for dad: Node2D in _dad_hands:
-		var dir: Vector2 = dad.get_meta(&"dir")
+	var pose: StringName = frame["pose"]
+	var back: Vector2 = frame["back"]
+	for k: int in _dad_hands.size():
+		var dad: Node2D = _dad_hands[k]
 		dad.visible = true
-		dad.position = (dad.get_meta(&"final") as Vector2) - dir * back
+		dad.position = back if k == 0 else Vector2(-back.x, back.y)
+		for sprite: Node in dad.get_children():
+			(sprite as Sprite2D).visible = sprite.name == String(pose).capitalize()
 	_vignette.modulate.a = float(frame["vignette"])
 	_dad_frame = i
 	dad_frame_shown.emit(i)
@@ -222,57 +240,53 @@ func _build() -> void:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	size = view
 	position = Vector2.ZERO
-	_unit = view.y / 828.0 # 按项目视口 1472×828 设计
 
-	# 幕后：暗处；前上方是被灯照透的幕布背面，一点暖光。
 	var dark: ColorRect = ColorRect.new()
 	dark.color = Color(0.05, 0.035, 0.03)
 	dark.size = view
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dark)
-	add_child(_gradient_rect(Color(0.66, 0.48, 0.30), Vector2(view.x, view.y * 0.6)))
+
+	# 整张画布等比缩放进视口、居中；下面的坐标全部是 PSD 画布像素。
+	var k: float = minf(view.x / CANVAS.x, view.y / CANVAS.y)
+	var art: Node2D = Node2D.new()
+	art.name = "Art"
+	art.scale = Vector2(k, k)
+	art.position = (view - CANVAS * k) * 0.5
+	add_child(art)
+	art.add_child(_layer(&"backstage_bg"))
 
 	var hands: Node2D = Node2D.new()
 	hands.name = "Hands"
-	add_child(hands)
-	var cx: float = view.x * 0.5
-	var mom_s: float = MOM_SCALE * _unit
-	var dad_s: float = DAD_SCALE * _unit
-	var targets: Array[Vector2] = []
-	for side: int in [-1, 1]:
-		# 一整只手臂（袖子 + 竿子 + 拳）挂在手腕上，摇的时候一起动。
-		var wrist: Vector2 = Vector2(cx + side * 235.0 * _unit, view.y * 0.86)
-		var rot: float = deg_to_rad(-side * 14.0)
+	art.add_child(hands)
+	# 每只手：手（连竿子、皮影）挂在手腕支点上摇，袖子盖在上面不动。
+	for i: int in 2:
+		var side: String = "left" if i == 0 else "right"
+		var wrist: Vector2 = MOM_WRISTS[i]
 		var arm: Node2D = Node2D.new()
-		arm.name = "MomLeft" if side < 0 else "MomRight"
+		arm.name = "MomLeft" if i == 0 else "MomRight"
 		arm.position = wrist
-		arm.rotation = rot
 		hands.add_child(arm)
-		var to_local: Transform2D = Transform2D(rot, wrist).affine_inverse()
-		var elbow: Vector2 = to_local * Vector2(cx + side * 470.0 * _unit, view.y + 260.0 * _unit)
-		_sleeve(arm, elbow, Vector2.ZERO, 360.0 * _unit, 120.0 * _unit, MOM_SLEEVE)
-		var grip_top: Vector2 = Vector2(side * -14.0, -150.0) * mom_s
-		var rod_end: Vector2 = to_local * Vector2(cx + side * 70.0 * _unit, view.y * 0.04)
-		_line_seg(arm, grip_top, rod_end, 7.0 * _unit, ROD_COLOR)
-		arm.add_child(_fist(MOM_SKIN, mom_s, side < 0))
+		var hand: Sprite2D = _layer(StringName("mom_%s_hand" % side))
+		hand.position -= wrist
+		arm.add_child(hand)
+		hands.add_child(_layer(StringName("mom_%s_sleeve" % side)))
 		_mom_hands.append(arm)
 		_mom_rest.append(arm.transform)
-		targets.append(wrist + Vector2(0, -45.0).rotated(rot) * mom_s)
 
+	# 爸爸的手：每只两张图（张开 / 握），节点原点即画好的位置，按帧平移。
 	for i: int in 2:
-		var side: int = -1 if i == 0 else 1
+		var side: String = "left" if i == 0 else "right"
 		var dad: Node2D = Node2D.new()
-		dad.name = "DadLeft" if side < 0 else "DadRight"
+		dad.name = "DadLeft" if i == 0 else "DadRight"
 		hands.add_child(dad)
-		# 他站在她身后：手臂从左右两侧（偏下）贴着她伸进来，手和她同向朝前，扣住拳头。
-		var dir: Vector2 = Vector2(-side * 0.62, -0.78).normalized()
-		_sleeve(dad, -dir * 1400.0 * _unit, Vector2.ZERO, 420.0 * _unit, 150.0 * _unit, DAD_SLEEVE)
-		var claw: Node2D = _claw(DAD_SKIN, dad_s, side < 0)
-		claw.rotation = Vector2.UP.angle_to(dir)
-		dad.add_child(claw)
-		dad.set_meta(&"dir", dir)
-		# 手背中心落在她拳头上（往外让一点，两只手不在中间挤成一团）。
-		dad.set_meta(&"final", targets[i] - dir * 52.0 * dad_s + Vector2(side * 75.0, 20.0) * _unit)
+		for pose: String in ["open", "grip"]:
+			var sprite: Sprite2D = _layer(StringName("dad_%s_%s" % [pose, side]), DAD_ART_SUFFIX)
+			sprite.name = pose.capitalize()
+			var tex_size: Vector2 = sprite.texture.get_size()
+			sprite.scale = Vector2(DAD_SCALE, DAD_SCALE)
+			sprite.position += Vector2(tex_size.x * 0.5, tex_size.y) * (1.0 - DAD_SCALE)
+			dad.add_child(sprite)
 		dad.visible = false
 		_dad_hands.append(dad)
 
@@ -298,11 +312,12 @@ func _build() -> void:
 	add_child(_vignette)
 
 	# 幕布上的一句话（爸爸说的），平时隐藏；盖在手和暗角上面。
+	var unit: float = view.y / 828.0 # 按项目视口 1472×828 设计
 	_line = Label.new()
 	_line.name = "Line"
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_line.add_theme_font_override(&"font", load(FONT_PATH) as Font)
-	_line.add_theme_font_size_override(&"font_size", int(43.0 * _unit))
+	_line.add_theme_font_size_override(&"font_size", int(43.0 * unit))
 	_line.add_theme_color_override(&"font_color", Color(0.96, 0.91, 0.82))
 	_line.add_theme_color_override(&"font_shadow_color", Color(0.15, 0.08, 0.04, 0.7))
 	_line.add_theme_constant_override(&"shadow_offset_x", 2)
@@ -316,143 +331,14 @@ func _build() -> void:
 	add_child(_line)
 
 
-func _gradient_rect(color: Color, rect_size: Vector2) -> TextureRect:
-	var rect: TextureRect = TextureRect.new()
-	var gradient: Gradient = Gradient.new()
-	gradient.set_color(0, color)
-	gradient.set_color(1, Color(color, 0.0))
-	var tex: GradientTexture2D = GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill_from = Vector2(0.5, 0.0)
-	tex.fill_to = Vector2(0.5, 1.0)
-	tex.width = 8
-	tex.height = 256
-	rect.texture = tex
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.size = rect_size
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
-
-
-## 握竿的拳，从手背这一侧看（第一人称）。原点在手腕，指向 -y；
-## 设计成右手（拇指在 -x 侧），`left` 时镜像。
-func _fist(skin: Color, s: float, left: bool) -> Node2D:
-	var root: Node2D = Node2D.new()
-	var b: Node2D = Node2D.new()
-	b.scale = Vector2(-s if left else s, s)
-	root.add_child(b)
-	var shade: Color = skin.darkened(0.14)
-	var deep: Color = skin.darkened(0.28)
-	var shadow: Color = Color(0, 0, 0, 0.32)
-	# 手背：腕部窄，指根一排宽。
-	var back: PackedVector2Array = PackedVector2Array([Vector2(-30, 6), Vector2(30, 6), Vector2(44, -40),
-		Vector2(52, -92), Vector2(40, -112), Vector2(-38, -116), Vector2(-50, -96), Vector2(-44, -42)])
-	_add_poly(b, _offset(back, Vector2(5, 7)), shadow)
-	_add_poly(b, back, skin)
-	# 四指握拢：越过指节后向前弯下去，只看到一排变短的指背，远端更暗。
-	var xs: Array[float] = [-30.0, -10.0, 10.0, 30.0]
-	for k: int in 4:
-		_add_poly(b, _capsule(Vector2(xs[k], -104), 26.0, 11.5, deg_to_rad(-3.0 + 2.0 * k)), shade)
-		_add_poly(b, _capsule(Vector2(xs[k], -126), 3.0, 10.0, 0.0), deep) # 弯下去的第二节
-	for k: int in 4:
-		_add_poly(b, _circle(Vector2(xs[k], -104), 11.0), skin.lightened(0.06)) # 指节
-	# 拇指在拳头内侧上角，压在食指弯下去的那节上。
-	var thumb: PackedVector2Array = _capsule(Vector2(-52, -76), 46.0, 13.5, deg_to_rad(62.0))
-	_add_poly(b, _offset(thumb, Vector2(4, 5)), shadow)
-	_add_poly(b, thumb, skin.darkened(0.03))
-	for k: int in 4: # 手背上的筋
-		_line_seg(b, Vector2(xs[k] * 0.35, -12), Vector2(xs[k], -94), 2.2, Color(shade, 0.55))
-	return root
-
-
-## 爸爸的手：更大、骨节更重，手指长而张开，向下扣住。
-func _claw(skin: Color, s: float, left: bool) -> Node2D:
-	var root: Node2D = Node2D.new()
-	var b: Node2D = Node2D.new()
-	b.scale = Vector2(-s if left else s, s)
-	root.add_child(b)
-	var shade: Color = skin.darkened(0.18)
-	var deep: Color = skin.darkened(0.35)
-	var shadow: Color = Color(0, 0, 0, 0.45)
-	var back: PackedVector2Array = PackedVector2Array([Vector2(-36, 6), Vector2(36, 6), Vector2(52, -46),
-		Vector2(58, -98), Vector2(-56, -104), Vector2(-54, -48)])
-	_add_poly(b, _offset(back, Vector2(8, 10)), shadow)
-	_add_poly(b, back, skin)
-	var xs: Array[float] = [-40.0, -14.0, 12.0, 38.0]
-	var fan: Array[float] = [-16.0, -5.0, 5.0, 16.0]
-	var l1: Array[float] = [40.0, 46.0, 45.0, 35.0]
-	var l2: Array[float] = [32.0, 38.0, 37.0, 27.0]
-	for k: int in 4:
-		var a1: float = deg_to_rad(fan[k])
-		var base: Vector2 = Vector2(xs[k], -98)
-		var mid: Vector2 = base + Vector2(sin(a1), -cos(a1)) * l1[k]
-		var a2: float = a1 * 1.5
-		_add_poly(b, _offset(_capsule(base, l1[k], 12.0, a1), Vector2(6, 8)), shadow)
-		_add_poly(b, _offset(_capsule(mid, l2[k], 11.0, a2), Vector2(6, 8)), shadow)
-		_add_poly(b, _capsule(base, l1[k], 12.0, a1), skin)
-		_add_poly(b, _capsule(mid, l2[k], 11.0, a2), shade) # 往下扣的末节更暗
-		_add_poly(b, _circle(base, 12.5), skin.lightened(0.05))
-		_add_poly(b, _circle(mid, 10.5), deep) # 中间关节的褶
-		_add_poly(b, _capsule(mid + Vector2(sin(a2), -cos(a2)) * l2[k], 1.0, 8.0, a2), deep) # 指尖扣下去
-	var thumb: PackedVector2Array = _capsule(Vector2(-54, -44), 42.0, 14.0, deg_to_rad(-28.0))
-	_add_poly(b, _offset(thumb, Vector2(6, 8)), shadow)
-	_add_poly(b, thumb, skin.darkened(0.06))
-	for k: int in 4:
-		_line_seg(b, Vector2(xs[k] * 0.3, -10), Vector2(xs[k], -94), 3.0, Color(deep, 0.6))
-	return root
-
-
-## 袖子：从 a（粗端，宽 wa）到 b（手腕，宽 wb）的梯形。
-func _sleeve(parent: Node2D, a: Vector2, b: Vector2, wa: float, wb: float, color: Color) -> void:
-	var n: Vector2 = (b - a).normalized().orthogonal()
-	_add_poly(parent, PackedVector2Array([a + n * wa * 0.5, b + n * wb * 0.5, b - n * wb * 0.5, a - n * wa * 0.5]), color)
-
-
-func _line_seg(parent: Node2D, a: Vector2, b: Vector2, width: float, color: Color) -> void:
-	var line: Line2D = Line2D.new()
-	line.points = PackedVector2Array([a, b])
-	line.width = width
-	line.default_color = color
-	parent.add_child(line)
-
-
-func _add_poly(parent: Node2D, points: PackedVector2Array, color: Color) -> void:
-	var poly: Polygon2D = Polygon2D.new()
-	poly.polygon = points
-	poly.color = color
-	poly.antialiased = true
-	parent.add_child(poly)
-
-
-func _offset(points: PackedVector2Array, by: Vector2) -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in points:
-		out.append(p + by)
-	return out
-
-
-func _circle(c: Vector2, r: float) -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	for i: int in 16:
-		var t: float = TAU * float(i) / 16.0
-		out.append(c + Vector2(cos(t), sin(t)) * r)
-	return out
-
-
-## 胶囊形手指：从 `base` 沿 -y（再转 `angle`）伸出 `length`。
-func _capsule(base: Vector2, length: float, r: float, angle: float) -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	var steps: int = 8
-	for i: int in steps + 1: # 指尖半圆
-		var t: float = PI + PI * float(i) / float(steps)
-		out.append(Vector2(cos(t) * r, -length + sin(t) * r))
-	for i: int in steps + 1: # 指根半圆
-		var t: float = PI * float(i) / float(steps)
-		out.append(Vector2(cos(t) * r, sin(t) * r))
-	var rot: Transform2D = Transform2D(angle, base)
-	for i: int in out.size():
-		out[i] = rot * out[i]
-	return out
+## 一个图层：放在它在 PSD 画布上的原位；`suffix` 选同一图层的调色版本。
+func _layer(key: StringName, suffix: String = "") -> Sprite2D:
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = String(key)
+	sprite.texture = load(ART_DIR + String(key) + suffix + ".png") as Texture2D
+	sprite.centered = false
+	sprite.position = LAYER_OFFSETS[key]
+	return sprite
 
 
 func _kill_flip() -> void:
