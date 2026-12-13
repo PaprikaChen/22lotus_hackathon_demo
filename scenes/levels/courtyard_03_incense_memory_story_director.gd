@@ -7,6 +7,10 @@ extends StoryDirector
 const FLAG_MEMORY_FINISHED := &"courtyard_03.incense_memory_finished"
 const FLAG_RETURN_PENDING := &"courtyard_03.incense_memory_return_pending"
 const MEMORY_DIALOGUE_LOCK := &"incense_memory_dialogue"
+## 回忆世界里的箱子碎片（三块之一）。占位文案，终稿归用户。
+const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_03.box_fragment_taken"
+const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
+const BOX_FRAGMENT_TEXT := "岁安绦底下，压着一块带铜包角的木板。\n她把它收进了梦奁。"
 
 const CHILD_LINIANG := "幼年丽娘"
 const CHILD_CHUNXIANG := "幼年春香"
@@ -132,6 +136,7 @@ func _finish_interaction(player: Node) -> void:
 		_playing = false
 		_unlock_player(player)
 		return
+	await _grant_box_fragment()
 	StoryFlagManager.set_flag(FLAG_MEMORY_FINISHED)
 	StoryFlagManager.set_flag(FLAG_RETURN_PENDING)
 	if _white_fade != null:
@@ -141,6 +146,16 @@ func _finish_interaction(player: Node) -> void:
 		_unlock_player(player)
 		if _white_fade != null:
 			await _white_fade.fade_in()
+
+
+## 三段回忆都看完：岁安绦底下压着第三块箱子碎片，收进梦奁再白幕回去。
+## 必经、不会漏。幂等（读档回来再走一遍也不会重复推进梦奁）。
+func _grant_box_fragment() -> void:
+	if StoryFlagManager.has_flag(FLAG_BOX_FRAGMENT_TAKEN):
+		return
+	StoryFlagManager.set_flag(FLAG_BOX_FRAGMENT_TAKEN)
+	MemoryManager.advance_memory(MEMORY_TRUNK_FRAGMENT)
+	await _show_dialogue_box(BOX_FRAGMENT_TEXT)
 
 
 func _apply_interaction_order() -> void:

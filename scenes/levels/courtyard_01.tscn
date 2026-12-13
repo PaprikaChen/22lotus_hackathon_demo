@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3 uid="uid://cqd0o6acg8kw0"]
+[gd_scene load_steps=40 format=3 uid="uid://cqd0o6acg8kw0"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -31,6 +31,14 @@
 [ext_resource type="AudioStream" uid="uid://bso8xkrl5kvib" path="res://assets/audio/sfx/16木马摇一摇.mp3" id="32"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://nkhkugrexw7o" path="res://assets/audio/music/05courtyard_01.mp3" id="bgm_stream"]
+[ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="wall_interactable"]
+[ext_resource type="Script" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
+
+[sub_resource type="RectangleShape2D" id="CatTriggerShape"]
+size = Vector2(80, 260)
+
+[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
+size = Vector2(180, 34)
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(9884, 200)
@@ -329,6 +337,81 @@ fade_path = NodePath("../../ScreenFade")
 reset_text = "她明明一直往西走。
 再抬头，还是这道门前。"
 
+[node name="CatTrigger" type="Area2D" parent="Props"]
+position = Vector2(2150, 560)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/CatTrigger"]
+position = Vector2(0, -130)
+shape = SubResource("CatTriggerShape")
+
+[node name="Shadow" type="Polygon2D" parent="Props/CatTrigger"]
+visible = false
+z_index = 2
+color = Color(0.06, 0.05, 0.06, 0.9)
+polygon = PackedVector2Array(-44, -8, -24, -30, 26, -28, 40, -42, 46, -24, 40, -6, -40, -2)
+
+[node name="WestWall" type="Node2D" parent="Props"]
+position = Vector2(6950, 560)
+
+[node name="Footprint1" type="Polygon2D" parent="Props/WestWall"]
+color = Color(0.2, 0.16, 0.12, 0.6)
+polygon = PackedVector2Array(-66, -6, -50, -6, -50, 0, -66, 0)
+
+[node name="Footprint2" type="Polygon2D" parent="Props/WestWall"]
+color = Color(0.2, 0.16, 0.12, 0.6)
+polygon = PackedVector2Array(50, -6, 66, -6, 66, 0, 50, 0)
+
+[node name="Footprint3" type="Polygon2D" parent="Props/WestWall"]
+color = Color(0.2, 0.16, 0.12, 0.45)
+polygon = PackedVector2Array(-60, -14, -46, -14, -46, -9, -60, -9)
+
+[node name="Footprint4" type="Polygon2D" parent="Props/WestWall"]
+color = Color(0.2, 0.16, 0.12, 0.45)
+polygon = PackedVector2Array(46, -14, 60, -14, 60, -9, 46, -9)
+
+[node name="BoxBody" type="StaticBody2D" parent="Props/WestWall"]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BoxBody"]
+position = Vector2(0, -17)
+shape = SubResource("BoxBodyShape")
+
+[node name="BigFragment" type="Area2D" parent="Props/WestWall"]
+script = ExtResource("wall_interactable")
+prompt_text = "墙下的大木板"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/WestWall/BigFragment"]
+position = Vector2(0, -110)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BigFragment"]
+position = Vector2(0, -30)
+shape = SubResource("InteractShape")
+
+[node name="Visual" type="Polygon2D" parent="Props/WestWall/BigFragment"]
+color = Color(0.5, 0.36, 0.22, 1)
+polygon = PackedVector2Array(-90, -34, 84, -30, 90, 0, -88, 0)
+
+[node name="Corner" type="Polygon2D" parent="Props/WestWall/BigFragment/Visual"]
+color = Color(0.72, 0.56, 0.28, 1)
+polygon = PackedVector2Array(-90, -34, -70, -34, -70, -16, -90, -16)
+
+[node name="BoxCollapsed" type="Polygon2D" parent="Props/WestWall"]
+visible = false
+color = Color(0.42, 0.3, 0.19, 1)
+polygon = PackedVector2Array(-92, -8, -20, -22, -10, -4, 30, -18, 88, -10, 90, 0, -92, 0)
+
+[node name="WallSpot" type="Area2D" parent="Props/WestWall"]
+position = Vector2(130, 0)
+script = ExtResource("wall_interactable")
+prompt_text = "查看墙根"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/WestWall/WallSpot"]
+position = Vector2(0, -220)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/WallSpot"]
+position = Vector2(0, -60)
+shape = SubResource("InteractShape")
+
 [node name="Lanterns" type="Node2D" parent="."]
 
 [node name="LanternOne" type="Node2D" parent="Lanterns"]
@@ -355,6 +438,11 @@ script = ExtResource("13")
 [node name="NPCs" type="Node2D" parent="."]
 
 [node name="Cutscenes" type="Node" parent="."]
+
+[node name="GuardCaught" type="Node" parent="Cutscenes"]
+script = ExtResource("caught_script")
+player_path = NodePath("../../Player")
+fade_path = NodePath("../../ScreenFade")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
@@ -428,3 +516,4 @@ dialogue_box_path = NodePath("../DialogueBox")
 [node name="Bgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_stream")
 script = ExtResource("bgm_script")
+autoplay_on_ready = false

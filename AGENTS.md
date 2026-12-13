@@ -133,6 +133,42 @@
     `_apply_inner_gate_lock()` 摆终态。读档恢复走同一条路。
   - 回归：`tests/test_courtyard_01.gd`（陷阱 / 档位 / 判定 / 门槛，headless
     可跑）；`tests/test_rotary_lock_view.tscn` 是占位视觉的肉眼检查房。
+- 箱笼碎片 / 两次翻墙（2026-11-16，灰盒，台词全部占位）：流程见
+  `DEMO_STORY_FLOW.md` c01 表第 5a、11–15 步，c02 表第 5a 步，c03 表第 9a、10a–10e 步。
+  - **c01 第一次**（`courtyard_01_story_director.gd`）：Flag
+    `courtyard_01.cat_encountered` / `wall_examined` / `wall_attempt_finished`。
+    调查墙根 → 【山鸟刻记】、`Props/WestWall/BigFragment` 可踩 → 站上去 → 裂开
+    （`BoxCollapsed` 碎木头）→ 家丁限时三选一。过关：梦奁 `travel_trunk_fragment`
+    阶段 0 + 一次性 Tab 用法提示。
+  - **前置条件**：`wall_attempt_finished` 之前 `InnerGateTrap` 处于
+    `disarm()`，旋锁门按 E 只给一句念头、不弹锁；之后 `arm()` 并正常弹锁。
+    开锁后仍由 `_apply_inner_gate_lock()` 永久撤掉陷阱。
+  - 家丁限时三选一：`scenes/levels/courtyard_01_guard_encounter.gd`（RefCounted），
+    倒计时从 DialogueBox 进入选择态开始算（`guard_choice_seconds`，默认 7），超时 = 不作声。
+    选错 → `Cutscenes/GuardCaught`（`scripts/narrative/guard_caught_cutscene.gd`，
+    演完停在全黑）→ Director 送回 SpawnPoint、木板复原、亮起。会话级 Flag
+    `courtyard_01.guard_caught_once` 控制重来时先给猫叫提示。
+  - 本关 `Bgm` 暂时 `autoplay_on_ready = false`（2026-11-16 用户要求先停掉）。
+  - **c02 第二块**：`Props/BoxFragment`（Area2D，走过即拾，x2600 占位），
+    Flag `courtyard_02.box_fragment_taken`，`advance_memory` 到阶段 1。
+  - **香炉记忆第三块**：`courtyard_03_incense_memory_story_director.gd` 的
+    `_grant_box_fragment()`，三段看完、回主庭院前发放，Flag
+    `courtyard_03.box_fragment_taken`，阶段 2。幂等。
+  - **c03 第二次**（`courtyard_03_story_director.gd`，x6950 灯谜墙）：
+    `Props/WestWall/BoxSpot` → `BoxAssembly`（`scripts/ui/box_assembly_ui.gd`，复用
+    CollageBoard，只发 `assembled`；Flag `courtyard_03.box_assembled`，即存档）→
+    站上去 → `Cutscenes/WallMemory`（`scripts/narrative/mother_wall_memory_cutscene.gd`，
+    会话 Flag `courtyard_03.wall_memory_seen` 控制只放一次）→ 咳嗽 →
+    **神之力自动觉醒**：`WorldTimeManager.request_slow_time()`（约 3 秒），`SlowTint`
+    提示，玩家解锁、发 `crisis_started` → `slow_time_ended` 后箱子塌、`WatchLantern`
+    搜索 → 判 `HideSpot.overlaps_body(player)`。躲住：Flag
+    `courtyard_03.wall_attempt_finished`，右闸门（`Bounds/GateWallRight`）才解除
+    （同时要求香炉记忆完成）。没躲住：`GuardCaught` → 送回 SpawnPoint（x500），
+    箱子保持拼好。
+  - 梦奁：`mountain_bird_mark`（山鸟刻记，目前只有 c01 一个阶段）、
+    `travel_trunk_fragment`（箱子碎片，三阶段）。
+  - 回归：`tests/test_courtyard_01_wall.gd`、`tests/test_courtyard_03_wall.gd`；
+    `test_courtyard_01.gd` 的 `_load_level()` 预置了野猫和翻墙完成两个 Flag。
 - 正式关卡（2026-08-30）：`courtyard_01` → `02` → `03` →
   `hallway_chase`（第二次路过的游廊内部，2026-11 插入）→ `04` →
   `interior_01` → `interior_02`。四个 courtyard **共用**关卡脚本

@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3 uid="uid://dvlxsjofe6vxh"]
+[gd_scene load_steps=26 format=3 uid="uid://dvlxsjofe6vxh"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -18,6 +18,9 @@
 [ext_resource type="Script" uid="uid://bswade5nnn6pd" path="res://scripts/components/text_interactable.gd" id="22"]
 [ext_resource type="Texture2D" uid="uid://dcr2a11i2js6w" path="res://assets/art/sprites/interactables/courtyard_02/note.png" id="23"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="24"]
+
+[sub_resource type="RectangleShape2D" id="FragmentTriggerShape"]
+size = Vector2(60, 400)
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(3204, 200)
@@ -242,6 +245,17 @@ position = Vector2(0, -38)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/notebook"]
 position = Vector2(3, -5)
 shape = SubResource("InteractShape")
+
+[node name="BoxFragment" type="Area2D" parent="Props"]
+position = Vector2(2600, 588)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/BoxFragment"]
+position = Vector2(0, -200)
+shape = SubResource("FragmentTriggerShape")
+
+[node name="Visual" type="Polygon2D" parent="Props/BoxFragment"]
+color = Color(0.55, 0.4, 0.25, 1)
+polygon = PackedVector2Array(-40, -14, 36, -20, 40, 0, -38, 0)
 
 [node name="ToCourtyard03" type="Area2D" parent="Props"]
 position = Vector2(5000, 560)
