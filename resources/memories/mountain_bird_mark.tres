@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MemoryEntry" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/memory/memory_entry.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/memory/memory_stage.gd" id="2"]
+[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+
+[sub_resource type="Resource" id="Stage0"]
+script = ExtResource("2")
+stage_title = ""
+description = "前院西墙根的砖上，刻着一只小小的山鸟。
+墙下有四个木脚印。有人在这里垫着什么，上过墙。"
+
+[resource]
+script = ExtResource("1")
+id = &"mountain_bird_mark"
+title = "山鸟刻记"
+icon = ExtResource("3")
+stages = Array[ExtResource("2")]([SubResource("Stage0")])

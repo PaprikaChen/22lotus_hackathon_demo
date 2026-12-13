@@ -2,9 +2,18 @@ extends StoryDirector
 ## courtyard_01（前院）的剧情编排。**打开这个文件应该能一眼读出这一关的故事
 ## 按什么顺序发生。**
 ##
-## 目前是占位骨架：真实存在的因果只有——进关自动存档、调查过的物件记 Flag、
-## 拔草放开西侧镜头、尾部的三重旋锁小关卡。
-## 其余因果链（谁触发幻觉、丫鬟什么时候来、解锁哪张 CG）等叙事定稿后填。
+## 本关必经顺序（DEMO_STORY_FLOW.md 第一节 c01 表）：
+##   1. 野猫（x≈2150，强制一次）—— 给后面的「学猫叫」埋伏笔
+##   2. 西墙（A 段，x6750–7400）：调查墙根 → 梦奁【山鸟刻记】
+##   3. 踩上墙下那块很大的箱板 → 踮脚还差一点 → 木板裂开、摔下来
+##   4. 家丁限时三选一（只有学猫叫能过；选错 → 被家丁抓住的演出 → 送回关卡
+##      开头，走回去再踩一次；重来先给一声猫叫提示）
+##   5. 收尾：最大的那块木板收进梦奁【箱子碎片】+ 一次梦奁用法提示，
+##      写 FLAG_WALL_ATTEMPT_FINISHED
+##   6. 之后尾部回头陷阱才生效，旋锁门才翻得出锁界面
+## 其余碎片在 c02 和 c03 的香炉回忆里；收齐后在 c03 回程的同一面墙下拼箱子。
+## 其余：进关自动存档、调查过的物件记 Flag、拔草放开西侧镜头。
+## 所有台词都是占位，终稿归用户。
 ##
 ## 写新剧情节点时照这个模板：
 ##   `_on_<事件>()`   现场触发，一次性，幂等闸门 → 写 Flag/Memory/CG → 触发表现
@@ -22,6 +31,52 @@ const FLAG_WINDOW_ENCOUNTERED := &"courtyard_01.window_encountered"
 ## 里院的门已经开锁。**Flag 名和小关卡的全部数值都归 `InnerGateLockConfig`**，
 ## 这里只引用，不另抄一份字符串。
 const FLAG_INNER_GATE_UNLOCKED := InnerGateLockConfig.FLAG_DOOR_UNLOCKED
+
+## 第一次经过 x≈2150 的野猫一幕已经演过。
+const FLAG_CAT_ENCOUNTERED := &"courtyard_01.cat_encountered"
+## 调查过西墙墙根（看见山鸟刻记）。之后墙下的大木板才能踩。
+const FLAG_WALL_EXAMINED := &"courtyard_01.wall_examined"
+## 西墙这一段（踩大木板 → 裂开 → 家丁）整段过关。回头陷阱和旋锁门都等它。
+const FLAG_WALL_ATTEMPT_FINISHED := &"courtyard_01.wall_attempt_finished"
+## 会话级（不存档）：被家丁抓过一次，之后重来先给一声猫叫提示。
+const FLAG_GUARD_CAUGHT_ONCE := &"courtyard_01.guard_caught_once"
+const MEMORY_BIRD_MARK := &"mountain_bird_mark"
+## 箱子碎片：这里拿到第一块（阶段 0），c02、香炉回忆各推进一阶，c03 回程拼箱。
+const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
+
+const SPEAKER_LINIANG := "丽娘"
+const CAT_LOCK := &"courtyard_01_cat"
+const WALL_LOCK := &"courtyard_01_wall_attempt"
+const GuardEncounter := preload("res://scenes/levels/courtyard_01_guard_encounter.gd")
+
+# --- 占位台词（终稿归用户）---
+const CAT_LINES := "一道黑影从脚边沙沙窜过。\n低头看，只有几个潮湿的爪印。"
+const CAT_THOUGHT := "这旧院里的野猫儿倒是愈发嚣张了。"
+const WALL_FIRST_TEXT := "墙外隐约传来旧街上的叫卖声。\n墙下有四个木脚印，还有拖拽过的痕迹。\n墙根的砖上，刻着一只小小的山鸟。"
+const WALL_FIRST_THOUGHT := "墙不算太高……墙根那块大木板，也许能垫一垫脚。"
+const WALL_AGAIN_THOUGHT := "那块大木板……也许能垫一垫脚。"
+const WALL_AFTER_THOUGHT := "墙外有人守着了。"
+const STAND_THOUGHT := "踮起脚……就差一点。"
+const CRACK_TEXT := "脚下的木板咔地一声裂开了——\n她连人带板摔在墙根下。"
+const CLOSING_TEXT := "脚步声走远了。\n她捡起裂开的木板里最大的那一块，收进了梦奁。"
+const MEMORY_BOX_HINT := "（按 Tab 打开梦奁，可以随时翻看收起来的东西。）"
+const CLOSING_THOUGHT := "这块木板……像是从一只出远门的箱笼上拆下来的。\n要是能找齐其余几块，拼回一只箱子……"
+const LOCKED_GATE_THOUGHT := "门锁得死死的。先在院子里找找别的路。"
+
+## 站在大木板上时脚底的高度（地面 y=560，木板厚 34）。
+const FRAGMENT_TOP_Y := 525.0
+## 站上去之后停一下再出念头。
+const STAND_BEAT_SECONDS := 0.5
+## 被抓后在全黑里停多久再亮起（关卡开头）。
+const SENT_BACK_BLACK_SECONDS := 0.6
+
+signal cat_scene_finished ## 野猫一幕演完（测试钩子）
+signal wall_attempt_completed ## 西墙这一段整段过关、操作已交还（测试钩子）
+signal guard_failed ## 家丁事件选错一次（测试钩子）
+signal sent_back ## 被抓后已送回关卡开头、操作已交还（测试钩子）
+
+## 家丁事件的限时（秒），从进入选择态开始算。测试会调短。
+@export var guard_choice_seconds: float = 7.0
 
 ## 杂草未清除时画面最左侧停在哪。和场景里 WeedBlocker 的右侧面对齐。
 const WEST_GATE_X := 1350
@@ -53,6 +108,25 @@ const LOCK_CAMERA_SLIDE := &"west_gate_slide"
 ## 锁没开之前挡在门后的实体墙。开锁后撤掉。
 @onready var _gate_blocker: CollisionObject2D = \
 	get_node_or_null(^"../Terrain/InnerGateBlocker") as CollisionObject2D
+@onready var _liniang: Player = get_node_or_null(^"../Player") as Player
+@onready var _fade = get_node_or_null(^"../ScreenFade")
+# --- 野猫 + 西墙 ---
+@onready var _cat_trigger: Area2D = get_node_or_null(^"../Props/CatTrigger") as Area2D
+@onready var _cat_shadow: Node2D = get_node_or_null(^"../Props/CatTrigger/Shadow") as Node2D
+@onready var _wall_spot: Interactable = get_node_or_null(^"../Props/WestWall/WallSpot") as Interactable
+@onready var _big_fragment: Interactable = \
+	get_node_or_null(^"../Props/WestWall/BigFragment") as Interactable
+@onready var _fragment_visual: CanvasItem = \
+	get_node_or_null(^"../Props/WestWall/BigFragment/Visual") as CanvasItem
+@onready var _box_body: StaticBody2D = get_node_or_null(^"../Props/WestWall/BoxBody") as StaticBody2D
+@onready var _box_collapsed_visual: CanvasItem = \
+	get_node_or_null(^"../Props/WestWall/BoxCollapsed") as CanvasItem
+@onready var _caught_cutscene: Cutscene = get_node_or_null(^"../Cutscenes/GuardCaught") as Cutscene
+@onready var _spawn_point: Node2D = get_node_or_null(^"../SpawnPoint") as Node2D
+
+## 西墙这一段正在演（闸门，防重复触发）。
+var _wall_attempt_running: bool = false
+var _guard_encounter: RefCounted = null
 
 
 func _connect_actors() -> void:
@@ -74,11 +148,20 @@ func _connect_actors() -> void:
 		_lock.solved.connect(_on_gate_lock_solved)
 	if _trap != null:
 		_trap.activated.connect(_on_trap_activated)
+	if _cat_trigger != null:
+		_cat_trigger.body_entered.connect(_on_cat_trigger_entered)
+	if _wall_spot != null:
+		_wall_spot.interacted.connect(_on_wall_examined)
+	if _big_fragment != null:
+		_big_fragment.interacted.connect(_on_big_fragment_used)
 
 
 func _restore_story_state() -> void:
 	_apply_west_passage()
 	_apply_window_encounter()
+	_apply_cat_encounter()
+	_apply_west_wall()
+	# 先摆翻墙事件（决定陷阱生不生效），再摆门锁（开锁后无论如何撤掉陷阱）。
 	_apply_inner_gate_lock()
 	_hide_paper_overlay()
 
@@ -171,9 +254,148 @@ func _apply_window_encounter() -> void:
 
 ## 门锁着时按 E：把三重旋锁翻出来。UI 自己有 `can_open()` 闸门，
 ## 连按或按住不放都只会有一个界面，也不会开完立刻被同一次输入关掉。
+## 翻墙事件没做完之前，这扇门只是一扇锁死的门：给一句念头，不翻出锁。
 func _on_locked_gate_tried(_player: Node) -> void:
+	if not StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED):
+		_say(LOCKED_GATE_THOUGHT, SPEAKER_LINIANG)
+		return
 	if _lock != null:
 		_lock.open()
+
+
+# --- 野猫 ---------------------------------------------------------------------
+
+func _on_cat_trigger_entered(body: Node2D) -> void:
+	if body is not Player or StoryFlagManager.has_flag(FLAG_CAT_ENCOUNTERED):
+		return
+	StoryFlagManager.set_flag(FLAG_CAT_ENCOUNTERED)
+	_apply_cat_encounter()
+	_run_cat_scene()
+
+
+## 黑影一闪 → 丽娘僵住 → 爪印 → 念头。全程锁输入；先开对话框（它自己持锁）
+## 再还这里的锁，中间不留可操作的空隙。
+func _run_cat_scene() -> void:
+	if _liniang != null:
+		_liniang.lock_input(CAT_LOCK)
+	if _cat_shadow != null:
+		_cat_shadow.visible = true
+		var tween := create_tween()
+		tween.tween_property(_cat_shadow, "position:x", 260.0, 0.35).from(-260.0)
+		await tween.finished
+		_cat_shadow.visible = false
+	await get_tree().create_timer(0.5).timeout
+	await _say_and_wait(CAT_LINES, "")
+	_say(CAT_THOUGHT, SPEAKER_LINIANG)
+	if _liniang != null:
+		_liniang.unlock_input(CAT_LOCK)
+	cat_scene_finished.emit()
+
+
+func _apply_cat_encounter() -> void:
+	_set_area_active(_cat_trigger, not StoryFlagManager.has_flag(FLAG_CAT_ENCOUNTERED))
+	if _cat_shadow != null:
+		_cat_shadow.visible = false
+		# _set_area_active 会把整个触发器藏起来；影子演出时要单独露出来。
+		if _cat_trigger != null:
+			_cat_trigger.visible = true
+
+
+# --- 西墙：调查墙根 → 踩大木板 → 木板裂开 → 家丁 ---------------------------
+
+func _on_wall_examined(_player: Node) -> void:
+	if StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED):
+		_say(WALL_AFTER_THOUGHT, SPEAKER_LINIANG)
+		return
+	if StoryFlagManager.has_flag(FLAG_WALL_EXAMINED):
+		_say(WALL_AGAIN_THOUGHT, SPEAKER_LINIANG)
+		return
+	StoryFlagManager.set_flag(FLAG_WALL_EXAMINED)
+	MemoryManager.unlock_memory(MEMORY_BIRD_MARK)
+	_apply_west_wall()
+	await _say_and_wait(WALL_FIRST_TEXT, "")
+	_say(WALL_FIRST_THOUGHT, SPEAKER_LINIANG)
+
+
+func _on_big_fragment_used(_player: Node) -> void:
+	if StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED) or _wall_attempt_running:
+		return
+	_run_wall_attempt()
+
+
+## 踩上大木板 → 踮脚还差一点 → 木板裂开、摔下来 → 家丁三选一
+## （选错 → 被抓 → 送回关卡开头）→ 收尾：木板收进梦奁 + 梦奁用法提示。
+func _run_wall_attempt() -> void:
+	_wall_attempt_running = true
+	if _liniang != null:
+		_liniang.lock_input(WALL_LOCK)
+	_stand_on_fragment()
+	await get_tree().create_timer(STAND_BEAT_SECONDS).timeout
+	await _say_and_wait(STAND_THOUGHT, SPEAKER_LINIANG)
+	await _say_and_wait(CRACK_TEXT, "")
+	_break_fragment()
+	if _guard_encounter == null:
+		_guard_encounter = GuardEncounter.new(_dialogue, get_tree())
+	var passed: bool = await _guard_encounter.call(
+		"run", guard_choice_seconds, StoryFlagManager.has_flag(FLAG_GUARD_CAUGHT_ONCE))
+	if not passed:
+		StoryFlagManager.set_flag(FLAG_GUARD_CAUGHT_ONCE, true, false)
+		guard_failed.emit()
+		await _caught_and_sent_back()
+		return
+	StoryFlagManager.set_flag(FLAG_WALL_ATTEMPT_FINISHED)
+	MemoryManager.unlock_memory(MEMORY_TRUNK_FRAGMENT)
+	_apply_west_wall()
+	if _courtyard != null:
+		_courtyard.autosave()
+	await _say_and_wait(CLOSING_TEXT, "")
+	await _say_and_wait(MEMORY_BOX_HINT, "")
+	_say(CLOSING_THOUGHT, SPEAKER_LINIANG)
+	if _liniang != null:
+		_liniang.unlock_input(WALL_LOCK)
+	_wall_attempt_running = false
+	wall_attempt_completed.emit()
+
+
+## c01 不能跳：木板临时变成实体，把人直接摆到板面上。
+func _stand_on_fragment() -> void:
+	if _box_body != null:
+		_box_body.collision_layer = 1
+	if _liniang != null and _box_body != null:
+		_liniang.velocity = Vector2.ZERO
+		_liniang.global_position = Vector2(_box_body.global_position.x, FRAGMENT_TOP_Y)
+
+
+## 裂开：换成碎木头外观、撤掉实体，人自己掉回地面。
+func _break_fragment() -> void:
+	if _box_body != null:
+		_box_body.collision_layer = 0
+	if _fragment_visual != null:
+		_fragment_visual.visible = false
+	if _box_collapsed_visual != null:
+		_box_collapsed_visual.visible = true
+
+
+## 选错：家丁冲过来把人抓走（演出停在全黑）→ 趁黑送回关卡开头、木板摆回
+## 原样 → 亮起、还输入。走回墙下再踩一次就能重来。
+func _caught_and_sent_back() -> void:
+	if _caught_cutscene != null:
+		_caught_cutscene.play()
+		await _caught_cutscene.finished
+	elif _fade != null:
+		await _fade.fade_out(0.6)
+	if _liniang != null:
+		_liniang.velocity = Vector2.ZERO
+		_liniang.global_position = _spawn_point.global_position if _spawn_point != null \
+			else _liniang.global_position
+	_wall_attempt_running = false
+	_apply_west_wall()  # 裂开是运行时状态：木板回到原样
+	await get_tree().create_timer(SENT_BACK_BLACK_SECONDS).timeout
+	if _fade != null:
+		await _fade.fade_in(0.8)
+	if _liniang != null:
+		_liniang.unlock_input(WALL_LOCK)
+	sent_back.emit()
 
 
 ## 走进尾部区域之后给相机挂一道待落的左闸门：**等画面最左侧自己走到 7700 才
@@ -207,6 +429,69 @@ func _enter_inner_courtyard() -> void:
 
 
 # --- 恢复链路 -------------------------------------------------------------------
+
+## 西墙一带的终态：大木板能不能踩、碎木头在不在、回头陷阱生不生效。
+## 演出途中的「木板裂开」是运行时状态；整段过关后木板已收进梦奁，只剩碎木头。
+func _apply_west_wall() -> void:
+	var examined := StoryFlagManager.has_flag(FLAG_WALL_EXAMINED)
+	var finished := StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED)
+	var usable := examined and not finished
+	_set_area_active(_big_fragment, usable)
+	if _big_fragment != null:
+		# 没调查墙根之前木板也躺在那里，只是还不能交互。
+		_big_fragment.visible = not finished
+	if usable:
+		_refresh_targets_after_physics()
+	if not _wall_attempt_running:
+		if _box_body != null:
+			_box_body.collision_layer = 0
+		if _fragment_visual != null:
+			_fragment_visual.visible = true
+		if _box_collapsed_visual != null:
+			_box_collapsed_visual.visible = finished
+	# 回头陷阱的前置条件：西墙这一段没做完，尾部的陷阱和硬边界都不生效，
+	# 免得玩家还没去西墙就被关在门前那一截里。开锁之后由 _apply_inner_gate_lock() 撤掉。
+	if _trap != null and not StoryFlagManager.has_flag(FLAG_INNER_GATE_UNLOCKED):
+		if finished:
+			_trap.arm()
+		else:
+			_trap.disarm()
+
+
+## 开关一个交互区 / 触发区。会从 body_entered 回调里调用，Godot 禁止在
+## in/out 信号处理中立即改监测状态，所以三项碰撞状态统一 deferred。
+func _set_area_active(area: Area2D, active: bool) -> void:
+	if area == null:
+		return
+	area.visible = active
+	area.set_deferred(&"monitoring", active)
+	area.set_deferred(&"monitorable", active)
+	var collision := area.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if collision != null:
+		collision.set_deferred(&"disabled", not active)
+
+
+## 交互区刚启用、玩家已经站在里面时收不到 area_entered，补登记一次。
+func _refresh_targets_after_physics() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if _liniang == null:
+		return
+	var detector := _liniang.get_node_or_null(^"InteractionDetector") as InteractionDetector
+	if detector != null:
+		detector.refresh_overlaps()
+
+
+func _say(text: String, speaker: String) -> void:
+	if _dialogue != null and not text.is_empty():
+		_dialogue.call("show_text", text, null, speaker)
+
+
+func _say_and_wait(text: String, speaker: String) -> void:
+	if _dialogue == null or text.is_empty():
+		return
+	_dialogue.call("show_text", text, null, speaker)
+	await Signal(_dialogue, &"closed")
 
 ## 西侧通路：杂草没拔掉之前画面最左停在 1350，拔掉后回到真实场景边界。
 ## 相机闸门放在 Director 而不是 PassageGate 里——"清障之后镜头能看多远"是

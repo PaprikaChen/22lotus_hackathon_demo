@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3 uid="uid://bgypo4k2v8j21"]
+[gd_scene load_steps=41 format=3 uid="uid://bgypo4k2v8j21"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -29,6 +29,16 @@
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="27"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://bn5od5wy833a5" path="res://assets/audio/music/03courtyard_03.mp3" id="bgm_stream"]
+
+[ext_resource type="Script" path="res://scripts/ui/box_assembly_ui.gd" id="box_assembly_script"]
+[ext_resource type="Script" path="res://scripts/narrative/mother_wall_memory_cutscene.gd" id="wall_memory_script"]
+[ext_resource type="Script" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
+
+[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
+size = Vector2(140, 100)
+
+[sub_resource type="RectangleShape2D" id="HideSpotShape"]
+size = Vector2(150, 300)
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(9820, 200)
@@ -272,6 +282,63 @@ prompt_text = "前往下一处庭院"
 position = Vector2(0, -280)
 shape = SubResource("ExitShape")
 
+[node name="WestWall" type="Node2D" parent="Props"]
+position = Vector2(6950, 560)
+
+[node name="BoxBody" type="StaticBody2D" parent="Props/WestWall"]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BoxBody"]
+position = Vector2(0, -50)
+shape = SubResource("BoxBodyShape")
+
+[node name="BoxAssembled" type="Polygon2D" parent="Props/WestWall"]
+visible = false
+position = Vector2(0, -50)
+color = Color(0.45, 0.32, 0.2, 1)
+polygon = PackedVector2Array(-70, -50, 70, -50, 70, 50, -70, 50)
+
+[node name="BoxCollapsed" type="Polygon2D" parent="Props/WestWall"]
+visible = false
+color = Color(0.4, 0.28, 0.18, 1)
+polygon = PackedVector2Array(-80, -20, -30, -46, 0, -12, 40, -38, 80, -14, 82, 0, -82, 0)
+
+[node name="BoxSpot" type="Area2D" parent="Props/WestWall"]
+script = ExtResource("18")
+prompt_text = "墙下拼箱子"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/WestWall/BoxSpot"]
+position = Vector2(0, -150)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BoxSpot"]
+position = Vector2(0, -40)
+shape = SubResource("InvestigationShape")
+
+[node name="HideSpot" type="Area2D" parent="Props/WestWall"]
+position = Vector2(-300, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/HideSpot"]
+position = Vector2(0, -150)
+shape = SubResource("HideSpotShape")
+
+[node name="Shadow" type="Polygon2D" parent="Props/WestWall/HideSpot"]
+z_index = 2
+color = Color(0.02, 0.02, 0.05, 0.55)
+polygon = PackedVector2Array(-75, -300, 75, -300, 90, 0, -90, 0)
+
+[node name="WatchLantern" type="Node2D" parent="Props/WestWall"]
+visible = false
+z_index = 2
+position = Vector2(650, -300)
+
+[node name="Glow" type="Polygon2D" parent="Props/WestWall/WatchLantern"]
+color = Color(1, 0.75, 0.4, 0.28)
+polygon = PackedVector2Array(-60, 0, -42, -42, 0, -60, 42, -42, 60, 0, 42, 42, 0, 60, -42, 42)
+
+[node name="Core" type="Polygon2D" parent="Props/WestWall/WatchLantern"]
+color = Color(1, 0.6, 0.3, 0.95)
+polygon = PackedVector2Array(-10, -14, 10, -14, 12, 14, -12, 14)
+
 [node name="StatueEyeOrigin" type="Marker2D" parent="."]
 position = Vector2(2204, 548)
 gizmo_extents = 8.0
@@ -332,6 +399,15 @@ minimum_brightness = 0.38
 
 [node name="Cutscenes" type="Node" parent="."]
 
+[node name="WallMemory" type="Node" parent="Cutscenes"]
+script = ExtResource("wall_memory_script")
+player_path = NodePath("../../Player")
+
+[node name="GuardCaught" type="Node" parent="Cutscenes"]
+script = ExtResource("caught_script")
+player_path = NodePath("../../Player")
+fade_path = NodePath("../../ScreenFade")
+
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
 
@@ -360,6 +436,37 @@ anchor_bottom = 0.0
 grow_horizontal = 1
 grow_vertical = 1
 player_path = NodePath("../../Player")
+
+[node name="BoxAssembly" type="CanvasLayer" parent="."]
+script = ExtResource("box_assembly_script")
+player_path = NodePath("../Player")
+
+[node name="SlowTint" type="CanvasLayer" parent="."]
+layer = 45
+visible = false
+
+[node name="Tint" type="ColorRect" parent="SlowTint"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.25, 0.35, 0.6, 0.22)
+
+[node name="Hint" type="Label" parent="SlowTint"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 112.0
+offset_right = 300.0
+offset_bottom = 146.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.7, 0.9)
+text = "快……躲到暗处去。"
+horizontal_alignment = 1
 
 [node name="StoryDirector" type="Node" parent="."]
 script = ExtResource("11")
