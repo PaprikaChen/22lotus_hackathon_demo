@@ -237,14 +237,15 @@
     （倒放循环停止，决策 26），河 B **不能停用**（它是地形，停用了地上就是窟窿）而是 `settle()`：
     石头全部留下、水不再致命；重来时两者恢复。设计过程见
     `HALLWAY_CHASE_DESIGN.md`。**倒放演示（2026-12-15，灰盒，全部运行时生成）**：
-    `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画匾额，GateVisual 隐藏）；
-    `Background/RewindAmbience`（`hallway_rewind_ambience.gd`，神之力下 0.6 秒渐停、
+    `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画匾额，触地碎成 5 块、周期末尾倒带拼回，GateVisual 隐藏）；
+    `Background/RewindAmbience`（`hallway_rewind_ambience.gd`，读 TrapA 周期时间：正放 1.25 秒、倒带 0.5 秒，
+    花瓣 / 茶盏 / 水滴 / 烟；神之力下随匾额渐停、
     收招即恢复，家丁死后 `stop_loop()`）；`ColourKeeper`（`dream_colour_keeper.gd`，
     线稿层之上画丽娘的彩色副本）；`LineArtLayer`（`dream_line_art_layer.gd`，和 UI 同层
     号、排在 UI 前面，神之力时线稿）；TrapA 和 Ghost 的 `DreamAffectedComponent.ramp_seconds
     = 0.6`（逐渐变慢）。**收尾（决策 28，2026-12-15，灰盒）**：家丁死后
     `Background/DreamExit`（`hallway_chase_dream_exit.gd`，运行时生成）在匾额
-    落点浮现发光碎片；玩家走回去走到即捡起 → 锁输入、写
+    第 3 块碎块（`PlaqueVisual.GLOW_PIECE`）落定处让它发光、生成触发区，捡起时那块消失；玩家走回去走到即捡起 → 锁输入、写
     `hallway_chase.dream_fragment_taken`、梦奁【箱子碎片】到阶段 3 →
     金光照出墙上母亲的影子约 1 秒后淡去（灰盒剪影）→ 停 0.3 秒 → 慢黑 → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
     `go_to_next_level()` 去 courtyard_04 的开头（离关存档在写 Flag 之后，读档

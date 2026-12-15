@@ -53,9 +53,21 @@ func _run_self_test() -> void:
 	_check(trap_a.has_node("PlaqueVisual") and not trap_a.get_node("GateVisual").visible,
 		"陷阱 A 画成匾额，方块闸门隐藏")
 	_check(line_art.get_index() < _level.get_node("UI").get_index(), "线稿层在 UI 之下")
+	# 正放慢、倒带快：周期时间映射到正放进度（默认周期 2、安全 0.5、预告 0.25、倒带尾 0.25）。
+	trap_a.set_cycle_time(0.6)
 	var ph0: float = ambience.get_phase()
+	_check(not ambience.is_rewinding() and ph0 > 0.0 and ph0 < 0.2, "匾额砸下后环境开始正放（%.2f）" % ph0)
 	await _wait_frames(20)
-	_check(ambience.is_looping() and not is_equal_approx(ambience.get_phase(), ph0), "环境在循环")
+	_check(ambience.is_looping() and ambience.get_phase() > ph0, "环境在正放")
+	trap_a.set_cycle_time(1.8)
+	var ph_rw: float = ambience.get_phase()
+	_check(ambience.is_rewinding() and ph_rw > 0.8, "周期末尾开始倒带（%.2f）" % ph_rw)
+	trap_a.set_cycle_time(0.1)
+	_check(ambience.is_rewinding() and ambience.get_phase() < ph_rw, "匾额升回时倒带接近起点")
+	trap_a.set_cycle_time(0.3)
+	_check(is_equal_approx(ambience.get_phase(), 0.0), "匾额挂着预告时停在起点")
+	var fwd: float = ambience.get_forward_seconds()
+	_check(fwd > 2.0 * (0.25 + 0.25), "正放比倒带慢一倍以上（正放 %.2f 秒）" % fwd)
 	trap_a.set_cycle_time(1.0)
 	WorldTimeManager.request_slow_time()
 	await _wait_frames(3)
@@ -334,7 +346,11 @@ func _run_self_test() -> void:
 	var armed: bool = await _until(dream_exit.is_armed, 180)
 	_check(armed and dream_exit.is_fragment_visible(), "匾额下浮现发光的碎片")
 	var frag_x: float = dream_exit.get_fragment_position().x
-	_check(absf(frag_x - (_level._a_left + _level._a_right) * 0.5) < 1.0, "碎片在匾额落点")
+	var plaque = trap_a.get_node("PlaqueVisual")
+	_check(absf(frag_x - plaque.get_glow_piece_ground_point().x) < 1.0
+		and frag_x > _level._a_left - 80.0 and frag_x < _level._a_right + 80.0,
+		"发光碎片是匾额碎块中的一块，就在它落定的地方")
+	_check(plaque.is_shattered() and not plaque.is_glow_piece_taken(), "匾额碎了一地，发光那块还在")
 	var fade = _level.get_node("ScreenFade")
 	var saw_shadow: Array[bool] = [false]
 	_place(frag_x - 200.0)
@@ -344,6 +360,7 @@ func _run_self_test() -> void:
 	var taken: bool = await _until(func() -> bool:
 		return StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), 60)
 	_check(taken, "走到碎片处即捡起")
+	_check(plaque.is_glow_piece_taken(), "捡起后那块碎片从地上消失")
 	_check(MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3, "梦奁【箱子碎片】到阶段 3")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE), "捡起后锁输入")
 	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "影子演出前还没交接醒来")

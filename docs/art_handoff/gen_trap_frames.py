@@ -63,7 +63,7 @@ legend(d, 30)
 
 # timeline
 ty = 92
-segs = [("挂着（安全）", 0.25, (200, 210, 190)), ("抖动预告", 0.25, (235, 200, 140)), ("砸下 → 落地 → 倒放升回（危险）", 1.5, (225, 170, 160))]
+segs = [("挂着（安全）", 0.25, (200, 210, 190)), ("抖动预告", 0.25, (235, 200, 140)), ("砸下 → 碎开 → 倒带拼回（危险）", 1.5, (225, 170, 160))]
 tx = 30; scale = 1740 / 2.0
 for nm, dur, col in segs:
     w = dur * scale
@@ -97,6 +97,38 @@ def dust(cx, floor, r, n=7, spread=1.0, col=DUST):
         dx = math.cos(a) * 95 * spread; dy = -math.sin(a) * 28 * spread
         d.ellipse([cx + dx - r, floor + dy - r, cx + dx + r, floor + dy + r], fill=col)
 
+# 碎块：和游戏里一样切 5 块，断口是折线（上沿、中段、下沿的位置占宽度比例）
+CUTS = [(0.2, 0.16, 0.23), (0.4, 0.45, 0.38), (0.6, 0.57, 0.63), (0.79, 0.83, 0.77)]
+GLOW = (255, 214, 110)
+
+def piece_polys(cx, top, w=150, h=42):
+    lines = [((0, 0, 0))] + CUTS + [((1, 1, 1))]
+    out = []
+    for a, b in zip(lines, lines[1:]):
+        L = [(cx - w / 2 + w * a[0], top), (cx - w / 2 + w * a[1], top + h / 2), (cx - w / 2 + w * a[2], top + h)]
+        R = [(cx - w / 2 + w * b[0], top), (cx - w / 2 + w * b[1], top + h / 2), (cx - w / 2 + w * b[2], top + h)]
+        out.append([L[0], R[0], R[1], R[2], L[2], L[1]])
+    return out
+
+def xform(poly, dx, dy, rot):
+    mx = sum(p[0] for p in poly) / len(poly); my = sum(p[1] for p in poly) / len(poly)
+    c, sn = math.cos(rot), math.sin(rot)
+    return [(mx + dx + (x - mx) * c - (y - my) * sn, my + dy + (x - mx) * sn + (y - my) * c) for x, y in poly]
+
+def draw_pieces(cx, top, moves, glow=-1, w=150, h=42):
+    for i, poly in enumerate(piece_polys(cx, top, w, h)):
+        dx, dy, rot = moves[i]
+        q = xform(poly, dx, dy, rot)
+        if i == glow:
+            mx = sum(p[0] for p in q) / len(q); my = sum(p[1] for p in q) / len(q)
+            for r, a in ((46, 60), (32, 110), (20, 170)):
+                d.ellipse([mx - r, my - r, mx + r, my + r], fill=tuple(int(BGc + (g - BGc) * a / 255) for BGc, g in zip(WALL, GLOW)))
+        d.polygon(q, fill=GLOW if i == glow else PLAQ, outline=GOLD, width=2)
+
+FLY = [(-22, -26, -0.35), (-9, -38, 0.25), (2, -30, -0.15), (14, -36, 0.3), (24, -24, -0.4)]
+REST = [(-26, 4, -0.3), (-11, 3, 0.2), (2, 3, -0.1), (15, 3, 0.25), (28, 4, -0.35)]
+HALF = [(-13, -14, -0.17), (-5, -19, 0.12), (1, -15, -0.07), (7, -18, 0.15), (12, -12, -0.2)]
+
 TOP1 = 200
 HANG, DOWN = 36, 148
 def p1(b):
@@ -112,20 +144,23 @@ def p3(b):
     for k in range(5):
         x = cx - 60 + k * 30; d.line([(x, b[1] + 40), (x, b[1] + 88)], fill=GREY, width=2)
 def p4(b):
-    cx, fl = plaque_scene(b, DOWN, crack=True); dust(cx, fl, 13, spread=1.0)
+    cx, fl = plaque_scene(b, None)
+    draw_pieces(cx, b[1] + DOWN, FLY); dust(cx, fl, 13, spread=1.0)
 def p5(b):
-    cx, fl = plaque_scene(b, DOWN, crack=True); dust(cx, fl, 8, spread=1.25, col=(214, 206, 192))
+    cx, fl = plaque_scene(b, None)
+    draw_pieces(cx, b[1] + DOWN, REST); dust(cx, fl, 8, spread=1.25, col=(214, 206, 192))
 def p6(b):
-    cx, fl = plaque_scene(b, 80)
-    arrow(d, (cx + 100, b[1] + 150), (cx + 100, b[1] + 90), RED)
+    cx, fl = plaque_scene(b, None)
+    draw_pieces(cx, b[1] + DOWN, HALF)
     for s in (-1, 1):
-        arrow(d, (cx + s * 120, fl - 12), (cx + s * 80, fl - 12), RED, 2)
+        arrow(d, (cx + s * 118, fl - 30), (cx + s * 84, fl - 30), RED, 2)
+    arrow(d, (cx + 112, b[1] + 120), (cx + 112, b[1] + 50), RED)
 panel(d, 0, TOP1, "① 挂着", [("a", "匾额（完整）一张"), ("a", "挂钩样式自定")], p1)
 panel(d, 1, TOP1, "② 抖动预告（0.25 秒）", [("p", "抖动、变橙")], p2)
 panel(d, 2, TOP1, "③ 砸下（很快）", [("p", "整块往下移"), ("a", "速度线可不画")], p3)
-panel(d, 3, TOP1, "④ 触地", [("a", "尘土一套帧（见下）"), ("a", "匾额（裂纹）一张")], p4)
-panel(d, 4, TOP1, "⑤ 尘土散开", [("a", "同一套尘土帧的后半段")], p5)
-panel(d, 5, TOP1, "⑥ 倒放升回", [("p", "③④⑤倒着播："), ("p", "尘土收回、裂纹合上、匾额升回")], p6)
+panel(d, 3, TOP1, "④ 触地碎开", [("a", "碎块拆件 5 块（见下）"), ("p", "碎开、弹起、翻滚"), ("a", "尘土一套帧（见下）")], p4)
+panel(d, 4, TOP1, "⑤ 散落停住", [("p", "碎块落地滑停"), ("a", "同一套尘土帧的后半段")], p5)
+panel(d, 5, TOP1, "⑥ 倒带拼回、升起", [("p", "④⑤快速倒着播："), ("p", "碎块飞回拼成整块，再升回")], p6)
 
 TOP2 = 560
 def p7(b):
@@ -145,22 +180,31 @@ def p7(b):
         d.rectangle([kx - 11, top + 10, kx + 11, top + 32], outline=LINE, width=2)
     girl(d, cx, y1 - 30, 80, fill=(120, 175, 200), run=True)
 def p8(b):
-    cx, fl = plaque_scene(b, DOWN, crack=True)
+    cx, fl = plaque_scene(b, None)
+    draw_pieces(cx, b[1] + DOWN, REST, glow=2)
 panel(d, 0, TOP2, "⑦ 神之力：定在半空", [("p", "画面变线稿，只有丽娘有颜色"), ("p", "匾额不到一秒慢慢停住")], p7)
-panel(d, 1, TOP2, "⑧ 击败家丁后", [("p", "落地后不再升起，不再伤人")], p8)
+panel(d, 1, TOP2, "⑧ 击败家丁后", [("p", "停在碎了一地，不再伤人"), ("p", "中间那块发光，就是要捡的碎片")], p8)
 
 # deliverables
 dx = X0 + 2 * (PW + GAP) + 20
 label(d, (dx, TOP2 - 32), "匾额要交的东西（同一锚点：匾额底边中点）", 18, b=True)
-items = [("匾额（完整）", lambda b: d.rectangle([b[0] + 10, b[1] + 40, b[2] - 10, b[1] + 80], fill=PLAQ, outline=GOLD, width=3)),
-         ("匾额（裂纹）", lambda b: [d.rectangle([b[0] + 10, b[1] + 40, b[2] - 10, b[1] + 80], fill=PLAQ, outline=GOLD, width=3),
-                                    d.line([(b[0] + 60, b[1] + 40), (b[0] + 72, b[1] + 60), (b[0] + 64, b[1] + 80)], fill=INK, width=3)]),
-         ("挂钩 / 托架（可选）", lambda b: [d.polygon([(b[0] + 50, b[1] + 50), (b[0] + 70, b[1] + 50), (b[0] + 60, b[1] + 72)], fill=(60, 50, 50)),
+def split_parts(b):
+    cx = (b[0] + b[2]) / 2
+    for i, poly in enumerate(piece_polys(cx, b[1] + 40)):
+        q = [(x + (i - 2) * 16, y) for x, y in poly]
+        d.polygon(q, fill=PLAQ, outline=GOLD, width=2)
+        mx = sum(p[0] for p in q) / len(q)
+        label(d, (mx, b[1] + 92), str(i + 1), 13, BLUE, anchor="ma")
+items = [("匾额（完整）", 170, lambda b: d.rectangle([b[0] + 10, b[1] + 40, b[2] - 10, b[1] + 80], fill=PLAQ, outline=GOLD, width=3)),
+         ("碎块拆件 ×5（每块一张，拼起来严丝合缝）", 330, split_parts),
+         ("挂钩 / 托架（可选）", 170, lambda b: [d.polygon([(b[0] + 50, b[1] + 50), (b[0] + 70, b[1] + 50), (b[0] + 60, b[1] + 72)], fill=(60, 50, 50)),
                                           d.polygon([(b[0] + 100, b[1] + 50), (b[0] + 120, b[1] + 50), (b[0] + 110, b[1] + 72)], fill=(60, 50, 50))])]
-for k, (nm, fn) in enumerate(items):
-    b = (dx + k * 190, TOP2, dx + k * 190 + 170, TOP2 + 120)
+bx = dx
+for nm, bw, fn in items:
+    b = (bx, TOP2, bx + bw, TOP2 + 120)
     dashed_rect(d, b, BLUE); fn(b)
     label(d, ((b[0] + b[2]) / 2, b[3] + 8), nm, 15, BLUE, anchor="ma")
+    bx += bw + 20
 # dust strip
 sy = TOP2 + 180
 label(d, (dx, sy - 4), "尘土：一套 6 帧，横排一条（从触地爆开到散尽）", 15, BLUE, b=True)
@@ -177,8 +221,8 @@ for k in range(6):
         d.ellipse([x - r, y - r, x + r, y + r], fill=col)
     label(d, (cx, b[3] + 6), str(k + 1), 13, GREY, anchor="ma")
 
-label(d, (30, 930), "匾额本身只要两张静态图，下落、升回、抖动、定住、变线稿都由程序做；真正要画的帧动画只有尘土这一套。", 18, BLUE, b=True)
-label(d, (30, 964), "匾上写什么字待定，先空着或写占位字。", 15, GREY)
+label(d, (30, 922), "匾额要画：完整一张 + 碎块拆件 5 块（断口像木头断开，拼起来和完整那张严丝合缝）；下落、碎开、拼回、升回、抖动、定住、变线稿都由程序做；帧动画只有尘土这一套。", 17, BLUE, b=True)
+label(d, (30, 956), "第 3 块（中间）在家丁死后会发光，就是捡起后收进梦奁的那块碎片，发光由程序做。匾上写什么字待定，先空着或写占位字。", 15, GREY)
 im.save(os.path.join(HERE, "handoff_plaque_frames.png"))
 
 # ============================================================ river
