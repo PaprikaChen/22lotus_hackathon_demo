@@ -1,5 +1,5 @@
 # Builds the art handoff doc as a Word file with images embedded (the online export drops them).
-# Content mirrors the Claude doc at rev 41. Output: 追逐战关卡美术交接文档.docx
+# Content mirrors the Claude doc at rev 42. Output: 追逐战关卡美术交接文档.docx
 import os, sys
 from PIL import Image
 from docx import Document
@@ -109,6 +109,7 @@ bullet(("命名：",), " 用中文，格式为「层_物件_序号」，例如�
 bullet(("地形：",), " 地面和栏杆跟着起伏走，坡度最陡约 30°。")
 bullet(("附一张说明表：",), " 每个文件的层、锚点、能否平铺、帧数、每秒帧数。")
 bullet(("倒放循环：",), " 整座宅子在倒放循环里。会动的环境物件（灯笼、花瓣、帘子、烛火、水纹）只画物件本身的静态图，摆动、飘落和倒放都由程序做（见图 5）。")
+bullet(("神之力：",), " 开神之力时整个画面由程序变成纸上的黑线稿，只有丽娘保持原色；匾额、家丁和所有倒放的环境物件在不到一秒内慢慢停住，松开后恢复。不用另画线稿版。线条是按颜色交界自动描出来的，所以物件和背后之间、物件里的大块面要有明显的明暗差；太碎的纹理会变成一片乱线（见图 6 第 ⑦ 格）。")
 fig("图 1 · 分层", "handoff_layers.png")
 fig("图 2 · 底图与单件", "handoff_split.png")
 fig("图 3 · 帧动画", "handoff_frames.png")
