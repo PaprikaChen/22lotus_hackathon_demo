@@ -39,6 +39,8 @@ signal ghost_passed_safely(ghost: Area2D)
 @export var gate_raise_height: float = 360.0
 
 var _cycle_t: float = 0.0
+## stop_fallen() 之后为 true：停用生效前的那几帧也不再动、不再判定。
+var _stopped: bool = false
 var _zone_width: float = 300.0
 var _was_dangerous: bool = false
 ## 当前在区内的鬼魂（Area2D → true），ghost_passed_safely 的去重依据。
@@ -67,6 +69,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _stopped:
+		return
 	var scaled := _dream.get_scaled_delta(delta) if _dream != null else delta
 	_cycle_t = fposmod(_cycle_t + scaled, cycle_period)
 	_update_gate_visual(scaled)
@@ -107,9 +111,24 @@ func get_cycle_time() -> float:
 	return _cycle_t
 
 
+func is_stopped() -> bool:
+	return _stopped
+
+
 func reset_trap() -> void:
+	_stopped = false
 	set_cycle_time(start_offset)
 	_ghosts_in_zone.clear()
+
+
+## 循环停止：闸（匾额）落到底后不再升起，也不再判定（HALLWAY_CHASE_DESIGN
+## 决策 26）。停用要 deferred——调用方常在陷阱自己的物理回调里。
+## 恢复：把 process_mode 设回 INHERIT 再 reset_trap()，视觉会按相位自己回位。
+func stop_fallen() -> void:
+	_stopped = true
+	set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+	_gate.position = Vector2.ZERO
+	_gate.color = GATE_COLOR_SAFE
 
 
 ## 杀伤区宽度由编排方按"旅行秒 × 玩家速度"下发，场景里的初始尺寸只是占位。

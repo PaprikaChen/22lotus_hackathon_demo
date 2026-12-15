@@ -11,14 +11,17 @@ extends CourtyardLevel
 ##      太久或落水两次才各提示一句；
 ##   2. 右端花窗触发家丁鬼魂，只能往左回跑（左端是锁死的门）；
 ##   3. 反杀：把家丁引进两个陷阱各命中一次即死；
-##   4. 吓晕：慢慢黑屏，直接切到 courtyard_04 的开头。醒来张望、丽娘怀疑
-##      刚才是不是一场梦，都在 courtyard_04 的 StoryDirector 里演
-##      （本关写下 FLAG_WAKE_PENDING 交接）。
+##   4. 收尾（决策 28，2026-12-15）：家丁被匾额砸死后循环停止，匾额停在
+##      落地的样子；左门仍锁死，只能往右走回匾额下，那里浮现一块发光的
+##      箱子碎片（第四块）。走到即捡起：金光照出墙上母亲的影子约 1 秒、
+##      淡去，梦奁【箱子碎片】到阶段 3，然后黑屏直接切到 courtyard_04 的
+##      开头。醒来张望、丽娘怀疑刚才是不是一场梦，都在 courtyard_04 的
+##      StoryDirector 里演（本关写下 FLAG_WAKE_PENDING 交接）。
 ##   本关是一场幻境：只在追逐时存在。家丁死后不会再回到这里——带着
 ##   FLAG_GHOST_DEFEATED 进关（旧存档）会直接转去 courtyard_04。
 ##   教学段踩陷阱 → 黑幕重置回最左端，三方全复位；
 ##   追逐中被抓或踩陷阱 → 黑幕后从窗前重开，不重走教学段；
-##   家丁死后陷阱 A 淡出消失；河平静下来（石头留下、水不再致命），
+##   家丁死后陷阱 A 停在落地的样子；河平静下来（石头留下、水不再致命），
 ##   都不再伤害玩家。
 ##
 ## 地形：波形起伏的游廊（入口 → 廊亭高点 → A 门洞 → 两道波形 → 水廊低谷
@@ -32,15 +35,16 @@ extends CourtyardLevel
 ##   · 墙面、地面、方块栏杆都是代码生成的灰盒（等游廊墙绘替换）；
 ##     全平时栏杆前景用现成 hallway2；
 ##   · 闸门/幻象盖/鬼魂/窗/门都是组件灰盒多边形；
-##   · 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，家丁死前
-##     它被 Flag 挡住；家丁死后由关卡在黑屏里直接切过去；
+##   · 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，捡起碎片前
+##     它被 FLAG_DREAM_FRAGMENT_TAKEN 挡住；捡起后由关卡在黑屏里直接切过去；
 ##   · 无音频。
 ##
 ## 组件引用刻意不标全局类名（新 class_name 对 headless 不可见，见 AGENTS.md）。
 
 signal run_reset ## 一次黑幕全复位完成（测试钩子）
 signal chase_won ## 鬼魂死亡，追逐成功结束
-signal fainted ## 吓晕黑屏完成，正切往下一关
+signal fainted ## 收尾黑屏完成，正切往下一关
+signal dream_fragment_taken ## 捡起匾额下的碎片（测试钩子）
 
 enum Phase { TUTORIAL, CHASE, GHOST_DEAD }
 enum Restart { SPAWN, TRAP_B, CHASE_WINDOW }
@@ -52,12 +56,26 @@ const FLAG_GHOST_DEFEATED := &"hallway_chase.ghost_defeated"
 ## 否则进关时 clear_session() 会把它清掉。由 courtyard_04 的 Director 消费，
 ## 两处字符串必须一致。
 const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
+## 捡起匾额下的第四块箱子碎片（持久 Flag）。右端出口也以它为门槛：
+## 家丁死后不能绕过碎片直接走掉。
+const FLAG_DREAM_FRAGMENT_TAKEN := &"hallway_chase.dream_fragment_taken"
+## 梦奁【箱子碎片】：c01–c03 是阶段 0–2，本关这块是阶段 3。
+const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
+const TRUNK_STAGE_DREAM: int = 3
+const DreamExitScript := preload("res://scenes/levels/hallway_chase_dream_exit.gd")
+const PlaqueVisualScript := preload("res://scenes/levels/hallway_plaque_visual.gd")
+const RewindAmbienceScript := preload("res://scenes/levels/hallway_rewind_ambience.gd")
+const LineArtLayerScript := preload("res://scripts/components/dream_line_art_layer.gd")
+const ColourKeeperScript := preload("res://scripts/components/dream_colour_keeper.gd")
+## 开神之力后匾额、家丁在多少秒内渐渐慢下来（不是一下子定住），线稿世界
+## 同步淡入。用户要求“一秒以内逐步放慢直到停止”（2026-12-15），终调归用户。
+const DREAMGAP_RAMP_SECONDS: float = 0.6
 ## 出口离右墙的距离（px）。在窗户触发区右边。
 const EXIT_INSET: float = 90.0
 const FADE_OUT_SECONDS: float = 0.45
 const FADE_HOLD_SECONDS: float = 0.25
-## 家丁死后吓晕：消散停顿 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
-const FAINT_DELAY_SECONDS: float = 0.8
+## 捡起碎片、影子淡去后：停一拍 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
+const FAINT_DELAY_SECONDS: float = 0.3
 const FAINT_FADE_OUT_SECONDS: float = 1.2
 
 # --- 神之力教学（文案均为占位，终稿归用户）---
@@ -73,8 +91,8 @@ const TRAP_B_HINT_AFTER_DEATHS: int = 2
 const TRAP_B_BANK_HINT_SECONDS: float = 4.0
 ## 离岸边多近算“站在岸边”（px）。
 const TRAP_B_BANK_ZONE: float = 110.0
-const TRAP_A_INTRO := "前面的石闸起起落落，硬闯会被砸中。\n按住 Shift，就能借神之力让周围的时间停住——机关会原地定住。\n等闸门升起时按住，再从下面穿过去。\n松开就会恢复；神之力用完之后，要等它重新蓄满。"
-const TRAP_A_KEY_HINT := "按住 Shift：神之力（闸门升起时按住，再穿过去）"
+const TRAP_A_INTRO := "前面的匾额起起落落，硬闯会被砸中。\n按住 Shift，就能借神之力让周围的时间停住——机关会原地定住。\n等匾额升起时按住，再从下面穿过去。\n松开就会恢复；神之力用完之后，要等它重新蓄满。"
+const TRAP_A_KEY_HINT := "按住 Shift：神之力（匾额升起时按住，再穿过去）"
 const TRAP_B_BANK_HINT := "河水挡住了去路……用神之力看看？"
 const TRAP_B_HINT := "神之力撑不到对岸……墙上刻着记号的那块石头，好像不会沉下去。"
 const FADE_IN_SECONDS: float = 0.45
@@ -84,8 +102,6 @@ const SPAWN_MARGIN: float = 150.0
 const GHOST_HOME_OFFSET: float = 60.0
 ## 追逐重开点在窗户左侧的距离（px）。必须落在窗户触发区（半宽 60）之外。
 const CHASE_RETRY_OFFSET: float = 120.0
-## 家丁死后陷阱淡出消失的时长（秒）。
-const TRAP_DISMISS_SECONDS: float = 0.5
 ## 地面线（世界 y）= 全关最低处（水廊低谷的河面）。与 courtyard 关卡的地脚
 ## 一致，背景 648 高、相机 fixed_y 324。其余地段按 TERRAIN_* 往上抬。
 const FLOOR_Y: float = 588.0
@@ -136,7 +152,8 @@ var _pulse_t: float = 0.0
 var _vignette: TextureRect = null
 var _window_tween: Tween = null
 var _deny_tween: Tween = null
-var _trap_tween: Tween = null
+var _dream_exit: Node2D = null
+var _ambience: Node2D = null
 var _tutorial_hint: Label = null
 ## 教学进度：讲解只放一次（整关有效）；是否已过 A 决定教学段失败的落点。
 var _trap_a_intro_shown: bool = false
@@ -189,6 +206,8 @@ func _ready() -> void:
 	_wire()
 	_build_vignette()
 	_build_tutorial_hint()
+	_build_dream_exit()
+	_build_rewind_presentation()
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
 	_camera.refresh_bounds()
@@ -593,7 +612,7 @@ func _on_gate_slammed() -> void:
 
 
 func _on_ghost_passed_safely(_ghost_node) -> void:
-	_show("闸门被你钉住了——它跟着过来了！")
+	_show("匾额被你定住了——它跟着过来了！")
 
 
 func _on_window_entered(body: Node2D) -> void:
@@ -652,24 +671,81 @@ func _on_ghost_died() -> void:
 	StoryFlagManager.set_flag(FLAG_GHOST_DEFEATED)
 	_phase = Phase.GHOST_DEAD
 	_shake.shake(14.0, 0.5)
-	_set_door_open(true)
+	# 左门不开（决策 28）：左边没有出口，只能往右走回匾额下。
 	_dismiss_traps()
+	_ambience.stop_loop()
+	var a_mid := (_a_left + _a_right) * 0.5
+	var shadow_x := a_mid + DreamExitScript.SHADOW_OFFSET_X
+	_dream_exit.place.call_deferred(Vector2(a_mid, get_floor_y_at(a_mid)), get_floor_y_at(shadow_x))
 	chase_won.emit()
 	# 用时与被抓次数是调节奏的标尺（目标 20–40s），留在消息里。
 	_show("家丁被陷阱击毙。（追逐用时 %.1fs，被抓 %d 次）" % [_chase_time, _caught_count])
-	_begin_faint()
 
 
-# --- 吓晕离场 -------------------------------------------------------------------
+# --- 倒放循环与线稿世界（HALLWAY_CHASE_DESIGN §12，灰盒）-------------------------
 
-func _begin_faint() -> void:
-	if _is_resetting:
+func _build_rewind_presentation() -> void:
+	# 渐慢：只给本关的匾额和家丁开（组件默认 0 = 旧行为，别的关不受影响）。
+	_trap_a.get_node("DreamAffected").ramp_seconds = DREAMGAP_RAMP_SECONDS
+	_ghost.get_node("DreamAffected").ramp_seconds = DREAMGAP_RAMP_SECONDS
+	# 匾额画面取代方块闸门；家丁死后陷阱停用，画面仍要画出落地的样子。
+	_trap_a.get_node("GateVisual").visible = false
+	var plaque := PlaqueVisualScript.new()
+	plaque.name = "PlaqueVisual"
+	plaque.process_mode = Node.PROCESS_MODE_ALWAYS
+	_trap_a.add_child(plaque)
+	# 花瓣 / 灯笼 / 水纹：正放一遍、倒放回去，半程 = 匾额周期。
+	_ambience = RewindAmbienceScript.new()
+	_ambience.name = "RewindAmbience"
+	_ambience.half_period = _trap_a.cycle_period
+	_ambience.pause_ramp_seconds = DREAMGAP_RAMP_SECONDS
+	var avoid: Array[Vector2] = [Vector2(_a_left, _a_right), Vector2(_window_x - 200.0, _window_x + 200.0)]
+	_ambience.setup(_length, get_floor_y_at, _b_left, _b_right, FLOOR_Y, avoid)
+	_wall.add_sibling(_ambience)
+	# 线稿世界：世界之上、UI 之下。
+	var line_art := LineArtLayerScript.new()
+	line_art.name = "LineArtLayer"
+	line_art.layer = _ui_layer.layer
+	line_art.ramp_seconds = DREAMGAP_RAMP_SECONDS
+	add_child(line_art)
+	move_child(line_art, _ui_layer.get_index())
+	# 丽娘在线稿世界里保持彩色（2026-12-15 用户定）：线稿层之上盖一个彩色副本。
+	var keeper := ColourKeeperScript.new()
+	keeper.name = "ColourKeeper"
+	keeper.layer = _ui_layer.layer
+	keeper.setup(_player.get_node("PlayerVisual/Sprite") as AnimatedSprite2D, line_art.get_amount)
+	add_child(keeper)
+	move_child(keeper, _ui_layer.get_index())
+
+
+# --- 收尾：捡碎片离场 -------------------------------------------------------------
+
+func _build_dream_exit() -> void:
+	_dream_exit = DreamExitScript.new()
+	_dream_exit.name = "DreamExit"
+	# 紧跟墙面：画在墙前、栏杆前景和人物之后。
+	_wall.add_sibling(_dream_exit)
+	_dream_exit.fragment_reached.connect(_on_dream_fragment_reached)
+
+
+## 捡起第四块碎片：锁输入 → 金光照出母亲的影子约 1 秒、淡去 → 黑屏切关。
+## Flag 和梦奁在演出前就写好，离关存档会带上。
+func _on_dream_fragment_reached(_body: Node2D) -> void:
+	if _phase != Phase.GHOST_DEAD or _is_resetting:
 		return
 	_is_resetting = true
+	_player.lock_input(LOCK_SOURCE)
+	_player.velocity = Vector2.ZERO
+	StoryFlagManager.set_flag(FLAG_DREAM_FRAGMENT_TAKEN)
+	if not MemoryManager.has_memory(MEMORY_TRUNK_FRAGMENT):
+		MemoryManager.unlock_memory(MEMORY_TRUNK_FRAGMENT)
+	MemoryManager.set_memory_stage(MEMORY_TRUNK_FRAGMENT, TRUNK_STAGE_DREAM)
+	dream_fragment_taken.emit()
+	await _dream_exit.play_reveal()
 	_faint_and_leave()
 
 
-## 吓晕：先留一拍看家丁消散，慢慢黑下去，黑着屏直接切到下一关的开头。
+## 影子淡去后停一拍，慢慢黑下去，黑着屏直接切到下一关的开头。
 ## 醒来那一套交给下一关：这里只写下 FLAG_WAKE_PENDING。离关存档
 ## （go_to_next_level 里）在写 Flag 之后，读档会落在 courtyard_04 并照样醒来。
 ## 不还输入锁：场景马上就换了，留着锁才不会在最后几帧被玩家动到。
@@ -764,28 +840,20 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_window_visual.color = WINDOW_COLOR
 
 
-## 家丁死后陷阱撤场。闸门 A：立刻停用（不再判定），视觉淡出后隐藏；
-## 鬼魂死亡发生在陷阱自己的物理回调里，停用必须 deferred。
+## 家丁死后陷阱撤场。闸门 A（匾额）：倒放循环停止，停在落地的样子、不再判定
+## （决策 26）；鬼魂死亡发生在陷阱自己的物理回调里，停用由 stop_fallen() deferred。
 ## 河 B 不能“消失”——那是地形，消失了地上就是个窟窿：改成平静下来
 ## （石头全部留下、水不再致命），玩家往回走也不会被困、不会被复位。
 func _dismiss_traps() -> void:
-	if _trap_tween != null:
-		_trap_tween.kill()
-	_trap_a.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
-	_trap_tween = create_tween()
-	_trap_tween.tween_property(_trap_a, "modulate:a", 0.0, TRAP_DISMISS_SECONDS)
-	_trap_tween.tween_callback(func() -> void: _trap_a.visible = false)
+	_trap_a.stop_fallen()
 	_trap_b.settle.call_deferred()
 
 
-## 复位时把闸门 A 请回来（河 B 由 reset_trap() 复原）。
+## 复位时让闸门 A 重新循环（河 B 由 reset_trap() 复原），收起碎片。
 func _restore_traps() -> void:
-	if _trap_tween != null:
-		_trap_tween.kill()
-		_trap_tween = null
 	_trap_a.process_mode = Node.PROCESS_MODE_INHERIT
-	_trap_a.modulate.a = 1.0
-	_trap_a.visible = true
+	if _dream_exit != null:
+		_dream_exit.reset()
 
 
 func _exit_tree() -> void:

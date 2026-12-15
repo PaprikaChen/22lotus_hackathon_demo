@@ -1,5 +1,6 @@
 extends CanvasLayer
-## courtyard_01 墙下拼箱子：把捡来的箱板拖回箱子轮廓上，一次成功、十秒内能拼完。
+## courtyard_03 回程墙下拼箱子：把捡来的三块箱板拖回箱子轮廓上，一次成功、十秒内能拼完。
+## 三块 = c01、c02、c03 各一块（2026-12-15 定）；追逐战里的第四块留到主屋，不进这里。
 ##
 ## 复用皮影拼贴的 CollageBoard / CollagePiece / CollageSlot（拖拽、吸附、
 ## 回素材栏都在那边）。这里只搭一块灰盒画板、开关界面、锁玩家输入。
@@ -15,9 +16,8 @@ const BOARD_COLOR := Color(0, 0, 0, 0.72)
 const WOOD := Color(0.48, 0.34, 0.22)
 const GHOST := Color(1, 1, 1, 0.12)
 const TRAY_HEIGHT := 170.0
-## 每块箱板：id、尺寸、相对画面中心的落点。
+## 每块箱板：id、尺寸、相对画面中心的落点。灰盒：两块侧板 + 盖板，正侧面看像一只立在地上的箱子。
 const PIECES := [
-	{"id": &"board_bottom", "size": Vector2(320, 44), "offset": Vector2(0, 110)},
 	{"id": &"board_left", "size": Vector2(44, 180), "offset": Vector2(-138, 0)},
 	{"id": &"board_right", "size": Vector2(44, 180), "offset": Vector2(138, 0)},
 	{"id": &"board_lid", "size": Vector2(320, 44), "offset": Vector2(0, -110)},
@@ -109,7 +109,7 @@ func _build() -> void:
 	tray_bg.polygon = _rect(Vector2(size.x * 0.5, size.y - TRAY_HEIGHT * 0.5), Vector2(size.x, TRAY_HEIGHT))
 	tray.add_child(tray_bg)
 	# 素材栏里打乱一下顺序摆，不按落点顺序排。
-	var tray_order := [2, 0, 3, 1]
+	var tray_order := [2, 0, 1]
 	for i in PIECES.size():
 		var spec: Dictionary = PIECES[i]
 		var slot := CollageSlot.new()
@@ -128,7 +128,7 @@ func _build() -> void:
 		piece.hit_size = spec.size + Vector2(24, 24)
 		piece.tray_scale = 0.6
 		var column := float(tray_order.find(i))
-		piece.position = Vector2(size.x * (0.2 + 0.2 * column), size.y - TRAY_HEIGHT * 0.5)
+		piece.position = Vector2(size.x * (0.3 + 0.2 * column), size.y - TRAY_HEIGHT * 0.5)
 		var art := Polygon2D.new()
 		art.color = WOOD.lightened(0.06 * i)
 		art.polygon = _rect(Vector2.ZERO, spec.size)

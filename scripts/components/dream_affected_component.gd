@@ -29,6 +29,13 @@ enum DreamEffectType { TIME_SCALE, VISUAL_REVEAL, BOTH }
 ## CanvasItem's visibility. Disable to drive custom visuals via signals.
 @export var auto_apply_reveal: bool = true
 
+## 神之力开始后，用多少真实秒从原速渐渐慢到目标速度（缓出曲线：先快后慢）。
+## 0 = 一开就到位（默认，旧行为）。收招时一律立即恢复原速。
+@export_range(0.0, 2.0, 0.05) var ramp_seconds: float = 0.0
+
+## 本次神之力开始的时刻（毫秒，真实时间）。
+var _slow_started_msec: int = 0
+
 
 func _ready() -> void:
 	WorldTimeManager.slow_time_started.connect(_on_slow_time_started)
@@ -52,14 +59,26 @@ func affects_reveal() -> bool:
 func get_scaled_delta(delta: float) -> float:
 	if not affects_time() or not WorldTimeManager.is_slow_time_active():
 		return delta
-	if custom_time_scale >= 0.0:
-		return delta * custom_time_scale
-	return delta * WorldTimeManager.world_time_scale
+	var target := custom_time_scale if custom_time_scale >= 0.0 \
+		else WorldTimeManager.world_time_scale
+	return delta * lerpf(1.0, target, get_ramp_progress())
+
+
+## 渐慢进度 0..1（已缓出）：0 = 还是原速，1 = 已到目标速度。没开神之力为 0。
+## 表现层（线稿、色调）可以读它和时间同步淡入。
+func get_ramp_progress() -> float:
+	if not WorldTimeManager.is_slow_time_active():
+		return 0.0
+	if ramp_seconds <= 0.0:
+		return 1.0
+	var t := clampf((Time.get_ticks_msec() - _slow_started_msec) / 1000.0 / ramp_seconds, 0.0, 1.0)
+	return 1.0 - (1.0 - t) * (1.0 - t)
 
 
 # --- Internal ---------------------------------------------------------------
 
 func _on_slow_time_started() -> void:
+	_slow_started_msec = Time.get_ticks_msec()
 	dream_gap_started.emit()
 	if affects_reveal():
 		_apply_reveal(true)

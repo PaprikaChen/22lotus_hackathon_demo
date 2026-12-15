@@ -217,10 +217,11 @@
     路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
     03 的右端和 04 的左端都画着游廊栏杆，接缝自然。出口 `ToCourtyard04`
     （LevelExit，走到即触发）在右墙前，`required_flag =
-    hallway_chase.ghost_defeated`：家丁死时写下这个持久 Flag，出口才放行。
+    hallway_chase.dream_fragment_taken`：捡起匾额下的碎片才放行（2026-12-15
+    起；之前是 `ghost_defeated`），家丁死后不能绕过碎片直接走掉。
     **本关是一场幻境，只在追逐时存在**（用户设定，2026-11-10）：家丁死后
     不回这里；带着 Flag 进关（旧存档 / 回头走）黑着屏直接转去出口的
-    target_scene，不重演教学和追逐。左门开仍保留，只是调试反馈。本关是神之力的
+    target_scene，不重演教学和追逐。家丁死后左门**不开**（决策 28）。本关是神之力的
     **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
     和用法、陷阱 B 让玩家自己发现并练习。A 前 1.5 旅行秒用对话框讲解（只讲
     一次），之后屏幕上方常驻按键提示直到穿过 A；B 是**断桥渡河**
@@ -232,11 +233,20 @@
     家丁进河 = B 命中，硬直 `ghost_stun_seconds = 2.0`（玩家要在歇脚石上停约
     3 秒）。重来规则：教学段没过 A
     失败回最左端，过了 A 回 B 前；追逐中被抓或踩陷阱从窗前重开（不写存档，黑幕后才开始
-    鬼魂前摇）；家丁死后闸门 A 立刻停用（deferred 设 `PROCESS_MODE_DISABLED`）并
-    淡出隐藏，河 B **不能停用**（它是地形，停用了地上就是窟窿）而是 `settle()`：
+    鬼魂前摇）；家丁死后闸门 A `stop_fallen()`：停在落地的样子、不再判定
+    （倒放循环停止，决策 26），河 B **不能停用**（它是地形，停用了地上就是窟窿）而是 `settle()`：
     石头全部留下、水不再致命；重来时两者恢复。设计过程见
-    `HALLWAY_CHASE_DESIGN.md`。家丁死后玩家吓晕（用户设定）：停 0.8 秒 → 慢黑
-    → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
+    `HALLWAY_CHASE_DESIGN.md`。**倒放演示（2026-12-15，灰盒，全部运行时生成）**：
+    `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画匾额，GateVisual 隐藏）；
+    `Background/RewindAmbience`（`hallway_rewind_ambience.gd`，神之力下 0.6 秒渐停、
+    收招即恢复，家丁死后 `stop_loop()`）；`ColourKeeper`（`dream_colour_keeper.gd`，
+    线稿层之上画丽娘的彩色副本）；`LineArtLayer`（`dream_line_art_layer.gd`，和 UI 同层
+    号、排在 UI 前面，神之力时线稿）；TrapA 和 Ghost 的 `DreamAffectedComponent.ramp_seconds
+    = 0.6`（逐渐变慢）。**收尾（决策 28，2026-12-15，灰盒）**：家丁死后
+    `Background/DreamExit`（`hallway_chase_dream_exit.gd`，运行时生成）在匾额
+    落点浮现发光碎片；玩家走回去走到即捡起 → 锁输入、写
+    `hallway_chase.dream_fragment_taken`、梦奁【箱子碎片】到阶段 3 →
+    金光照出墙上母亲的影子约 1 秒后淡去（灰盒剪影）→ 停 0.3 秒 → 慢黑 → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
     `go_to_next_level()` 去 courtyard_04 的开头（离关存档在写 Flag 之后，读档
     也会醒来）。**醒来演出在 courtyard_04 的 StoryDirector**：进关第一帧
     `set_opaque` 黑屏 → 亮起 → 左右张望走几步（`WAKE_LOOK_STEPS`，走
