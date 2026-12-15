@@ -19,6 +19,7 @@ signal unsupported(piece_id: StringName)
 signal completed
 
 const Data := preload("res://scripts/ui/box_puzzle_data.gd")
+const ToonStyle := preload("res://scripts/ui/box_toon_style.gd")
 
 enum PieceState { LOOSE, SEATED }
 
@@ -35,6 +36,8 @@ const MODEL_DIR := "res://assets/art/models/box/"
 var clash_count: int = 0
 ## 加进场景树之前设：开了就用 glb 模型替掉体素方块显示（碰撞、吸附仍按体素格子算）。
 var use_models: bool = false
+## 加进场景树之前设：三渲二风格（box_toon_style.gd 的 STYLES）；&"off" = 原来的写实光照。
+var toon_style: StringName = &"off"
 
 var _carcass: Dictionary = {}
 var _specs: Dictionary = {}
@@ -65,6 +68,7 @@ var _distance: float = 4.9
 var _focus: Vector3 = Vector3(0.0, 4.0, 6.0) * CELL
 var _shake: float = 0.0
 var _complete: bool = false
+var _post: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -73,6 +77,11 @@ func _ready() -> void:
 
 func get_camera() -> Camera3D:
 	return _camera
+
+
+## 三渲二后处理的材质（没开风格时 null）。
+func get_post_material() -> ShaderMaterial:
+	return _post
 
 
 func get_selected() -> StringName:
@@ -500,6 +509,7 @@ func _build() -> void:
 	_camera.fov = 42.0
 	add_child(_camera)
 	_update_camera()
+	_post = ToonStyle.apply(self, _camera, toon_style)
 
 
 func _place_home(id: StringName, b: Basis, spot: Vector3i) -> void:
