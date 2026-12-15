@@ -131,7 +131,16 @@ func _run_self_test() -> void:
 	_check(intro and dialogue.get_current_text() == _level.TRAP_A_INTRO.get_slice("\n", 0),
 		"走近陷阱A时讲解神之力")
 	_check(not hint.visible, "讲解期间不叠按键提示")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var adv: Label = _level._advance_hint
+	_check(adv.visible and adv.text.contains("空格") and adv.text.contains("1 / 4"),
+		"对话开着时醒目提示按空格继续（%s）" % adv.text)
+	_check(not _level._msg_panel.visible, "没有消息时不显示空的消息条")
 	dialogue.hide_box()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not adv.visible, "对话关掉后翻页提示隐藏")
 	var hint_shown: bool = await _until(func() -> bool: return hint.visible, 60)
 	_check(hint_shown, "讲解后常驻按键提示")
 	_level._on_trap_player_hit(_body, trap_a)
