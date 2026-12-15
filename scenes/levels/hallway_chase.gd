@@ -156,6 +156,11 @@ var _dream_exit: Node2D = null
 var _ambience: Node2D = null
 var _plaque: Node2D = null
 var _tutorial_hint: Label = null
+## 对话框开着时屏幕下方的“按空格继续 1/4”：共用对话框的翻页提示太小，
+## 玩家在匾额教学处以为按键失灵（2026-12-15）。只在本关加，不改共用对话框。
+var _advance_hint: Label = null
+var _dialogue_lines: PackedStringArray = PackedStringArray()
+var _advance_pulse: float = 0.0
 ## 教学进度：讲解只放一次（整关有效）；是否已过 A 决定教学段失败的落点。
 var _trap_a_intro_shown: bool = false
 var _passed_trap_a: bool = false
@@ -195,6 +200,7 @@ var _length: float = 0.0
 @onready var _energy_bar: ProgressBar = $UI/EnergyPanel/Rows/EnergyBar
 @onready var _energy_panel: PanelContainer = $UI/EnergyPanel
 @onready var _event: Label = $UI/MsgPanel/Rows/EventLabel
+@onready var _msg_panel: Control = $UI/MsgPanel
 @onready var _ui_layer: CanvasLayer = $UI
 
 
@@ -207,6 +213,8 @@ func _ready() -> void:
 	_wire()
 	_build_vignette()
 	_build_tutorial_hint()
+	_build_advance_hint()
+	_msg_panel.visible = false # 没有消息时不留一块空黑条
 	_build_dream_exit()
 	_build_rewind_presentation()
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
@@ -233,6 +241,7 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_pressure(delta)
 	_update_tutorial(delta)
+	_update_advance_hint(delta)
 	_energy_bar.value = WorldTimeManager.get_energy_ratio()
 	match WorldTimeManager.current_state:
 		WorldTimeManager.SlowTimeState.ACTIVE:
@@ -548,6 +557,47 @@ func _build_tutorial_hint() -> void:
 	_tutorial_hint.offset_right = 360.0
 	_tutorial_hint.offset_top = 112.0
 	_tutorial_hint.offset_bottom = 146.0
+
+
+func _build_advance_hint() -> void:
+	_advance_hint = Label.new()
+	_advance_hint.name = "AdvanceHint"
+	_advance_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_advance_hint.add_theme_font_size_override(&"font_size", 22)
+	_advance_hint.add_theme_color_override(&"font_color", Color(1.0, 0.9, 0.55))
+	_advance_hint.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
+	_advance_hint.add_theme_constant_override(&"outline_size", 6)
+	_advance_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_advance_hint.visible = false
+	_ui_layer.add_child(_advance_hint)
+	_advance_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_advance_hint.offset_left = -300.0
+	_advance_hint.offset_right = 300.0
+	_advance_hint.offset_top = -200.0
+	_advance_hint.offset_bottom = -168.0
+
+
+## 记下这段话有几行，提示里显示“第几行 / 共几行”。
+func _show_text(text: String) -> void:
+	_dialogue_lines = PackedStringArray()
+	for line in text.split("\n"):
+		if not line.strip_edges().is_empty():
+			_dialogue_lines.append(line)
+	super._show_text(text)
+
+
+func _update_advance_hint(delta: float) -> void:
+	var open: bool = _dialogue != null and _dialogue.is_showing() and not _is_resetting
+	_advance_hint.visible = open
+	if not open:
+		_advance_pulse = 0.0
+		return
+	_advance_pulse += delta
+	var index := _dialogue_lines.find(_dialogue.get_current_text())
+	var count := _dialogue_lines.size()
+	var tail := "　%d / %d" % [index + 1, count] if count > 1 and index >= 0 else ""
+	_advance_hint.text = "按 空格 继续" + tail
+	_advance_hint.modulate.a = 0.65 + 0.35 * sin(_advance_pulse * 4.0)
 
 
 ## 代码生成的径向暗角（黑边、中心透明），初始全透明。
@@ -873,4 +923,5 @@ func _exit_tree() -> void:
 
 func _show(message: String) -> void:
 	_event.text = message
+	_msg_panel.visible = not message.strip_edges().is_empty()
 	print("[LEVEL:hallway_chase] ", message)
