@@ -129,11 +129,24 @@ panel(d, 5, TOP1, "⑥ 倒放升回", [("p", "③④⑤倒着播："), ("p", "�
 
 TOP2 = 560
 def p7(b):
-    cx, fl = plaque_scene(b, 48, tint=(110, 160, 230))
-    girl(d, cx, fl, 80, run=True)
+    # 神之力：整个画面变成纸上墨线（程序做），只有丽娘保持原色
+    x0, y0, x1, y1 = b
+    PAPER, LINE = (240, 236, 226), (40, 34, 30)
+    d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 2], fill=PAPER, outline=LINE, width=2)
+    d.line([(x0 + 2, y0 + 22), (x1 - 2, y0 + 22)], fill=LINE, width=2)
+    d.line([(x0 + 2, y1 - 30), (x1 - 2, y1 - 30)], fill=LINE, width=2)
+    cx = (x0 + x1) / 2
+    for bx in (cx - 55, cx + 55):
+        d.polygon([(bx - 8, y0 + 22), (bx + 8, y0 + 22), (bx, y0 + 34)], outline=LINE, width=2)
+    top = y0 + 48
+    d.rectangle([cx - 75, top, cx + 75, top + 42], fill=PAPER, outline=LINE, width=2)
+    for k in range(3):
+        kx = cx - 45 + k * 45
+        d.rectangle([kx - 11, top + 10, kx + 11, top + 32], outline=LINE, width=2)
+    girl(d, cx, y1 - 30, 80, fill=(120, 175, 200), run=True)
 def p8(b):
     cx, fl = plaque_scene(b, DOWN, crack=True)
-panel(d, 0, TOP2, "⑦ 神之力：定在半空", [("p", "停住、泛蓝；丽娘从下面过")], p7)
+panel(d, 0, TOP2, "⑦ 神之力：定在半空", [("p", "画面变线稿，只有丽娘有颜色"), ("p", "匾额不到一秒慢慢停住")], p7)
 panel(d, 1, TOP2, "⑧ 击败家丁后", [("p", "落地后不再升起，不再伤人")], p8)
 
 # deliverables
@@ -164,7 +177,7 @@ for k in range(6):
         d.ellipse([x - r, y - r, x + r, y + r], fill=col)
     label(d, (cx, b[3] + 6), str(k + 1), 13, GREY, anchor="ma")
 
-label(d, (30, 930), "匾额本身只要两张静态图，下落、升回、抖动、定住、变色都由程序做；真正要画的帧动画只有尘土这一套。", 18, BLUE, b=True)
+label(d, (30, 930), "匾额本身只要两张静态图，下落、升回、抖动、定住、变线稿都由程序做；真正要画的帧动画只有尘土这一套。", 18, BLUE, b=True)
 label(d, (30, 964), "匾上写什么字待定，先空着或写占位字。", 15, GREY)
 im.save(os.path.join(HERE, "handoff_plaque_frames.png"))
 
