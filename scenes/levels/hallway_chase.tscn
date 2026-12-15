@@ -147,7 +147,7 @@ script = ExtResource("14")
 target_scene = "res://scenes/levels/courtyard_04.tscn"
 trigger_on_touch = true
 prompt_text = "走出游廊"
-required_flag = &"hallway_chase.ghost_defeated"
+required_flag = &"hallway_chase.dream_fragment_taken"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToCourtyard04"]
 position = Vector2(0, -280)

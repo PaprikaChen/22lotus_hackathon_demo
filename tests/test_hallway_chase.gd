@@ -21,6 +21,7 @@ var _fail_count := 0
 func _ready() -> void:
 	WorldTimeManager.reset_state()
 	StoryFlagManager.clear_flag(FLAG_GHOST_DEFEATED)
+	StoryFlagManager.clear_flag(&"hallway_chase.dream_fragment_taken")
 	var packed := load(LEVEL_SCENE) as PackedScene
 	_level = packed.instantiate()
 	add_child(_level)
@@ -45,6 +46,38 @@ func _run_self_test() -> void:
 	_check(_level._b_left > _level._a_right, "陷阱B在A右侧")
 	_check(_level._window_x > _level._b_right, "窗户在B右侧")
 	_check(_level._length > _level._window_x, "右墙在窗户右侧")
+
+	# --- 1a. 匾额、倒放循环、渐慢与线稿世界（灰盒表现）---
+	var ambience = _level.get_node("Background/RewindAmbience")
+	var line_art = _level.get_node("LineArtLayer")
+	_check(trap_a.has_node("PlaqueVisual") and not trap_a.get_node("GateVisual").visible,
+		"陷阱 A 画成匾额，方块闸门隐藏")
+	_check(line_art.get_index() < _level.get_node("UI").get_index(), "线稿层在 UI 之下")
+	var ph0: float = ambience.get_phase()
+	await _wait_frames(20)
+	_check(ambience.is_looping() and not is_equal_approx(ambience.get_phase(), ph0), "环境在循环")
+	trap_a.set_cycle_time(1.0)
+	WorldTimeManager.request_slow_time()
+	await _wait_frames(3)
+	var t_early: float = trap_a.get_cycle_time()
+	_check(t_early > 1.02, "刚开神之力匾额还在动，不是一下定住（%.3f）" % t_early)
+	await _wait_frames(45)
+	var t_late: float = trap_a.get_cycle_time()
+	await _wait_frames(5)
+	_check(is_equal_approx(trap_a.get_cycle_time(), t_late), "不到一秒匾额完全定住")
+	_check(line_art.get_amount() > 0.99, "线稿世界已完全淡入")
+	var ph1: float = ambience.get_phase()
+	await _wait_frames(10)
+	_check(is_equal_approx(ambience.get_phase(), ph1), "神之力下倒放循环暂停")
+	var keeper = _level.get_node("ColourKeeper")
+	_check(keeper.is_showing() and keeper.get_index() > line_art.get_index()
+		and keeper.get_index() < _level.get_node("UI").get_index(), "丽娘的彩色副本盖在线稿之上、UI 之下")
+	WorldTimeManager.reset_state()
+	await _wait_frames(30)
+	_check(line_art.get_amount() == 0.0, "收招后颜色恢复")
+	_check(not keeper.is_showing(), "收招后彩色副本隐藏")
+	_check(not is_equal_approx(ambience.get_phase(), ph1), "收招后倒放循环继续")
+	trap_a.reset_trap()
 	_check(camera.limit_left == 0 and camera.limit_right == int(_level._length),
 		"相机边界 = 布局全长")
 	_check(absf(trap_a.global_position.x - (_level._a_left + _level._a_right) * 0.5) < 1.0,
@@ -286,18 +319,41 @@ func _run_self_test() -> void:
 	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
 	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
 		"鬼死后河平静下来：石头留下、水不再致命")
-	var traps_gone: bool = await _until(func() -> bool: return not trap_a.visible, 120)
-	_check(traps_gone, "鬼死后闸门淡出消失")
-	_check(_level._is_resetting, "鬼死后进入吓晕黑屏")
+	_check(trap_a.visible and trap_a.get_node("GateVisual").position.y == 0.0,
+		"鬼死后匾额停在落地的样子，不再升起")
+	_check(not door_shape.disabled, "鬼死后左门仍锁死，只能往右走")
+	_check(not _level._is_resetting, "鬼死后不直接黑屏")
+	_check(not _level.get_node("Background/RewindAmbience").is_looping(), "鬼死后倒放循环停止")
+	_check(not _level._exit.is_open(), "捡碎片前右端出口不放行")
 	_level._on_trap_player_hit(_body, trap_a)
 	await _wait_frames(2)
 	_check(_level._phase == 2, "家丁死后踩陷阱不再复位")
 
-	# --- 8. 吓晕：黑着屏直接切到 courtyard_04 的开头，醒来交给那边 ---
+	# --- 8. 收尾：走回匾额下捡碎片 → 金光照出母亲的影子 → 黑屏切去 courtyard_04 ---
+	var dream_exit = _level.get_node("Background/DreamExit")
+	var armed: bool = await _until(dream_exit.is_armed, 180)
+	_check(armed and dream_exit.is_fragment_visible(), "匾额下浮现发光的碎片")
+	var frag_x: float = dream_exit.get_fragment_position().x
+	_check(absf(frag_x - (_level._a_left + _level._a_right) * 0.5) < 1.0, "碎片在匾额落点")
 	var fade = _level.get_node("ScreenFade")
-	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "吓晕前还没交接醒来")
-	var exited: bool = await _until(func() -> bool: return left.size() == 1, 300)
-	_check(exited and left[0].ends_with("courtyard_04.tscn"), "吓晕后切去 courtyard_04")
+	var saw_shadow: Array[bool] = [false]
+	_place(frag_x - 200.0)
+	await _wait_frames(3)
+	_check(not StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), "没走到碎片前不触发")
+	_place(frag_x)
+	var taken: bool = await _until(func() -> bool:
+		return StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), 60)
+	_check(taken, "走到碎片处即捡起")
+	_check(MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3, "梦奁【箱子碎片】到阶段 3")
+	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE), "捡起后锁输入")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "影子演出前还没交接醒来")
+	var exited: bool = await _until(func() -> bool:
+		if dream_exit.is_shadow_showing():
+			saw_shadow[0] = true
+		return left.size() == 1, 400)
+	_check(saw_shadow[0], "金光照出了墙上母亲的影子")
+	_check(not dream_exit.is_shadow_showing(), "影子淡去后才离场")
+	_check(exited and left[0].ends_with("courtyard_04.tscn"), "黑屏后切去 courtyard_04")
 	_check(fade.is_opaque(), "切场景时屏幕是黑的")
 	_check(StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "交接 Flag 已写下，醒来在下一关演")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE),
@@ -319,6 +375,7 @@ func _run_self_test() -> void:
 	_check(ghost.is_dormant() and not ghost.visible, "重进关卡不重演追逐")
 	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "重进关卡不会再演一次醒来")
 	StoryFlagManager.clear_flag(FLAG_GHOST_DEFEATED)
+	StoryFlagManager.clear_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN)
 
 	print("[TEST:hallway_chase] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
 	get_tree().quit(_fail_count)
