@@ -110,6 +110,7 @@ func _test_c03_escape() -> void:
 	box_spot.interact(p)
 	_check(await _until(func() -> bool: return box_ui.is_open(), 300, dialogue), "先一句念头，再翻出拼箱界面")
 	await _wait_frames(40)
+	_check(box_ui.get_puzzle().get_post_material() != null, "拼箱界面用暗夜风格")
 	box_ui.get_puzzle().auto_solve()
 	_check(await _until(func() -> bool: return not box_ui.is_open(), 900), "拼完界面收起")
 	_check(StoryFlagManager.has_flag(director.FLAG_BOX_ASSEMBLED), "拼好记 Flag")

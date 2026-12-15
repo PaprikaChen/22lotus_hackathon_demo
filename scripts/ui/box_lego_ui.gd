@@ -17,6 +17,10 @@ signal assembled
 
 const Puzzle := preload("res://scripts/ui/box_lego_puzzle_3d.gd")
 const KeyLegend := preload("res://scripts/ui/box_key_legend.gd")
+const ToonStyle := preload("res://scripts/ui/box_toon_style.gd")
+const INK_FONT := preload("res://assets/fonts/汇文明朝体.otf")
+## 冷墨界面的字色（灰蓝白，和关卡里的旁白一个调子）。
+const INK_TEXT := Color(0.76, 0.79, 0.86)
 
 const LOCK_SOURCE := &"box_assembly"
 ## 放在装配位附近却没吸上几次后冒心声 / 亮墨记。
@@ -34,6 +38,8 @@ const HINT_MARKS_AT := 4
 ## 装齐后的心声。山鸟图案已从真模型版去掉，原来那句“……又是这只山鸟。”先删（2026-12-16）；留空 = 不说话。
 @export var thought_complete: String = ""
 @export_range(0.0, 5.0, 0.1) var finish_hold: float = 2.2
+## 三渲二风格（2026-12-16 原型，见 box_toon_style.gd）：off = 原来的写实光照。
+@export_enum("off", "night", "pastel", "blend", "dusk", "dusk_grey", "card_a", "card_b", "dread", "dread_toon") var toon_style: String = "off"
 
 var _root: Control = null
 var _container: SubViewportContainer = null
@@ -109,16 +115,26 @@ func _build() -> void:
 	_container.add_child(_viewport)
 	_puzzle = Puzzle.new()
 	_puzzle.flip_enabled = allow_flip
+	_puzzle.toon_style = StringName(toon_style)
 	_viewport.add_child(_puzzle)
 	_container.gui_input.connect(_on_gui_input)
 	_puzzle.near_but_wrong.connect(_on_near_but_wrong)
 	_puzzle.completed.connect(_on_completed)
+	var ink := ToonStyle.ui_theme(StringName(toon_style)) == &"ink"
 	_legend = KeyLegend.new()
 	_legend.flip_enabled = allow_flip
 	_root.add_child(_legend)
-	_legend.position = size - _legend.size - Vector2(28, 28)
-	_root.add_child(_label(hint_text_flip if allow_flip else hint_text, 28.0))
-	_thought = _label("", size.y - 120.0)
+	_legend.ink_theme = ink
+	if ink:
+		# 暗夜：提示放进上边的电影黑边里，心声放进下边的黑边里；示意图贴在画面右下角、黑边上方。
+		var bar := size.y * 0.109
+		_legend.position = Vector2(size.x - _legend.size.x - 40, size.y - bar - _legend.size.y - 12)
+		_root.add_child(_ink_label(_label(hint_text_flip if allow_flip else hint_text, bar * 0.5 - 20), 22, 0.7))
+		_thought = _ink_label(_label("", size.y - bar * 0.5 - 22), 28, 1.0)
+	else:
+		_legend.position = size - _legend.size - Vector2(28, 28)
+		_root.add_child(_label(hint_text_flip if allow_flip else hint_text, 28.0))
+		_thought = _label("", size.y - 120.0)
 	_root.add_child(_thought)
 
 
@@ -211,6 +227,14 @@ func _say(text: String) -> void:
 	_thought.text = text
 	_thought.modulate.a = 0.0
 	create_tween().tween_property(_thought, "modulate:a", 1.0, 0.2)
+
+
+func _ink_label(label: Label, font_size: int, alpha: float) -> Label:
+	label.add_theme_font_override(&"font", INK_FONT)
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", Color(INK_TEXT, alpha))
+	label.size.y = font_size + 16
+	return label
 
 
 func _label(text: String, y: float) -> Label:

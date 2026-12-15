@@ -24,6 +24,32 @@ var flip_enabled: bool = true:
 		flip_enabled = value
 		queue_redraw()
 
+## 冷墨配色（配三渲二“暗夜”风格）：灰蓝线条、灰紫方块、按下时亮灯笼蓝，不画底板；字用游戏的明朝体。
+var ink_theme: bool = false:
+	set(value):
+		ink_theme = value
+		_font = INK_FONT if value else ThemeDB.fallback_font
+		queue_redraw()
+
+const INK_FONT := preload("res://assets/fonts/汇文明朝体.otf")
+## 两套配色：[暖色（原来的）, 冷墨]。
+const COLORS := {
+	"line": [Color(0.95, 0.88, 0.72), Color(0.72, 0.75, 0.83)],
+	"panel": [Color(0, 0, 0, 0.28), Color(0, 0, 0, 0.0)],
+	"lit": [Color(1.0, 0.85, 0.4), Color(0.56, 0.68, 1.0)],
+	"face_front": [Color(0.86, 0.62, 0.32), Color(0.6, 0.58, 0.68)],
+	"face_back": [Color(0.45, 0.32, 0.2), Color(0.24, 0.24, 0.31)],
+	"face_up": [Color(0.72, 0.56, 0.38), Color(0.48, 0.48, 0.58)],
+	"face_down": [Color(0.35, 0.25, 0.16), Color(0.17, 0.17, 0.23)],
+	"face_right": [Color(0.55, 0.4, 0.26), Color(0.37, 0.37, 0.46)],
+	"face_left": [Color(0.5, 0.36, 0.23), Color(0.32, 0.32, 0.41)],
+	"cube_edge": [Color(0.1, 0.07, 0.05), Color(0.04, 0.04, 0.07)],
+	"cube_dot": [Color(0.15, 0.08, 0.04), Color(0.08, 0.08, 0.12)],
+	"key_fill": [Color(0.25, 0.2, 0.16, 0.95), Color(0.07, 0.08, 0.11, 0.75)],
+	"key_text": [Color(0.95, 0.9, 0.8), Color(0.78, 0.8, 0.87)],
+	"key_text_lit": [Color(0.15, 0.08, 0.03), Color(0.04, 0.05, 0.1)],
+}
+
 var _spin_angle: float = 0.0
 var _spin_horizontal: bool = true
 var _spin_tween: Tween = null
@@ -35,7 +61,8 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(330, 300)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	if _font == null:
+		_font = ThemeDB.fallback_font
 
 
 ## 按键转了一档：键帽亮一下，小方块跟着转。
@@ -78,10 +105,15 @@ func _depth(p: Vector3) -> float:
 	return (_view() * p).z
 
 
+func _c(key: String, alpha: float = 1.0) -> Color:
+	var c: Color = COLORS[key][1 if ink_theme else 0]
+	return Color(c, c.a * alpha)
+
+
 func _draw() -> void:
 	var a := 1.0 if enabled else 0.35
-	var line := Color(0.95, 0.88, 0.72, a)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.28 * a), true)
+	var line := _c("line", a)
+	draw_rect(Rect2(Vector2.ZERO, size), _c("panel", a), true)
 	# 两圈环形箭头：后半圈先画（在方块后面），前半圈后画。
 	var rings: Array = [[true, Vector3.UP]]
 	if flip_enabled:
@@ -127,7 +159,7 @@ func _draw_ring_arrows(axis: Vector3, horizontal: bool, color: Color) -> void:
 		var side := Vector2(-dir.y, dir.x) * 7.0
 		var key := ("D" if sign_turn > 0 else "A") if horizontal else ("S" if sign_turn > 0 else "W")
 		var lit: float = _lit.get(key, 0.0)
-		var c := color.lerp(Color(1.0, 0.85, 0.4, color.a), lit)
+		var c := color.lerp(_c("lit", color.a), lit)
 		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), c)
 
 
@@ -138,12 +170,12 @@ func _draw_cube(a: float) -> void:
 	var h := CUBE * 0.5
 	# 六个面：法线、四个角、颜色（正面 +Z 涂记号色，顶面亮一点）。
 	var faces: Array = [
-		[Vector3.BACK, Color(0.86, 0.62, 0.32)],
-		[Vector3.FORWARD, Color(0.45, 0.32, 0.2)],
-		[Vector3.UP, Color(0.72, 0.56, 0.38)],
-		[Vector3.DOWN, Color(0.35, 0.25, 0.16)],
-		[Vector3.RIGHT, Color(0.55, 0.4, 0.26)],
-		[Vector3.LEFT, Color(0.5, 0.36, 0.23)],
+		[Vector3.BACK, _c("face_front")],
+		[Vector3.FORWARD, _c("face_back")],
+		[Vector3.UP, _c("face_up")],
+		[Vector3.DOWN, _c("face_down")],
+		[Vector3.RIGHT, _c("face_right")],
+		[Vector3.LEFT, _c("face_left")],
 	]
 	var visible: Array = []
 	for f: Array in faces:
@@ -162,22 +194,22 @@ func _draw_cube(a: float) -> void:
 		draw_colored_polygon(v[1], Color(col, a))
 		var outline: PackedVector2Array = v[1].duplicate()
 		outline.append(v[1][0])
-		draw_polyline(outline, Color(0.1, 0.07, 0.05, a), 1.5, true)
+		draw_polyline(outline, _c("cube_edge", a), 1.5, true)
 		if v[3]:
 			# 正面中间一个小点，看得出“正面”转到哪去了。
 			var quad: PackedVector2Array = v[1]
 			var mid: Vector2 = (quad[0] + quad[2]) * 0.5
-			draw_circle(mid, 4.0, Color(0.15, 0.08, 0.04, a))
+			draw_circle(mid, 4.0, _c("cube_dot", a))
 
 
 func _draw_key(letter: String, at: Vector2, caption: String, a: float) -> void:
 	var lit: float = _lit.get(letter, 0.0)
 	var rect := Rect2(at - Vector2(KEY, KEY) * 0.5, Vector2(KEY, KEY))
-	var fill := Color(0.25, 0.2, 0.16, 0.95 * a).lerp(Color(0.95, 0.78, 0.4, a), lit)
+	var fill := _c("key_fill", a).lerp(_c("lit", a), lit)
 	draw_rect(Rect2(rect.position + Vector2(0, 3), rect.size), Color(0, 0, 0, 0.5 * a), true)
 	draw_rect(rect, fill, true)
-	draw_rect(rect, Color(0.95, 0.88, 0.72, 0.8 * a), false, 2.0)
-	var text_col := Color(0.95, 0.9, 0.8, a).lerp(Color(0.15, 0.08, 0.03, a), lit)
+	draw_rect(rect, _c("line", 0.8 * a), false, 1.5 if ink_theme else 2.0)
+	var text_col := _c("key_text", a).lerp(_c("key_text_lit", a), lit)
 	draw_string(_font, Vector2(rect.position.x, at.y + 8), letter, HORIZONTAL_ALIGNMENT_CENTER, KEY, 22, text_col)
 	var cap_y := at.y + KEY * 0.5 + 18.0
-	draw_string(_font, Vector2(at.x - 40, cap_y), caption, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, Color(0.95, 0.88, 0.72, 0.85 * a))
+	draw_string(_font, Vector2(at.x - 40, cap_y), caption, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, _c("line", 0.85 * a))

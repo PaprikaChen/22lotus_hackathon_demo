@@ -440,6 +440,7 @@ player_path = NodePath("../../Player")
 [node name="BoxAssembly" type="CanvasLayer" parent="."]
 script = ExtResource("box_assembly_script")
 player_path = NodePath("../Player")
+toon_style = "dread"
 
 [node name="SlowTint" type="CanvasLayer" parent="."]
 layer = 45
