@@ -5,7 +5,9 @@ extends Node2D
 ## 之后的黑屏、梦奁、切关都归关卡。
 ##
 ## 只管画面和触发，不写 Flag、不碰梦奁。挂在 Background 下（画在墙前、人后），
-## 节点全部运行时生成。外观是灰盒：碎片是金色多边形，影子是一块深色的女人
+## 节点全部运行时生成。碎片本身是匾额碎块中的一块（2026-12-15 用户定），由
+## 匾额画面画；这里只画它的光晕（use_external_fragment() 后自带的金色占位块隐藏）。
+## 外观是灰盒：影子是一块深色的女人
 ## 剪影（发髻、长裙，和丽娘不一样），终稿归用户；正式的影子会复用第 0 步的
 ## 墙面影子层。
 
@@ -38,6 +40,7 @@ var _trigger_shape: CollisionShape2D = null
 var _tween: Tween = null
 var _pulse_t: float = 0.0
 var _armed: bool = false
+var _board: Polygon2D = null
 
 
 func _ready() -> void:
@@ -85,6 +88,16 @@ func play_reveal() -> void:
 	_tween.parallel().tween_property(_light, "modulate:a", 0.0, FADE_AWAY_SECONDS)
 	_tween.parallel().tween_property(_fragment, "modulate:a", 0.0, FADE_AWAY_SECONDS)
 	await _tween.finished
+
+
+## 碎片由别处画（匾额碎块），这里只留光晕、金光、影子和触发区。
+func use_external_fragment() -> void:
+	_board.visible = false
+
+
+## 碎片当前的亮度 0..1（浮现淡入、捡起后淡出），给画碎片的那边用。
+func get_fragment_alpha() -> float:
+	return _fragment.modulate.a if _fragment.visible else 0.0
 
 
 func reset() -> void:
@@ -167,12 +180,12 @@ func _build() -> void:
 	_glow.material = additive
 	_glow.self_modulate = LIGHT_COLOR
 	_glow.scale = Vector2(1.1, 0.8)
-	_glow.position = Vector2(0, -10)
+	_glow.position = Vector2(0, -24)
 	_fragment.add_child(_glow)
-	var board := Polygon2D.new()
-	board.color = FRAGMENT_COLOR
-	board.polygon = PackedVector2Array([Vector2(-26, -10), Vector2(22, -15), Vector2(26, 0), Vector2(-24, 0)])
-	_fragment.add_child(board)
+	_board = Polygon2D.new()
+	_board.color = FRAGMENT_COLOR
+	_board.polygon = PackedVector2Array([Vector2(-26, -10), Vector2(22, -15), Vector2(26, 0), Vector2(-24, 0)])
+	_fragment.add_child(_board)
 
 	_trigger = Area2D.new()
 	_trigger.name = "Trigger"

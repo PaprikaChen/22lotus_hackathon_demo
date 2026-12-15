@@ -1,5 +1,5 @@
 # Builds the art handoff doc as a Word file with images embedded (the online export drops them).
-# Content mirrors the Claude doc at rev 42. Output: 追逐战关卡美术交接文档.docx
+# Content mirrors the Claude doc at rev 43. Output: 追逐战关卡美术交接文档.docx
 import os, sys
 from PIL import Image
 from docx import Document
@@ -82,7 +82,7 @@ table([
     ["物件", "状态"],
     ["锁死的门", "关闭"],
     ["门洞框", "前片、后片（前片挡在匾额前）"],
-    ["匾额", "完整、裂纹各一张 + 尘土一套帧；下落、升回、抖动、定住由程序做（见图 6）"],
+    ["匾额", "完整一张 + 碎块拆件 5 块（每块一张，断口像木头断开，拼起来和完整那张严丝合缝）+ 尘土一套帧；下落、碎开、拼回、升回、抖动、定住由程序做。家丁死后停在碎了一地，中间第 3 块发光，就是捡起后收进梦奁的碎片（见图 6）"],
     ["河水", "流动水面、平静水面各一张（可平铺）+ 水花、涟漪各一套帧（见图 7）"],
     ["画石 ×2", "各一张；浮出、下沉由程序做"],
     ["歇脚石墩", "一张；浮出由程序做"],

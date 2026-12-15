@@ -154,6 +154,7 @@ var _window_tween: Tween = null
 var _deny_tween: Tween = null
 var _dream_exit: Node2D = null
 var _ambience: Node2D = null
+var _plaque: Node2D = null
 var _tutorial_hint: Label = null
 ## 教学进度：讲解只放一次（整关有效）；是否已过 A 决定教学段失败的落点。
 var _trap_a_intro_shown: bool = false
@@ -674,9 +675,10 @@ func _on_ghost_died() -> void:
 	# 左门不开（决策 28）：左边没有出口，只能往右走回匾额下。
 	_dismiss_traps()
 	_ambience.stop_loop()
-	var a_mid := (_a_left + _a_right) * 0.5
-	var shadow_x := a_mid + DreamExitScript.SHADOW_OFFSET_X
-	_dream_exit.place.call_deferred(Vector2(a_mid, get_floor_y_at(a_mid)), get_floor_y_at(shadow_x))
+	# 发光碎片就是匾额碎块中的一块（2026-12-15 用户定），放在它落定的地方。
+	var frag: Vector2 = _plaque.get_glow_piece_ground_point()
+	var shadow_x := frag.x + DreamExitScript.SHADOW_OFFSET_X
+	_dream_exit.place.call_deferred(Vector2(frag.x, get_floor_y_at(frag.x)), get_floor_y_at(shadow_x))
 	chase_won.emit()
 	# 用时与被抓次数是调节奏的标尺（目标 20–40s），留在消息里。
 	_show("家丁被陷阱击毙。（追逐用时 %.1fs，被抓 %d 次）" % [_chase_time, _caught_count])
@@ -690,14 +692,18 @@ func _build_rewind_presentation() -> void:
 	_ghost.get_node("DreamAffected").ramp_seconds = DREAMGAP_RAMP_SECONDS
 	# 匾额画面取代方块闸门；家丁死后陷阱停用，画面仍要画出落地的样子。
 	_trap_a.get_node("GateVisual").visible = false
-	var plaque := PlaqueVisualScript.new()
-	plaque.name = "PlaqueVisual"
-	plaque.process_mode = Node.PROCESS_MODE_ALWAYS
-	_trap_a.add_child(plaque)
+	_plaque = PlaqueVisualScript.new()
+	_plaque.name = "PlaqueVisual"
+	_plaque.process_mode = Node.PROCESS_MODE_ALWAYS
+	_trap_a.add_child(_plaque)
+	# 收尾的发光碎片是匾额的一块：亮度跟着 DreamExit 的浮现走，它自带的占位块隐藏。
+	_plaque.glow_source = _dream_exit.get_fragment_alpha
+	_dream_exit.use_external_fragment()
 	# 花瓣 / 灯笼 / 水纹：正放一遍、倒放回去，半程 = 匾额周期。
 	_ambience = RewindAmbienceScript.new()
 	_ambience.name = "RewindAmbience"
-	_ambience.half_period = _trap_a.cycle_period
+	_ambience.bind_trap(_trap_a)
+	_ambience.rewind_tail = PlaqueVisualScript.REWIND_TAIL
 	_ambience.pause_ramp_seconds = DREAMGAP_RAMP_SECONDS
 	var avoid: Array[Vector2] = [Vector2(_a_left, _a_right), Vector2(_window_x - 200.0, _window_x + 200.0)]
 	_ambience.setup(_length, get_floor_y_at, _b_left, _b_right, FLOOR_Y, avoid)
@@ -741,6 +747,7 @@ func _on_dream_fragment_reached(_body: Node2D) -> void:
 		MemoryManager.unlock_memory(MEMORY_TRUNK_FRAGMENT)
 	MemoryManager.set_memory_stage(MEMORY_TRUNK_FRAGMENT, TRUNK_STAGE_DREAM)
 	dream_fragment_taken.emit()
+	_plaque.take_glow_piece()
 	await _dream_exit.play_reveal()
 	_faint_and_leave()
 
@@ -854,6 +861,8 @@ func _restore_traps() -> void:
 	_trap_a.process_mode = Node.PROCESS_MODE_INHERIT
 	if _dream_exit != null:
 		_dream_exit.reset()
+	if _plaque != null:
+		_plaque.reset_glow_piece()
 
 
 func _exit_tree() -> void:
