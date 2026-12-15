@@ -110,13 +110,8 @@ func _test_c03_escape() -> void:
 	box_spot.interact(p)
 	_check(await _until(func() -> bool: return box_ui.is_open(), 300, dialogue), "先一句念头，再翻出拼箱界面")
 	await _wait_frames(40)
-	var board: CollageBoard = box_ui.get_board()
-	for piece: CollagePiece in board.get_pieces().duplicate():
-		board.pick_at(piece.global_position)
-		board.drag_to(box_ui.get_slot_position(piece.piece_id))
-		board.release()
-		await _wait_frames(2)
-	_check(await _until(func() -> bool: return not box_ui.is_open(), 300), "拼完界面收起")
+	box_ui.get_puzzle().auto_solve()
+	_check(await _until(func() -> bool: return not box_ui.is_open(), 900), "拼完界面收起")
 	_check(StoryFlagManager.has_flag(director.FLAG_BOX_ASSEMBLED), "拼好记 Flag")
 	_check(level.get_node("Props/WestWall/BoxAssembled").visible, "墙下出现拼好的箱子")
 

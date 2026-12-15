@@ -30,7 +30,7 @@
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://bn5od5wy833a5" path="res://assets/audio/music/03courtyard_03.mp3" id="bgm_stream"]
 
-[ext_resource type="Script" path="res://scripts/ui/box_assembly_ui.gd" id="box_assembly_script"]
+[ext_resource type="Script" path="res://scripts/ui/box_lego_ui.gd" id="box_assembly_script"]
 [ext_resource type="Script" path="res://scripts/narrative/mother_wall_memory_cutscene.gd" id="wall_memory_script"]
 [ext_resource type="Script" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
 
