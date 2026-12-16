@@ -1,10 +1,13 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://tests/test_player_visual.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(1400, 40)
+
+[sub_resource type="RectangleShape2D" id="WallShape"]
+size = Vector2(40, 900)
 
 [node name="TestPlayerVisual" type="Node2D"]
 script = ExtResource("1")
@@ -24,8 +27,21 @@ shape = SubResource("GroundShape")
 color = Color(0.35, 0.35, 0.4, 1)
 polygon = PackedVector2Array(-700, -20, 700, -20, 700, 20, -700, 20)
 
+[node name="WallLeft" type="StaticBody2D" parent="."]
+position = Vector2(-104, 90)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WallLeft"]
+shape = SubResource("WallShape")
+
+[node name="WallRight" type="StaticBody2D" parent="."]
+position = Vector2(1256, 90)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WallRight"]
+shape = SubResource("WallShape")
+
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(576, 520)
+move_speed = 300.0
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(576, 324)

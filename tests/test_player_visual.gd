@@ -8,7 +8,12 @@ extends LevelBase
 ##  - 朝左 flip_h = true，朝右 flip_h = false
 ##  - 脚线落在 Player 原点上（原点 = 着地点，是全项目的对位约定）
 ##  - 碰撞盒高度和贴图里人物的实际高度相称
-## Manual (real keyboard): A/D 来回走，肉眼确认不打滑、不悬空、不左右跳。
+##  - 跳跃左右两套（辫子不对称）：按朝向播 jump/fall/land_left|_right，不翻转；
+##    半空转身换另一套；落地收势播完回 idle
+##  - 追逐模式（set_chase_mode）：idle → chase_idle、walk → run（左右两套不翻转），
+##    开跳跃；关掉后回 idle/walk 并恢复原来的 jump_enabled
+## Manual (real keyboard): A/D 来回走、空格跳，C 切换追逐模式（测试房间专用，
+## 不进输入映射），肉眼确认不打滑、不悬空、不左右跳。
 
 ## 单帧尺寸。素材约定：512x512，人物朝右。
 const FRAME_SIZE: int = 512
@@ -32,10 +37,18 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_status.text = "State: %s\nAnim: %s   flip_h: %s\nvel.x: %.0f\n\nA/D 走动" % [
+	_status.text = "State: %s\nAnim: %s   flip_h: %s\nvel.x: %.0f\n追逐模式: %s（能跳: %s）\n\nA/D 走动  空格跳  C 切换追逐模式" % [
 		_p.State.keys()[_p.get_state()],
 		_sprite.animation, str(_sprite.flip_h), _p.velocity.x,
+		"开" if _p.is_chase_mode() else "关", str(_p.jump_enabled),
 	]
+
+
+## 手动检查用：C 切换追逐模式（物理键位，不经输入映射）。
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_C:
+		_p.set_chase_mode(not _p.is_chase_mode())
 
 
 func _check(cond: bool, label: String) -> void:
@@ -136,7 +149,39 @@ func _run_self_test() -> void:
 	# 动画确实在推进，不是卡在第 0 帧。
 	_check(_sprite.is_playing(), "动画在播放中，没有停住")
 
+	await _check_jump()
+	await _check_chase_mode()
 	_finish()
+
+
+## 跳跃左右各一套（辫子在一侧，不能镜像），所以这几段都不该 flip_h。
+func _check_jump() -> void:
+	await _hold(&"jump", 3)
+	_check(_p.get_state() == _p.State.JUMP, "按空格 → JUMP")
+	_check(_sprite.animation == &"jump_left" and not _sprite.flip_h,
+		"朝左起跳 → jump_left 且不翻转（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
+
+	await _hold(&"move_right", 6)
+	_check(String(_sprite.animation).ends_with("_right") and not _sprite.flip_h,
+		"半空转向右 → 换成朝右那套（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
+
+	var guard: int = 0
+	while _p.get_state() != _p.State.FALL and guard < 120:
+		await get_tree().physics_frame
+		guard += 1
+	await get_tree().process_frame
+	_check(_sprite.animation == &"fall_right", "过了最高点 → fall_right（实际 '%s'）" % _sprite.animation)
+
+	while _p.get_state() == _p.State.FALL and guard < 240:
+		await get_tree().physics_frame
+		guard += 1
+	await get_tree().process_frame
+	_check(_p.get_state() == _p.State.IDLE, "落地静止 → IDLE")
+	_check(_sprite.animation == &"land_right", "落地 → 播 land_right 收势（实际 '%s'）" % _sprite.animation)
+
+	await _hold(&"", 40)
+	_check(_sprite.animation == &"idle" and not _sprite.flip_h,
+		"收势播完回 idle，朝右不翻转（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
 
 
 func _finish() -> void:
@@ -144,3 +189,27 @@ func _finish() -> void:
 		% [_pass_count, _fail_count])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(_fail_count)
+
+
+func _check_chase_mode() -> void:
+	var jump_before: bool = _p.jump_enabled
+	_p.jump_enabled = false
+	_p.set_chase_mode(true)
+	await get_tree().process_frame
+	_check(_p.jump_enabled, "追逐模式开跳跃")
+	_check(_sprite.animation == &"chase_idle_right" and not _sprite.flip_h,
+		"追逐模式站着 → chase_idle_right（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
+
+	await _hold(&"move_left", 12)
+	_check(_sprite.animation == &"run_left" and not _sprite.flip_h,
+		"追逐模式向左 → run_left 不翻转（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
+	await _hold(&"", 20)
+	_check(_sprite.animation == &"chase_idle_left",
+		"追逐模式停下朝左 → chase_idle_left（实际 '%s'）" % _sprite.animation)
+
+	_p.set_chase_mode(false)
+	await get_tree().process_frame
+	_check(not _p.jump_enabled, "关掉追逐模式 → 恢复原来的 jump_enabled")
+	_check(_sprite.animation == &"idle" and _sprite.flip_h,
+		"关掉追逐模式 → 回正面 idle（朝左镜像）（实际 '%s' flip_h=%s）" % [_sprite.animation, _sprite.flip_h])
+	_p.jump_enabled = jump_before
