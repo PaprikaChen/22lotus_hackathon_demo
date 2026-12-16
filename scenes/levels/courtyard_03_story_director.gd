@@ -30,6 +30,9 @@ const RETURN_POSITION_X := 4500.0
 ## 香炉记忆做完之前，画面右缘和玩家都停在这里：右边的院子先不给看。
 ## 回忆结束后闸门和挡墙一起撤掉。
 const RIGHT_GATE_X := 7900
+## 香炉回忆结束后，整排灯笼（两张灯笼长图）往右挪开多少，给墙下的箱子、站上去、
+## 扒墙和家丁的脸腾出空间。解灯谜时灯笼还在原位。
+const LANTERN_SETTLED_SHIFT_X := 450.0
 
 # --- 回程墙下：拼箱 → 记忆 → 撑不上去 → 家丁的脸 → 昏倒进游廊 ---
 ## 箱子已在墙下拼好。存档点：之后被抓或退出重进，都从「站上箱子」开始。
@@ -226,6 +229,10 @@ func _apply_lantern_change() -> void:
 		_lantern_one_art.texture = lantern_one_changed_texture if show_changed_art else _lantern_one_original_texture
 	if _lantern_two_art != null:
 		_lantern_two_art.texture = lantern_two_changed_texture if show_changed_art else _lantern_two_original_texture
+	var shift := LANTERN_SETTLED_SHIFT_X if settled else 0.0
+	for art: Sprite2D in [_lantern_one_art, _lantern_two_art]:
+		if art != null:
+			art.position.x = shift
 	var clues_active := changed and not settled
 	_set_interactable_active(_lantern_change_trigger, not changed and not settled)
 	_set_interactable_active(_lantern_clue_01, clues_active)

@@ -102,6 +102,8 @@ func _test_c03_escape() -> void:
 	var tint: CanvasLayer = level.get_node("SlowTint")
 
 	_check(not gate.disabled, "回程墙下这段之前右闸门还关着")
+	_check(is_equal_approx((level.get_node("Lanterns/LanternOne/Art") as Node2D).position.x,
+		director.LANTERN_SETTLED_SHIFT_X), "回忆之后灯笼挪开，给墙下箱子腾地方")
 	_check(box_spot.monitorable, "回忆之后墙下箱子可以交互")
 
 	# --- 拼箱子 ---
