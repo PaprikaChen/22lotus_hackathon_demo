@@ -1,0 +1,97 @@
+{
+  "source": "courtyard_01_front.png",
+  "canvas": [
+    16366,
+    1080
+  ],
+  "parts": [
+    {
+      "file": "front_01.png",
+      "canvas_pos": [
+        298,
+        854
+      ],
+      "size": [
+        875,
+        226
+      ]
+    },
+    {
+      "file": "front_02.png",
+      "canvas_pos": [
+        2301,
+        675
+      ],
+      "size": [
+        699,
+        405
+      ]
+    },
+    {
+      "file": "front_03.png",
+      "canvas_pos": [
+        3222,
+        824
+      ],
+      "size": [
+        986,
+        256
+      ]
+    },
+    {
+      "file": "front_04.png",
+      "canvas_pos": [
+        4456,
+        776
+      ],
+      "size": [
+        1319,
+        304
+      ]
+    },
+    {
+      "file": "front_05.png",
+      "canvas_pos": [
+        6730,
+        741
+      ],
+      "size": [
+        1834,
+        339
+      ]
+    },
+    {
+      "file": "front_06.png",
+      "canvas_pos": [
+        9690,
+        759
+      ],
+      "size": [
+        1668,
+        321
+      ]
+    },
+    {
+      "file": "front_07.png",
+      "canvas_pos": [
+        12166,
+        385
+      ],
+      "size": [
+        1008,
+        695
+      ]
+    },
+    {
+      "file": "front_08.png",
+      "canvas_pos": [
+        15205,
+        550
+      ],
+      "size": [
+        1124,
+        530
+      ]
+    }
+  ]
+}
