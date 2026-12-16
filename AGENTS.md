@@ -177,7 +177,8 @@
   之前先播 `PROLOGUE_SCENE_PATH`（前情提要）。旧院降级为参考实现。
   - **所有正式关卡都写着 `player_can_jump = false`**（LevelBase 的关卡配置，
     和 `movement_mode` 并列，进关时下发）。玩法是行走探索 + 调查 + 机关，
-    别假设能跳。
+    别假设能跳。唯一例外是 `hallway_chase` 的追逐阶段：关卡打开玩家的追逐
+    模式，临时允许跳跃（见下方丽娘 Sprite 一节）。
   - 横向推进方式：长卷 `Backdrop`（按世界高度反推 scale）+ `FollowCamera2D`
     的左右闸门，**一个场景一整条长卷**，不分屏不传送。老的
     `ExplorationArea` + `AreaFlowController` 多屏流转只有 `old_courtyard`
@@ -316,24 +317,52 @@
   **解锁 CG 是剧情后果，只能由 StoryDirector 调 `GalleryManager.unlock_cg()`**，
   Cutscene 和 UI 不许自己解锁。
 - 玩家表现层：`scenes/player/player_visual.gd`（PlayerVisual）——只听
-  `state_changed` / `direction_changed`，把状态映射到动画、朝向映射到 `flip_h`。
+  `state_changed` / `direction_changed` / `chase_mode_changed`，把状态映射到
+  动画、朝向映射到左右两套或 `flip_h`（规则见下方素材规范）。
   **移动逻辑不得依赖动画资源名**，映射表只存在于这个文件。素材没接上时自动
   退化为灰盒 Polygon2D。
   `tests/helpers/` 只剩纯测试脚本，正式关卡不再从测试目录引用实现。
-- 立娘 Sprite（已接上，2026-08-27）：`assets/art/sprites/liniang/` 的
-  `liniang_idle.png`（4 帧）/ `liniang_walk.png.png`（6 帧）横向排列的精灵图，
-  切分为 `resources/sprite_frames/liniang.tres`（AtlasTexture，idle 3fps /
-  walk 6.67fps，都循环）。**素材交付规范**（改素材必须同步这几个数）：
-  单帧 512x512、只画朝右一套（朝左由 `flip_h` 镜像）、人物脚线在单帧
-  y=484、头顶 y≈15、身体中轴对齐单帧横向中心 x=256。
+- 丽娘 Sprite：`assets/art/sprites/liniang/` 下横向排列的精灵图，全部切分在
+  `resources/sprite_frames/liniang.tres`（AtlasTexture）。
+
+  | 动画 | 文件 | 帧 | fps / 循环 | 朝向 |
+  |---|---|---|---|---|
+  | `idle` | `liniang_idle.png` | 4 | 3 / 循环 | 只有朝右，`flip_h` 镜像 |
+  | `walk` | `liniang_walk_centered.png` | 6 | 6.67 / 循环 | 只有朝右，`flip_h` 镜像 |
+  | `jump_*` | `liniang_jump_right/left.png` 第 3–6 帧 | 4 | 12 / 不循环 | 左右两套 |
+  | `fall_*` | 同上第 7 帧 | 1 | 不循环 | 左右两套 |
+  | `land_*` | 同上第 8–10 帧 | 3 | 12 / 不循环 | 左右两套 |
+  | `run_*` | `liniang_run_right/left.png` | 10 | 12 / 循环 | 左右两套 |
+  | `chase_idle_*` | `liniang_chase_idle_right/left.png` | 8 | 6 / 循环 | 左右两套 |
+
+  跳跃图集共 10 帧，第 1、2 帧（起跳前蓄力）目前不用。`*` = `right` / `left`。
+  **素材交付规范**（改素材必须同步这几个数）：
+  - 单帧 512x512，人物脚线在单帧 y=484，身体中轴对齐单帧横向中心 x=256。
+    头顶：idle/walk 约 y=15；侧身的 jump/run/chase_idle 统一缩放 0.2025
+    （PSD 像素 → 单帧），站姿头到脚约 459px、头顶约 y=25。
+  - **朝向**：SpriteFrames 里同时有 `<名>_right` 和 `<名>_left` 就按朝向挑一套、
+    **不翻转**；只有 `<名>` 才用 `flip_h` 镜像。侧身动作的辫子在一侧，左右
+    **不能镜像**，必须两套都画、都接。半空转身会接着当前帧换另一套。
+  - 从 PSD 打包：每帧是整张画布的一层。原地画的循环（run、chase_idle）
+    整段共用一个偏移，保留原画的起伏和呼吸；画里自带位移的动作（jump）
+    逐帧把最低点对到脚线、质心对到中轴，因为位移和高度交给物理。
+  - **追逐模式**：`Player.set_chase_mode(true)` 打开跳跃，同时让表现层把
+    idle→`chase_idle`、walk→`run`；关掉后恢复关卡下发的 `jump_enabled`。
+    目前只有 `hallway_chase` 在追逐阶段打开（`_phase` 的 setter 负责同步），
+    **不改移动速度**（陷阱与鬼魂节奏按 `move_speed` 排）。
+  - 下落帧和落地收势只在真正起跳之后播；出生下落、禁跳关卡里踩空仍显示 idle。
+  - 跳跃手感（体弱的府中小姐）：`jump_velocity = -540`、重力 1600，跳高约 91px、
+    滞空约 0.68s；`air_speed_scale = 0.8` 让空中横向最高只到地面速度的八成。
+
   player.tscn 里 `PlayerVisual/Sprite` 用 `centered = true` +
   `offset = (0, -228)` 把脚线钉在 Player 原点（原点 = 着地点），
-  `scale = 0.36` 得到约 168px 高的人物；碰撞盒 `RectangleShape2D` 44x160、
-  `position = (0, -80)`，整体站在原点之上。人物在画面里的大小 = `scale`
-  这一个数，调手感只动它 + 碰撞盒高度，别去改 offset。
+  `scale = 0.5`；碰撞盒 `RectangleShape2D` 61x222、`position = (0, -111)`，
+  整体站在原点之上。人物在画面里的大小 = `scale` 这一个数，调手感只动它 +
+  碰撞盒高度，别去改 offset。
   INTERACT 目前没有单独素材，player.tscn 里把 `anim_interact` 指回 `idle`。
-  验证房：`tests/test_player_visual.tscn`（24 条断言：帧数/图集切分/脚线对位/
-  A 左 D 右 → walk、松手 → idle、flip_h）。
+  验证房：`tests/test_player_visual.tscn`（37 条断言：帧数/图集切分/脚线对位/
+  walk/idle 与 flip_h、跳跃左右两套与收势、追逐模式切换）。房间里移动速度
+  单独设为 300、两侧有墙；手动检查时按 C 切换追逐模式。
 - 截图调试工具：`tests/helpers/capture_scene.gd/.tscn` —— 开窗跑任意场景、
   等若干帧、存 PNG 后退出（无头模式不渲染，必须开窗）。用来肉眼检查
   人物大小/脚线/朝向这类断言判断不了的东西：
