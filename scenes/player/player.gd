@@ -26,6 +26,8 @@ extends CharacterBody2D
 
 signal direction_changed(facing: int) ## -1 = left, +1 = right
 signal state_changed(previous_state: State, current_state: State)
+## 追逐模式开关（表现层据此换跑步 / 侧身待机）。
+signal chase_mode_changed(enabled: bool)
 
 ## Lightweight movement states. Presentation systems (animation, sfx) listen
 ## to state_changed; movement logic never depends on animation resources.
@@ -45,7 +47,11 @@ enum State { IDLE, RUN, JUMP, FALL, DISABLED, INTERACT }
 @export var move_speed: float = 1500.0
 @export var acceleration: float = 2000.0
 @export var deceleration: float = 2600.0
-@export var jump_velocity: float = -650.0
+## 丽娘是体弱的府中小姐，跳不高：-540 / gravity 1600 ≈ 跳高 91px、滞空 0.68s。
+## （原 -650 ≈ 132px / 0.81s。）
+@export var jump_velocity: float = -540.0
+## 空中横向最高速度 = move_speed × 此值：跳不远，也跳不出地面上跑的速度。
+@export_range(0.0, 1.0, 0.05) var air_speed_scale: float = 0.8
 @export var gravity: float = 1600.0
 @export var max_fall_speed: float = 1400.0
 
@@ -63,6 +69,8 @@ enum State { IDLE, RUN, JUMP, FALL, DISABLED, INTERACT }
 @onready var _detector: Area2D = $InteractionDetector
 
 var _facing: int = 1
+var _chase_mode: bool = false
+var _jump_enabled_before_chase: bool = false
 var _spawn_point: Vector2
 var _state: State = State.IDLE
 ## Authored offset of the interaction volume (body-centred in side-scroll).
@@ -212,6 +220,27 @@ func get_state() -> State:
 	return _state
 
 
+# --- Chase mode --------------------------------------------------------------
+
+## 追逐模式：只由关卡在追逐战开始 / 结束时调用。打开时允许跳跃
+## （关掉后恢复关卡下发的 jump_enabled），并通知表现层换跑步 / 侧身待机。
+## 不改移动速度——追逐关的陷阱与鬼魂节奏是按 move_speed 排的。
+func set_chase_mode(enabled: bool) -> void:
+	if enabled == _chase_mode:
+		return
+	_chase_mode = enabled
+	if enabled:
+		_jump_enabled_before_chase = jump_enabled
+		jump_enabled = true
+	else:
+		jump_enabled = _jump_enabled_before_chase
+	chase_mode_changed.emit(enabled)
+
+
+func is_chase_mode() -> bool:
+	return _chase_mode
+
+
 # --- Movement ----------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
@@ -239,8 +268,9 @@ func _process_side_scroll(delta: float, input_allowed: bool) -> void:
 
 	# Horizontal movement with acceleration / friction.
 	var dir := Input.get_axis("move_left", "move_right") if input_allowed else _scripted_dir
+	var top_speed: float = move_speed if is_on_floor() else move_speed * air_speed_scale
 	if not is_zero_approx(dir):
-		velocity.x = move_toward(velocity.x, dir * move_speed, acceleration * delta)
+		velocity.x = move_toward(velocity.x, dir * top_speed, acceleration * delta)
 		_update_facing(1 if dir > 0.0 else -1)
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)

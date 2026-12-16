@@ -10,7 +10,9 @@ extends Node2D
 ## AnimatedSprite2D 没有 SpriteFrames 就走灰盒，所以这个组件可以先落地，
 ## 等 liniang_idle.png / liniang_walk.png 到位再填帧。
 ##
-## 朝向：美术只画朝右的一套，向左由 `flip_h` 镜像（见 2D 人物 Sprite 交付规范）。
+## 朝向：idle / walk 只画朝右一套，向左由 `flip_h` 镜像（见 2D 人物 Sprite 交付规范）。
+## 跳跃左右不对称（辫子在一侧），所以画了两套：SpriteFrames 里只要有
+## `<动画名>_right` / `<动画名>_left`，就按朝向挑那一套且不翻转；没有才退回镜像。
 
 @export var player_path: NodePath = ^".."
 ## AnimatedSprite2D。没有 SpriteFrames 时本组件自动隐藏它并显示灰盒。
@@ -22,12 +24,25 @@ extends Node2D
 @export var anim_idle: StringName = &"idle"
 @export var anim_walk: StringName = &"walk"
 @export var anim_interact: StringName = &"interact"
+@export var anim_jump: StringName = &"jump"
+@export var anim_fall: StringName = &"fall"
+## 跳起后落地的收势（只在真正跳过之后播；出生时从空中掉下来不播）。
+@export var anim_land: StringName = &"land"
+## 追逐模式（Player.set_chase_mode）下替换 idle / walk 的那两套。
+@export var chase_anim_idle: StringName = &"chase_idle"
+@export var chase_anim_walk: StringName = &"run"
 
 var _player: Player = null
 var _sprite: AnimatedSprite2D = null
 var _graybox: CanvasItem = null
 ## 有真素材可播。false = 灰盒模式，本组件只做翻转不碰动画。
 var _has_frames: bool = false
+## 当前想播的动画（不带 _left/_right 后缀）。
+var _base_anim: StringName = &""
+var _facing: int = 1
+## 这次离地是起跳（而不是踩空 / 出生下落）→ 落地时播收势。
+var _jumped: bool = false
+var _chase: bool = false
 
 
 func _ready() -> void:
@@ -47,6 +62,10 @@ func _ready() -> void:
 		return
 	_player.state_changed.connect(_on_state_changed)
 	_player.direction_changed.connect(_on_direction_changed)
+	_player.chase_mode_changed.connect(_on_chase_mode_changed)
+	_chase = _player.is_chase_mode()
+	if _has_frames:
+		_sprite.animation_finished.connect(_on_animation_finished)
 	# 进场先对齐一次，别等第一次状态变化才正确。
 	_apply_state(_player.get_state())
 	_apply_facing(_player.get_facing())
@@ -54,7 +73,16 @@ func _ready() -> void:
 
 # --- 信号回调 -------------------------------------------------------------------
 
-func _on_state_changed(_previous: Player.State, current: Player.State) -> void:
+func _on_state_changed(previous: Player.State, current: Player.State) -> void:
+	if current == Player.State.JUMP:
+		_jumped = true
+	var airborne_before: bool = previous == Player.State.JUMP or previous == Player.State.FALL
+	if current == Player.State.IDLE and airborne_before and _jumped:
+		_jumped = false
+		_play(anim_land)
+		return
+	if current == Player.State.RUN or current == Player.State.IDLE:
+		_jumped = false
 	_apply_state(current)
 
 
@@ -62,39 +90,94 @@ func _on_direction_changed(facing: int) -> void:
 	_apply_facing(facing)
 
 
+func _on_chase_mode_changed(enabled: bool) -> void:
+	_chase = enabled
+	# 正在跳 / 收势就让它播完，落地时自然换到对应的一套。
+	if _base_anim != anim_jump and _base_anim != anim_fall and _base_anim != anim_land:
+		_apply_state(_player.get_state())
+
+
+## 收势播完回 idle（中途起跑 / 再跳已经换走了就不管）。
+func _on_animation_finished() -> void:
+	if _base_anim == anim_land:
+		_apply_state(_player.get_state())
+
+
 # --- 表现 ----------------------------------------------------------------------
 
 ## 状态 → 动画。DISABLED 刻意不换动画：过场 / 区域切换期间保持原样，
 ## 免得镜头里的人突然抽一下。
 func _apply_state(state: Player.State) -> void:
-	if not _has_frames:
-		return
 	var anim := _animation_for(state)
-	if anim == &"" or _sprite.animation == anim:
-		return
-	if not _sprite.sprite_frames.has_animation(anim):
-		push_warning("PlayerVisual: SpriteFrames 里没有动画 '%s'。" % anim)
-		return
-	_sprite.play(anim)
+	if anim != &"":
+		_play(anim)
 
 
 func _animation_for(state: Player.State) -> StringName:
 	match state:
 		Player.State.RUN:
-			return anim_walk
+			return chase_anim_walk if _chase else anim_walk
 		Player.State.INTERACT:
 			return anim_interact
 		Player.State.IDLE:
-			return anim_idle
-		Player.State.JUMP, Player.State.FALL:
-			# 禁跳关卡里正常走不到；踩空的一两帧回落 idle 最安全。
-			return anim_idle
+			return _idle_anim()
+		Player.State.JUMP:
+			return anim_jump
+		Player.State.FALL:
+			# 只有起跳后的下落才用下落帧；出生下落 / 禁跳关卡踩空的一两帧
+			# 仍回落 idle，免得人物突然抽一下。
+			return anim_fall if _jumped else _idle_anim()
 		_:
 			return &""          # DISABLED：保持当前动画
 
 
+func _idle_anim() -> StringName:
+	return chase_anim_idle if _chase else anim_idle
+
+
+func _play(base: StringName) -> void:
+	if not _has_frames:
+		return
+	_base_anim = base
+	_refresh_sprite()
+
+
+## 按 _base_anim + 朝向选出真正播放的动画和翻转。
+func _refresh_sprite() -> void:
+	var frames := _sprite.sprite_frames
+	var sided := StringName("%s_%s" % [_base_anim, "left" if _facing < 0 else "right"])
+	var anim: StringName
+	var flip: bool
+	if frames.has_animation(sided):
+		anim = sided
+		flip = false
+	elif frames.has_animation(_base_anim):
+		anim = _base_anim
+		flip = _facing < 0
+	elif _base_anim != anim_idle and frames.has_animation(anim_idle):
+		push_warning("PlayerVisual: SpriteFrames 里没有动画 '%s'，退回 idle。" % _base_anim)
+		_base_anim = anim_idle
+		anim = anim_idle
+		flip = _facing < 0
+	else:
+		return
+	_sprite.flip_h = flip
+	if _sprite.animation == anim:
+		return
+	# 半空中转身：同一个动作换左右两套，接着当前帧播，不从头来。
+	var same_move := String(_sprite.animation).begins_with(String(_base_anim) + "_")
+	var frame := _sprite.frame
+	var progress := _sprite.frame_progress
+	_sprite.play(anim)
+	if same_move and frame < frames.get_frame_count(anim):
+		_sprite.set_frame_and_progress(frame, progress)
+
+
 func _apply_facing(facing: int) -> void:
-	if _sprite != null:
+	_facing = facing
+	if _has_frames and _base_anim != &"":
+		_refresh_sprite()
+	elif _sprite != null:
 		_sprite.flip_h = facing < 0
 	# 灰盒模式下也翻一下，方便没素材时肉眼确认朝向判定是对的。
 	if _graybox is Node2D:

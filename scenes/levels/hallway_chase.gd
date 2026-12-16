@@ -143,7 +143,13 @@ const WINDOW_COLOR_DARK := Color(0.12, 0.1, 0.17, 1.0)
 ## 地形起伏倍率：1 = 设计稿，0 = 全平（恢复 hallway2 栏杆贴图）。
 @export_range(0.0, 1.5, 0.05) var terrain_relief: float = 1.0
 
-var _phase: Phase = Phase.TUTORIAL
+## 每次换阶段都同步玩家的追逐模式：只有 CHASE 时能跳、播跑步 / 侧身待机；
+## 被抓重开（回 TUTORIAL 再由窗前触发）与家丁死后都自动关掉。
+var _phase: Phase = Phase.TUTORIAL:
+	set(value):
+		_phase = value
+		if _player != null and _player.has_method(&"set_chase_mode"):
+			_player.set_chase_mode(value == Phase.CHASE)
 var _is_resetting: bool = false
 var _counted_hits: Dictionary = {}
 var _chase_time: float = 0.0

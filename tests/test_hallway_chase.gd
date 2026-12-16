@@ -251,6 +251,7 @@ func _run_self_test() -> void:
 	_place(_level._window_x - 10.0)
 	var triggered: bool = await _until(func() -> bool: return _level._phase == 1)
 	_check(triggered, "进窗区切到追逐段")
+	_check(_body.is_chase_mode() and _body.jump_enabled, "追逐段开追逐模式：能跳、换跑步动作")
 	_check(not ghost.is_dormant(), "鬼魂被激活")
 	var emerged: bool = await _until(ghost.is_chasing, 300)
 	_check(emerged, "前摇结束进入追击")
@@ -263,6 +264,7 @@ func _run_self_test() -> void:
 	await _level.run_reset
 	await _wait_frames(2)
 	_check(_level._phase == 0, "复位回教学段")
+	_check(not _body.is_chase_mode() and not _body.jump_enabled, "复位后关掉追逐模式，又不能跳")
 	_check(ghost.is_dormant() and not ghost.visible, "复位后鬼魂回蛰伏")
 	_check(not door_shape.disabled, "复位后左门重新锁死")
 	_check(trap_a.visible and is_equal_approx(trap_a.modulate.a, 1.0)
@@ -336,6 +338,7 @@ func _run_self_test() -> void:
 	_check(ghost.is_dead(), "另一陷阱命中后死亡")
 	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
 		"切到鬼死阶段并记下家丁已死")
+	_check(not _body.is_chase_mode() and not _body.jump_enabled, "家丁死后关掉追逐模式")
 	await _wait_frames(2) # set_deferred 落地
 	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
 	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
