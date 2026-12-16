@@ -6,7 +6,7 @@ extends RefCounted
 ##   · 起音：2~5 毫秒的高频噪声（“脆”，手感全靠它，所以沉稳也不发闷）
 ##   · 本体：几个不成谐波的衰减正弦（木头 / 铜的振动模态，高的衰减快）
 ##   · 空间：一点小房间混响（三路反馈延迟），让声音有“落在屋里”的分量
-## 合成完按峰值归一化到 gain，几种声音之间响度稳定。正式音效到位后整个换掉即可（键名不变）。
+## 合成完按峰值归一化到 gain，几种声音之间响度稳定。pick / rotate 已换成真实录音，其余仍合成（键名不变）。
 
 const MIX_RATE := 44100
 
@@ -91,17 +91,25 @@ static func make(freq: float, decay: float, _noise: float, seconds: float = 0.18
 ## snap 卡入（“咔—咚”）、lock 锁死（低沉木击 + 铜磬余韵）。
 static var _cache: Dictionary = {}
 
+## 真实录音（均为 CC0，Freesound HQ 预览原件放在同目录 *.mp3，*_cut.ogg 为裁剪 + 调音量后的游戏用版本；木鱼另降调到 0.7 倍并压掉高频，更沉；吱呀切掉 700Hz 以下、只留 0.46 秒，轻而细）：
+##   pick   ← 木鱼一击 "Mokugyo.wav" by jonopodmore  https://freesound.org/people/jonopodmore/sounds/607215/
+##   rotate ← 旧门轴吱呀 "Door Opening" by Foxfire-   https://freesound.org/people/Foxfire-/sounds/702171/
+const RECORDED := {
+	&"pick": preload("res://assets/audio/sfx/box_pick_mokugyo_cut.ogg"),
+	&"rotate": preload("res://assets/audio/sfx/box_rotate_creak_cut.ogg"),
+}
+
 
 static func presets() -> Dictionary:
 	if _cache.is_empty():   # 合成约 0.4 秒，整局只算一次
 		_cache = _build_presets()
+		_cache.merge(RECORDED, true)
 	return _cache
 
 
 static func _build_presets() -> Dictionary:
 	return {
-		&"pick": render([{"freq": 520.0, "modes": WOOD, "decay": 24.0}], 0.3, 0.36, 0.35, 900.0, 0.12, 11),
-		&"rotate": render([{"freq": 690.0, "modes": WOOD, "decay": 42.0}], 0.18, 0.28, 0.5, 1300.0, 0.08, 12),
+		# pick / rotate 用真实录音（见 RECORDED），这里不再合成。
 		&"drop": render([{"freq": 142.0, "modes": THICK_WOOD, "decay": 15.0},
 			{"freq": 430.0, "modes": WOOD, "decay": 40.0, "amp": 0.3}], 0.5, 0.55, 0.45, 650.0, 0.2, 13),
 		&"snap": render([{"freq": 1250.0, "modes": [[1.0, 0.7, 1.0], [2.1, 0.3, 1.5]], "decay": 95.0},
