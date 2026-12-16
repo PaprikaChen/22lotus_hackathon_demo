@@ -336,6 +336,9 @@
   | `chase_idle_*` | `liniang_chase_idle_right/left.png` | 8 | 6 / 循环 | 左右两套 |
 
   跳跃图集共 10 帧，第 1、2 帧（起跳前蓄力）目前不用。`*` = `right` / `left`。
+  **用途**：跑步（run）、跳跃（jump/fall/land）和侧身待机（chase_idle）目前
+  **只在追逐阶段使用**（`hallway_chase` 打开追逐模式时）；其余所有场合都是
+  正面的 idle / walk，且不能跳。
   **素材交付规范**（改素材必须同步这几个数）：
   - 单帧 512x512，人物脚线在单帧 y=484，身体中轴对齐单帧横向中心 x=256。
     头顶：idle/walk 约 y=15；侧身的 jump/run/chase_idle 统一缩放 0.2025

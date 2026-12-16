@@ -1,0 +1,349 @@
+{
+  "source": "第一次循环-新增动效.psd",
+  "canvas": [
+    16366,
+    1080
+  ],
+  "animations": [
+    {
+      "name": "far_cloud_right",
+      "psd_group": "远景云-右",
+      "file": "far_cloud_right.png",
+      "frames": 3,
+      "frame_size": [
+        1974,
+        349
+      ],
+      "canvas_pos": [
+        12932,
+        0
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "far_cloud_left",
+      "psd_group": "远景云-左",
+      "file": "far_cloud_left.png",
+      "frames": 3,
+      "frame_size": [
+        1462,
+        380
+      ],
+      "canvas_pos": [
+        2339,
+        33
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "willow",
+      "psd_group": "中景柳树动效",
+      "file": "willow.png",
+      "frames": 4,
+      "frame_size": [
+        1040,
+        1040
+      ],
+      "canvas_pos": [
+        6184,
+        0
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "spring_banner_right",
+      "psd_group": "桥部分动效/春幡-右",
+      "file": "spring_banner_right.png",
+      "frames": 3,
+      "frame_size": [
+        306,
+        567
+      ],
+      "canvas_pos": [
+        5775,
+        339
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "spring_banner_left",
+      "psd_group": "桥部分动效/春幡-左",
+      "file": "spring_banner_left.png",
+      "frames": 3,
+      "frame_size": [
+        304,
+        567
+      ],
+      "canvas_pos": [
+        4140,
+        347
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "smoke_behind_rock",
+      "psd_group": "海棠树动效/太湖石后烟雾",
+      "file": "smoke_behind_rock.png",
+      "frames": 3,
+      "frame_size": [
+        1223,
+        620
+      ],
+      "canvas_pos": [
+        7403,
+        0
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "smoke_behind_tree",
+      "psd_group": "海棠树动效/树后烟雾",
+      "file": "smoke_behind_tree.png",
+      "frames": 3,
+      "frame_size": [
+        2434,
+        702
+      ],
+      "canvas_pos": [
+        8250,
+        0
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "tree_ribbons",
+      "psd_group": "海棠树动效/树上布条",
+      "file": "tree_ribbons.png",
+      "frames": 3,
+      "frame_size": [
+        942,
+        744
+      ],
+      "canvas_pos": [
+        9072,
+        74
+      ],
+      "loop_from_frame": 0
+    },
+    {
+      "name": "censer_smoke",
+      "psd_group": "香炉烟雾动效",
+      "file": "censer_smoke.png",
+      "frames": 7,
+      "frame_size": [
+        179,
+        356
+      ],
+      "canvas_pos": [
+        7401,
+        446
+      ],
+      "loop_from_frame": 4
+    }
+  ],
+  "static": [
+    {
+      "name": "bridge",
+      "psd_layer": "中景-桥",
+      "file": "bridge.png",
+      "size": [
+        1334,
+        428
+      ],
+      "canvas_pos": [
+        4443,
+        652
+      ]
+    },
+    {
+      "name": "bridge_static_parts",
+      "psd_layer": "【桥-无动效】",
+      "file": "bridge_static_parts.png",
+      "size": [
+        1319,
+        303
+      ],
+      "canvas_pos": [
+        4456,
+        777
+      ]
+    },
+    {
+      "name": "begonia_branches_rock",
+      "psd_layer": "树枝+太湖石",
+      "file": "begonia_branches_rock.png",
+      "size": [
+        2584,
+        929
+      ],
+      "canvas_pos": [
+        7638,
+        0
+      ]
+    },
+    {
+      "name": "censer_unlit",
+      "psd_layer": "【香炉未点燃】",
+      "file": "censer_unlit.png",
+      "size": [
+        146,
+        148
+      ],
+      "canvas_pos": [
+        7439,
+        793
+      ]
+    },
+    {
+      "name": "censer_lit",
+      "psd_layer": "香炉点燃",
+      "file": "censer_lit.png",
+      "size": [
+        146,
+        148
+      ],
+      "canvas_pos": [
+        7439,
+        793
+      ]
+    }
+  ],
+  "stack_bottom_to_top": [
+    {
+      "layer": "背景",
+      "file": null,
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "【背景-无动效】",
+      "file": null,
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "远景云-右",
+      "file": "far_cloud_right.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "远景云-左",
+      "file": "far_cloud_left.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "远景-远山",
+      "file": null,
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "【合并-无动效】",
+      "file": null,
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "中景柳树动效",
+      "file": "willow.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "中景-植物",
+      "file": null,
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "桥部分动效/中景-桥",
+      "file": "bridge.png",
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "桥部分动效/【桥-无动效】",
+      "file": "bridge_static_parts.png",
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "桥部分动效/春幡-右",
+      "file": "spring_banner_right.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "桥部分动效/春幡-左",
+      "file": "spring_banner_left.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "海棠树动效/太湖石后烟雾",
+      "file": "smoke_behind_rock.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "海棠树动效/树后烟雾",
+      "file": "smoke_behind_tree.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "海棠树动效/树枝+太湖石",
+      "file": "begonia_branches_rock.png",
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "海棠树动效/树上布条",
+      "file": "tree_ribbons.png",
+      "kind": "animation"
+    },
+    {
+      "layer": "【香炉未点燃】",
+      "file": "censer_unlit.png",
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "香炉点燃",
+      "file": "censer_lit.png",
+      "kind": "static",
+      "visible": true
+    },
+    {
+      "layer": "香炉烟雾动效",
+      "file": "censer_smoke.png",
+      "kind": "animation"
+    }
+  ],
+  "occluders": [
+    {
+      "name": "far_mountains_over_cloud_left",
+      "psd_layer": "远景-远山",
+      "file": "far_mountains_over_cloud_left.png",
+      "size": [
+        1462,
+        380
+      ],
+      "canvas_pos": [
+        2339,
+        33
+      ],
+      "covers": "far_cloud_left"
+    },
+    {
+      "name": "plants_over_willow",
+      "psd_layer": "中景-植物",
+      "file": "plants_over_willow.png",
+      "size": [
+        1040,
+        1040
+      ],
+      "canvas_pos": [
+        6184,
+        0
+      ],
+      "covers": "willow"
+    }
+  ],
+  "note": "覆盖用裁图：现有背景里这些层已压平，动效画上去后要把挡在它前面的那部分再盖回去。"
+}
