@@ -31,6 +31,9 @@ extends Node2D
 ## 追逐模式（Player.set_chase_mode）下替换 idle / walk 的那两套。
 @export var chase_anim_idle: StringName = &"chase_idle"
 @export var chase_anim_walk: StringName = &"run"
+## 不在追逐模式也用 chase_idle 待机（走路照旧）。由关卡打开：游廊追逐关整关
+## 都是侧身待机（2026-12-17 用户定）。
+@export var always_chase_idle: bool = false
 
 var _player: Player = null
 var _sprite: AnimatedSprite2D = null
@@ -132,7 +135,15 @@ func _animation_for(state: Player.State) -> StringName:
 
 
 func _idle_anim() -> StringName:
-	return chase_anim_idle if _chase else anim_idle
+	return chase_anim_idle if _chase or always_chase_idle else anim_idle
+
+
+## 关卡切换“整关侧身待机”；正在待机就立刻换过去。
+func set_always_chase_idle(enabled: bool) -> void:
+	always_chase_idle = enabled
+	if _player != null and _base_anim != anim_jump and _base_anim != anim_fall \
+			and _base_anim != anim_land:
+		_apply_state(_player.get_state())
 
 
 func _play(base: StringName) -> void:
