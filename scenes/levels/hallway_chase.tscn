@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=80 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -14,6 +14,64 @@
 [ext_resource type="Texture2D" uid="uid://cs7km0shav0st" path="res://assets/art/backgrounds/front/hallway2.png" id="12"]
 [ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="13"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="14"]
+[ext_resource type="Texture2D" uid="uid://bw4bntjschway" path="res://assets/art/backgrounds/hallway_chase/far_base.png" id="hc_far_base"]
+[ext_resource type="Texture2D" uid="uid://nl5wtgdqaq18" path="res://assets/art/backgrounds/hallway_chase/far_buddha_head.png" id="hc_far_buddha_head"]
+[ext_resource type="Texture2D" uid="uid://cj4q6uxswnqd3" path="res://assets/art/backgrounds/hallway_chase/far_willow.png" id="hc_far_willow"]
+[ext_resource type="Texture2D" uid="uid://dodujlnlj3f7f" path="res://assets/art/backgrounds/hallway_chase/far_tears_01.png" id="hc_far_tears_01"]
+[ext_resource type="Texture2D" uid="uid://by10ehroclptw" path="res://assets/art/backgrounds/hallway_chase/far_tears_02.png" id="hc_far_tears_02"]
+[ext_resource type="Texture2D" uid="uid://cdho3hedlvodl" path="res://assets/art/backgrounds/hallway_chase/mid_rocks_2_01.png" id="hc_mid_rocks_2_01"]
+[ext_resource type="Texture2D" uid="uid://d05ksiau36s7g" path="res://assets/art/backgrounds/hallway_chase/mid_rocks_2_02.png" id="hc_mid_rocks_2_02"]
+[ext_resource type="Texture2D" uid="uid://b0b8n57a83y4q" path="res://assets/art/backgrounds/hallway_chase/mid_rock.png" id="hc_mid_rock"]
+[ext_resource type="Texture2D" uid="uid://bj6n7wr8jycag" path="res://assets/art/backgrounds/hallway_chase/mid_fallen_pillar.png" id="hc_mid_fallen_pillar"]
+[ext_resource type="Texture2D" uid="uid://dwjxmejldom3s" path="res://assets/art/backgrounds/hallway_chase/mid_tears.png" id="hc_mid_tears"]
+[ext_resource type="Texture2D" uid="uid://c07ht6vthu5gl" path="res://assets/art/backgrounds/hallway_chase/mid_wall_01.png" id="hc_mid_wall_01"]
+[ext_resource type="Texture2D" uid="uid://tvoi04cisynv" path="res://assets/art/backgrounds/hallway_chase/mid_wall_02.png" id="hc_mid_wall_02"]
+[ext_resource type="Texture2D" uid="uid://c3g6mmwvd44ug" path="res://assets/art/backgrounds/hallway_chase/mid_broken_wood_01.png" id="hc_mid_broken_wood_01"]
+[ext_resource type="Texture2D" uid="uid://dubkhqnj50w5" path="res://assets/art/backgrounds/hallway_chase/mid_broken_wood_02.png" id="hc_mid_broken_wood_02"]
+[ext_resource type="Texture2D" uid="uid://vscuaugd11hn" path="res://assets/art/sprites/interactables/hallway_chase/lantern_01.png" id="hc_lantern_01"]
+[ext_resource type="Texture2D" uid="uid://c4b5gr2b4u6x2" path="res://assets/art/sprites/interactables/hallway_chase/lantern_02.png" id="hc_lantern_02"]
+[ext_resource type="Texture2D" uid="uid://eo6yv4owfomu" path="res://assets/art/sprites/interactables/hallway_chase/lantern_03.png" id="hc_lantern_03"]
+[ext_resource type="Texture2D" uid="uid://dvax4dfvxamfx" path="res://assets/art/sprites/interactables/hallway_chase/lantern_04.png" id="hc_lantern_04"]
+[ext_resource type="Texture2D" uid="uid://dvv31ugceb5ya" path="res://assets/art/sprites/interactables/hallway_chase/lantern_05.png" id="hc_lantern_05"]
+[ext_resource type="Texture2D" uid="uid://bj5mu8c0o81ns" path="res://assets/art/sprites/interactables/hallway_chase/lantern_06.png" id="hc_lantern_06"]
+[ext_resource type="Texture2D" uid="uid://co583eur0y73g" path="res://assets/art/sprites/interactables/hallway_chase/lantern_07.png" id="hc_lantern_07"]
+[ext_resource type="Texture2D" uid="uid://luksilslsnuo" path="res://assets/art/backgrounds/hallway_chase/main_buddha_pit.png" id="hc_main_buddha_pit"]
+[ext_resource type="Texture2D" uid="uid://btjm8yjm8xgkf" path="res://assets/art/sprites/interactables/hallway_chase/floating_flower.png" id="hc_floating_flower"]
+[ext_resource type="Texture2D" uid="uid://dshyfsvkl32ve" path="res://assets/art/backgrounds/hallway_chase/main_ground_01.png" id="hc_main_ground_01"]
+[ext_resource type="Texture2D" uid="uid://dh40drjr8e1qn" path="res://assets/art/backgrounds/hallway_chase/main_ground_02.png" id="hc_main_ground_02"]
+[ext_resource type="Texture2D" uid="uid://dgol81d6wkpo7" path="res://assets/art/backgrounds/hallway_chase/main_ground_03.png" id="hc_main_ground_03"]
+[ext_resource type="Texture2D" uid="uid://dv6502ik8twui" path="res://assets/art/backgrounds/hallway_chase/main_ground_04.png" id="hc_main_ground_04"]
+[ext_resource type="Texture2D" uid="uid://b7t5j3wl4pa6q" path="res://assets/art/backgrounds/hallway_chase/near_railing_01.png" id="hc_near_railing_01"]
+[ext_resource type="Texture2D" uid="uid://76xg0rs7wtdd" path="res://assets/art/backgrounds/hallway_chase/near_railing_02.png" id="hc_near_railing_02"]
+[ext_resource type="Texture2D" uid="uid://0p8ewuxq6xy7" path="res://assets/art/backgrounds/hallway_chase/near_railing_03.png" id="hc_near_railing_03"]
+[ext_resource type="Texture2D" uid="uid://ckfonqvby78wj" path="res://assets/art/backgrounds/hallway_chase/near_railing_04.png" id="hc_near_railing_04"]
+[ext_resource type="Texture2D" uid="uid://5qilsxfgvxp0" path="res://assets/art/backgrounds/hallway_chase/near_water.png" id="hc_near_water"]
+[ext_resource type="Texture2D" uid="uid://dsqo33gquer8h" path="res://assets/art/backgrounds/hallway_chase/near_rock_path.png" id="hc_near_rock_path"]
+[ext_resource type="Texture2D" uid="uid://bac1m60ioarh0" path="res://assets/art/backgrounds/hallway_chase/near_entrance_gate.png" id="hc_near_entrance_gate"]
+[ext_resource type="Texture2D" uid="uid://b3tvkfar5pofw" path="res://assets/art/backgrounds/hallway_chase/near_broken_pillar_2_01.png" id="hc_near_broken_pillar_2_01"]
+[ext_resource type="Texture2D" uid="uid://bm72jwee5d4av" path="res://assets/art/backgrounds/hallway_chase/near_broken_pillar_2_02.png" id="hc_near_broken_pillar_2_02"]
+[ext_resource type="Texture2D" uid="uid://cg7diybk4722v" path="res://assets/art/backgrounds/hallway_chase/near_roof_01.png" id="hc_near_roof_01"]
+[ext_resource type="Texture2D" uid="uid://byldo0rf2e6yo" path="res://assets/art/backgrounds/hallway_chase/near_roof_02.png" id="hc_near_roof_02"]
+[ext_resource type="Texture2D" uid="uid://ii8atxabrvlj" path="res://assets/art/backgrounds/hallway_chase/near_roof_03.png" id="hc_near_roof_03"]
+[ext_resource type="Texture2D" uid="uid://c1yci22vx4x5t" path="res://assets/art/backgrounds/hallway_chase/near_vines.png" id="hc_near_vines"]
+[ext_resource type="Texture2D" uid="uid://bc5bpra45aygb" path="res://assets/art/backgrounds/hallway_chase/near_broken_pillar.png" id="hc_near_broken_pillar"]
+[ext_resource type="Texture2D" uid="uid://bl70oqpmm873m" path="res://assets/art/backgrounds/hallway_chase/front_01.png" id="hc_front_01"]
+[ext_resource type="Texture2D" uid="uid://3rn2afyyep22" path="res://assets/art/backgrounds/hallway_chase/front_02.png" id="hc_front_02"]
+[ext_resource type="Texture2D" uid="uid://cunjcu3y5g65a" path="res://assets/art/backgrounds/hallway_chase/front_03.png" id="hc_front_03"]
+[ext_resource type="Texture2D" uid="uid://dh5upoocwg751" path="res://assets/art/backgrounds/hallway_chase/front_04.png" id="hc_front_04"]
+[ext_resource type="Texture2D" uid="uid://c7o4311ob7gl5" path="res://assets/art/backgrounds/hallway_chase/front_05.png" id="hc_front_05"]
+[ext_resource type="Texture2D" uid="uid://4x6ufwhw4a7r" path="res://assets/art/backgrounds/hallway_chase/front_06.png" id="hc_front_06"]
+[ext_resource type="Texture2D" uid="uid://cnmh4tasueo63" path="res://assets/art/backgrounds/hallway_chase/front_07.png" id="hc_front_07"]
+[ext_resource type="Texture2D" uid="uid://df6ng4skr67hd" path="res://assets/art/backgrounds/hallway_chase/front_pillar.png" id="hc_front_pillar"]
+[ext_resource type="Texture2D" uid="uid://dkb4fhtwbtowa" path="res://assets/art/sprites/ambient/hallway_chase/text_01.png" id="hc_text_01"]
+[ext_resource type="Texture2D" uid="uid://c3yr10p423gn0" path="res://assets/art/sprites/ambient/hallway_chase/text_02.png" id="hc_text_02"]
+[ext_resource type="Texture2D" uid="uid://br5ciwv5aosnh" path="res://assets/art/sprites/ambient/hallway_chase/text_03.png" id="hc_text_03"]
+[ext_resource type="Texture2D" uid="uid://c75opmq2fo3oy" path="res://assets/art/sprites/ambient/hallway_chase/text_04.png" id="hc_text_04"]
+[ext_resource type="Texture2D" uid="uid://kp04rgejky31" path="res://assets/art/sprites/ambient/hallway_chase/text_05.png" id="hc_text_05"]
+[ext_resource type="Texture2D" uid="uid://baec163p715vw" path="res://assets/art/sprites/ambient/hallway_chase/text_06.png" id="hc_text_06"]
+[ext_resource type="Texture2D" uid="uid://vuljkfj7g8am" path="res://assets/art/sprites/ambient/hallway_chase/text_07.png" id="hc_text_07"]
+[ext_resource type="Texture2D" uid="uid://bjsj44iiwupjh" path="res://assets/art/sprites/ambient/hallway_chase/text_08.png" id="hc_text_08"]
+[ext_resource type="Texture2D" uid="uid://nxnm51khmp07" path="res://assets/art/backgrounds/hallway_chase/darken_overlay.png" id="hc_darken_overlay"]
 
 [sub_resource type="RectangleShape2D" id="LeftDoorShape_1"]
 size = Vector2(60, 400)
@@ -49,7 +107,7 @@ script = ExtResource("1")
 dialogue_box_path = NodePath("DialogueBox")
 level_exit_path = NodePath("ToCourtyard04")
 level_id = &"hallway_chase"
-player_can_jump = false
+player_can_jump = true
 player_path = NodePath("Player")
 spawn_point_path = NodePath("SpawnPoint")
 
@@ -69,6 +127,324 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("12")
 centered = false
 script = ExtResource("13")
+
+[node name="Art" type="Node2D" parent="Background"]
+
+[node name="Far" type="Node2D" parent="Background/Art"]
+z_index = -4
+
+[node name="FarBase" type="Sprite2D" parent="Background/Art/Far"]
+position = Vector2(0, -48)
+texture = ExtResource("hc_far_base")
+centered = false
+
+[node name="FarBuddhaHead" type="Sprite2D" parent="Background/Art/Far"]
+position = Vector2(2892, -48)
+texture = ExtResource("hc_far_buddha_head")
+centered = false
+
+[node name="FarWillow" type="Sprite2D" parent="Background/Art/Far"]
+position = Vector2(3993, -48)
+texture = ExtResource("hc_far_willow")
+centered = false
+
+[node name="FarTears01" type="Sprite2D" parent="Background/Art/Far"]
+position = Vector2(3141, 81)
+texture = ExtResource("hc_far_tears_01")
+centered = false
+
+[node name="FarTears02" type="Sprite2D" parent="Background/Art/Far"]
+position = Vector2(4686, 207)
+texture = ExtResource("hc_far_tears_02")
+centered = false
+
+[node name="Mid" type="Node2D" parent="Background/Art"]
+z_index = -3
+
+[node name="MidRocks201" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(972, -48)
+texture = ExtResource("hc_mid_rocks_2_01")
+centered = false
+
+[node name="MidRocks202" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(4926, -48)
+texture = ExtResource("hc_mid_rocks_2_02")
+centered = false
+
+[node name="MidRock" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(5292, 126)
+texture = ExtResource("hc_mid_rock")
+centered = false
+
+[node name="MidFallenPillar" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(3015, 285)
+texture = ExtResource("hc_mid_fallen_pillar")
+centered = false
+
+[node name="MidTears" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(3639, 162)
+texture = ExtResource("hc_mid_tears")
+centered = false
+
+[node name="MidWall01" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(0, -48)
+texture = ExtResource("hc_mid_wall_01")
+centered = false
+
+[node name="MidWall02" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(5409, -48)
+texture = ExtResource("hc_mid_wall_02")
+centered = false
+
+[node name="MidBrokenWood01" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(1230, 330)
+texture = ExtResource("hc_mid_broken_wood_01")
+centered = false
+
+[node name="MidBrokenWood02" type="Sprite2D" parent="Background/Art/Mid"]
+position = Vector2(2586, 228)
+texture = ExtResource("hc_mid_broken_wood_02")
+centered = false
+
+[node name="Lanterns" type="Node2D" parent="Background/Art"]
+z_index = -3
+
+[node name="Lantern01" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(1479, 198)
+texture = ExtResource("hc_lantern_01")
+centered = false
+
+[node name="Lantern02" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(2016, 141)
+texture = ExtResource("hc_lantern_02")
+centered = false
+
+[node name="Lantern03" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(1875, -45)
+texture = ExtResource("hc_lantern_03")
+centered = false
+
+[node name="Lantern04" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(1728, 75)
+texture = ExtResource("hc_lantern_04")
+centered = false
+
+[node name="Lantern05" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(2223, -39)
+texture = ExtResource("hc_lantern_05")
+centered = false
+
+[node name="Lantern06" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(2298, 72)
+texture = ExtResource("hc_lantern_06")
+centered = false
+
+[node name="Lantern07" type="Sprite2D" parent="Background/Art/Lanterns"]
+position = Vector2(2205, 225)
+texture = ExtResource("hc_lantern_07")
+centered = false
+
+[node name="Main" type="Node2D" parent="Background/Art"]
+z_index = -2
+
+[node name="MainBuddhaPit" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(1446, 423)
+texture = ExtResource("hc_main_buddha_pit")
+centered = false
+
+[node name="FloatingFlower" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(603, 294)
+texture = ExtResource("hc_floating_flower")
+centered = false
+
+[node name="MainGround01" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(0, 438)
+texture = ExtResource("hc_main_ground_01")
+centered = false
+
+[node name="MainGround02" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(2457, 507)
+texture = ExtResource("hc_main_ground_02")
+centered = false
+
+[node name="MainGround03" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(3741, 447)
+texture = ExtResource("hc_main_ground_03")
+centered = false
+
+[node name="MainGround04" type="Sprite2D" parent="Background/Art/Main"]
+position = Vector2(5502, 423)
+texture = ExtResource("hc_main_ground_04")
+centered = false
+
+[node name="Near" type="Node2D" parent="Background/Art"]
+z_index = 1
+
+[node name="NearRailing01" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(63, 381)
+texture = ExtResource("hc_near_railing_01")
+centered = false
+
+[node name="NearRailing02" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(3540, 456)
+texture = ExtResource("hc_near_railing_02")
+centered = false
+
+[node name="NearRailing03" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(3900, 330)
+texture = ExtResource("hc_near_railing_03")
+centered = false
+
+[node name="NearRailing04" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(5601, 309)
+texture = ExtResource("hc_near_railing_04")
+centered = false
+
+[node name="NearWater" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(3096, 588)
+texture = ExtResource("hc_near_water")
+centered = false
+
+[node name="NearRockPath" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(4767, 291)
+texture = ExtResource("hc_near_rock_path")
+centered = false
+
+[node name="NearEntranceGate" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(0, -48)
+texture = ExtResource("hc_near_entrance_gate")
+centered = false
+
+[node name="NearBrokenPillar201" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(3012, -12)
+texture = ExtResource("hc_near_broken_pillar_2_01")
+centered = false
+
+[node name="NearBrokenPillar202" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(3048, 372)
+texture = ExtResource("hc_near_broken_pillar_2_02")
+centered = false
+
+[node name="NearRoof01" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(0, -48)
+texture = ExtResource("hc_near_roof_01")
+centered = false
+
+[node name="NearRoof02" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(2349, -48)
+texture = ExtResource("hc_near_roof_02")
+centered = false
+
+[node name="NearRoof03" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(5310, -48)
+texture = ExtResource("hc_near_roof_03")
+centered = false
+
+[node name="NearVines" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(1197, -48)
+texture = ExtResource("hc_near_vines")
+centered = false
+
+[node name="NearBrokenPillar" type="Sprite2D" parent="Background/Art/Near"]
+position = Vector2(870, -48)
+texture = ExtResource("hc_near_broken_pillar")
+centered = false
+
+[node name="Front" type="Node2D" parent="Background/Art"]
+z_index = 1
+
+[node name="Front01" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(0, 465)
+texture = ExtResource("hc_front_01")
+centered = false
+
+[node name="Front02" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(1110, 552)
+texture = ExtResource("hc_front_02")
+centered = false
+
+[node name="Front03" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(3051, 585)
+texture = ExtResource("hc_front_03")
+centered = false
+
+[node name="Front04" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(3840, 513)
+texture = ExtResource("hc_front_04")
+centered = false
+
+[node name="Front05" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(4764, 492)
+texture = ExtResource("hc_front_05")
+centered = false
+
+[node name="Front06" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(5625, 513)
+texture = ExtResource("hc_front_06")
+centered = false
+
+[node name="Front07" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(6114, 432)
+texture = ExtResource("hc_front_07")
+centered = false
+
+[node name="FrontPillar" type="Sprite2D" parent="Background/Art/Front"]
+position = Vector2(5706, -48)
+texture = ExtResource("hc_front_pillar")
+centered = false
+
+[node name="FrontText" type="Node2D" parent="Background/Art"]
+z_index = 1
+
+[node name="Text01" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(5454, 60)
+texture = ExtResource("hc_text_01")
+centered = false
+
+[node name="Text02" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(5649, 93)
+texture = ExtResource("hc_text_02")
+centered = false
+
+[node name="Text03" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(5841, 9)
+texture = ExtResource("hc_text_03")
+centered = false
+
+[node name="Text04" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(5907, -48)
+texture = ExtResource("hc_text_04")
+centered = false
+
+[node name="Text05" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(6051, 108)
+texture = ExtResource("hc_text_05")
+centered = false
+
+[node name="Text06" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(6195, -39)
+texture = ExtResource("hc_text_06")
+centered = false
+
+[node name="Text07" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(6321, -12)
+texture = ExtResource("hc_text_07")
+centered = false
+
+[node name="Text08" type="Sprite2D" parent="Background/Art/FrontText"]
+position = Vector2(6384, 249)
+texture = ExtResource("hc_text_08")
+centered = false
+
+[node name="Darken" type="Node2D" parent="Background/Art"]
+z_index = 2
+
+[node name="DarkenOverlay" type="Sprite2D" parent="Background/Art/Darken"]
+position = Vector2(0.0, -48.0)
+scale = Vector2(2.4, 2.4)
+modulate = Color(1, 1, 1, 0.831)
+texture = ExtResource("hc_darken_overlay")
+centered = false
 
 [node name="Geometry" type="Node2D" parent="."]
 
