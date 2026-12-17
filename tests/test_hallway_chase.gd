@@ -138,6 +138,10 @@ func _run_self_test() -> void:
 	var landed: bool = await _until(_body.is_on_floor, 60)
 	_check(landed and absf(_body.global_position.y
 		- _level.get_floor_y_at(_body.global_position.x)) < 2.0, "玩家站在起伏地面上")
+	await _wait_frames(3)
+	var idle_anim := String((_body.get_node("PlayerVisual/Sprite") as AnimatedSprite2D).animation)
+	_check(not _body.is_chase_mode() and idle_anim.begins_with("chase_idle"),
+		"教学段也用追逐战的侧身待机（%s）" % idle_anim)
 
 	# --- 1b. 神之力教学：A 前讲解 + 常驻提示；B 自己发现 ---
 	var dialogue = _level.get_node("DialogueBox")

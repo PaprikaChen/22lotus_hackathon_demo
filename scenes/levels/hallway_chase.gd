@@ -212,6 +212,10 @@ func _ready() -> void:
 	# 布局必须先算好：LevelBase._ready() 按 SpawnPoint 放人。
 	_apply_layout()
 	super._ready()
+	# 整关都用追逐战那套侧身待机（不只是追逐阶段）。
+	var visual := _player.get_node_or_null("PlayerVisual")
+	if visual != null and visual.has_method(&"set_always_chase_idle"):
+		visual.set_always_chase_idle(true)
 	_ghost.set_player(_player)
 	_ghost.set_ground_height_provider(get_floor_y_at)
 	_wire()
