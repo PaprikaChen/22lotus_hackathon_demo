@@ -96,28 +96,45 @@ func _run_self_test() -> void:
 		"陷阱A落位正确")
 	_check(absf(trap_b.global_position.x - (_level._b_left + _level._b_right) * 0.5) < 1.0,
 		"陷阱B落位正确")
-	# 地形：起伏时平的栏杆贴图藏起来、换沿地形的方块栏杆。
-	_check(_level.terrain_relief > 0.0, "默认是起伏地形")
-	_check(not _level.get_node("Background/FrontParallax/Railing").visible
-		and _level.get_node_or_null("Geometry/GrayboxRailing") != null,
-		"起伏地形用方块栏杆，不用平的贴图")
+	# 画面：正式美术在 Background/Art 下，灰盒的墙 / 地面色带 / 栏杆贴图都藏起来。
+	_check(_level.get_node("Background/Art/Far").get_child_count() > 0
+		and _level.get_node("Background/Art/Near").get_child_count() > 0
+		and not _level.get_node("Background/FrontParallax/Railing").visible
+		and not _level.get_node("Background/Wall").visible
+		and not _level.get_node("Geometry/FloorVisual").visible,
+		"正式美术就位，灰盒画面藏起来")
+	_check(_body.jump_enabled and not _body.is_chase_mode(), "整关都能跳（教学段不开追逐模式）")
 	var river_y: float = _level.get_floor_y_at((_level._b_left + _level._b_right) * 0.5)
 	_check(is_equal_approx(river_y, _level.FLOOR_Y), "河在全关最低处")
 	_check(_level.get_floor_y_at(_level._window_x) < river_y - 100.0, "花窗在高台上")
-	_check(_level.get_floor_y_at(_level._spawn.position.x + 1.65 * _body.move_speed)
-		< _level.get_floor_y_at(_level._a_left) - 30.0, "廊亭高点比 A 门洞高")
-	var a_flat: bool = is_equal_approx(_level.get_floor_y_at(_level._a_left),
-		_level.get_floor_y_at(_level._a_right))
+	var a_flat: bool = absf(_level.get_floor_y_at(_level._a_left)
+		- _level.get_floor_y_at(_level._a_right)) < 3.0
 	_check(a_flat and absf(trap_a.global_position.y
 		- _level.get_floor_y_at(trap_a.global_position.x)) < 0.5, "陷阱A在平地上贴地")
-	var max_slope := 0.0
-	var sx := 0.0
-	while sx < _level._length:
-		max_slope = maxf(max_slope,
-			absf(_level.get_floor_y_at(sx + 8.0) - _level.get_floor_y_at(sx)) / 8.0)
-		sx += 8.0
-	_check(max_slope < tan(deg_to_rad(40.0)),
-		"最陡的坡 < 40°（%.1f°）" % rad_to_deg(atan(max_slope)))
+	# 地面碰撞就是美术地面图层的上沿：每段一块碰撞，图上没画的地方（裂缝、河）是空的。
+	var ground: Node = _level.get_node("Geometry/Ground")
+	_check(ground.get_child_count() == _level.Route.GROUND_SEGMENTS.size(), "每段地面一块碰撞")
+	var space: PhysicsDirectSpaceState2D = _level.get_world_2d().direct_space_state
+	var probe := PhysicsPointQueryParameters2D.new()
+	probe.collision_mask = 1
+	var art_ok := true
+	for seg: PackedVector2Array in _level.Route.GROUND_SEGMENTS:
+		for k in range(1, seg.size()):
+			var edge: Vector2 = seg[k] - seg[k - 1]
+			if absf(edge.y) > absf(edge.x) * 0.5:
+				continue # 陡边（崖壁、裂缝口）上下探不出上沿
+			var mid: Vector2 = (seg[k - 1] + seg[k]) * 0.5
+			probe.position = mid + Vector2(0.0, 2.0)
+			var below_hit: bool = _hits(space, probe, ground)
+			probe.position = mid + Vector2(0.0, -2.0)
+			var above_hit: bool = _hits(space, probe, ground)
+			if not below_hit or above_hit:
+				art_ok = false
+	_check(art_ok, "碰撞上缘贴着美术地面的上沿")
+	probe.position = Vector2((_level.Route.GROUND_SEGMENTS[0][-1].x
+		+ _level.Route.GROUND_SEGMENTS[1][0].x) * 0.5, 600.0)
+	_check(not _hits(space, probe, ground), "地面裂缝里没有碰撞")
+	_check(_level.has_node("FlowerHazard"), "裂缝里有浮游花的判定区")
 	var landed: bool = await _until(_body.is_on_floor, 60)
 	_check(landed and absf(_body.global_position.y
 		- _level.get_floor_y_at(_body.global_position.x)) < 2.0, "玩家站在起伏地面上")
@@ -167,17 +184,29 @@ func _run_self_test() -> void:
 		"在B上失败两次后轻轻提示")
 	dialogue.hide_box()
 
-	# --- 1d. 河：挡路不杀人；画石只在神之力下；歇脚石能歇；落水回 B 前 ---
+	# --- 1c'. 浮游花：裂缝必须跳过去，掉进去碰到花 = 失败 ---
+	var hz: Rect2 = _level.FLOWER_HAZARD
+	# （站在两侧尖顶上安全由走查验证：这里一站上去就进了 A 的讲解触发距离。）
+	_check(hz.position.y > 445.0 + 4.0, "花的判定区在两侧尖顶以下")
+	_place_at(hz.get_center() + Vector2(0.0, -hz.size.y * 0.5 + 30.0))
+	var flower_hit: bool = await _until(func() -> bool: return _level._is_resetting, 30)
+	_check(flower_hit, "掉进裂缝碰到浮游花 = 失败")
+	if flower_hit:
+		await _level.run_reset
+		await _wait_frames(2)
+	_check(_body.global_position.x > hz.end.x + 100.0, "碰到花后回到检查点（已过 A：B 前）")
+
+	# --- 1d. 河：挡路不杀人；桩子只在神之力下浮出；倒梁一直能歇；落水回 B 前 ---
 	var v: float = _body.move_speed
 	var rest_range: Vector2 = trap_b.get_rest_range() + Vector2.ONE * trap_b.global_position.x
 	_check(trap_b.get_span() > 3.0 * v, "河宽超过一条能量（一口气过不去）")
 	_check(rest_range.x - _level._b_left < 3.0 * v and _level._b_right - rest_range.y < 3.0 * v,
-		"每段画石一条能量走得完")
-	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid()
-		and not trap_b.is_carving_visible(), "平时只看得见水：没有石头、墙上没有记号")
+		"每组桩子一条能量过得完")
+	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid()
+		and not trap_b.is_carving_visible(), "平时只看得见水和倒梁：没有桩子、墙上没有记号")
 	var rest_mid: float = (rest_range.x + rest_range.y) * 0.5
 	_check(absf(trap_b.global_position.x + trap_b.get_carving_position().x - rest_mid) < 1.0
-		and trap_b.get_node_or_null("WallPaintings") == null, "墙上只有一处记号，就在歇脚石上方")
+		and trap_b.get_node_or_null("WallPaintings") == null, "墙上只有一处记号，就在倒梁上方")
 	_place(_level._b_left - 60.0)
 	await _wait_frames(3)
 	_body.lock_input(TEST_LOCK)
@@ -189,54 +218,59 @@ func _run_self_test() -> void:
 	_check(bank_hint and dialogue.get_current_text() == _level.TRAP_B_BANK_HINT,
 		"在岸边呆站够久提示一句")
 	dialogue.hide_box()
+	_body.set_scripted_direction(0.0)
 	WorldTimeManager.request_slow_time()
 	await _wait_frames(2)
-	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后石头与歇脚石出现")
+	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后桩子浮出")
 	var carved: bool = await _until(trap_b.is_carving_visible, 20)
-	_check(carved, "开神之力后歇脚石上方的刻痕显出来")
-	var reached_rest: bool = await _until(
-		func() -> bool: return _body.global_position.x > rest_range.x + 60.0, 240)
-	_body.set_scripted_direction(0.0)
+	_check(carved, "开神之力后倒梁上方的刻痕显出来")
+	var head: PackedVector2Array = _level.Route.HEAD_POST_TOPS[1]
+	var head_x: float = (head[0].x + head[head.size() - 1].x) * 0.5
+	_place_at(Vector2(head_x, _top_y(head, head_x) - 30.0))
+	await _wait_frames(12)
+	var on_head: bool = _body.is_on_floor()
+	_check(on_head and absf(_body.global_position.y - _top_y(head, head_x, 30.0)) < 3.0
+		and not _level._is_resetting, "神之力下能站在人头桩上")
+	var lotus: PackedVector2Array = _level.Route.LOTUS_POST_TOPS[0]
+	var lotus_x: float = (lotus[0].x + lotus[lotus.size() - 1].x) * 0.5
+	_place_at(Vector2(lotus_x, _top_y(lotus, lotus_x) - 30.0))
+	await _wait_frames(12)
+	var on_lotus: bool = _body.is_on_floor()
+	_check(on_lotus and absf(_body.global_position.y - _top_y(lotus, lotus_x, 30.0)) < 3.0,
+		"神之力下能站在莲花桩上")
+	var ramp_x: float = rest_mid
+	_place_at(Vector2(ramp_x, _ramp_y(ramp_x) - 30.0))
+	await _wait_frames(12)
 	WorldTimeManager.stop_slow_time()
-	_check(reached_rest and not _level._is_resetting, "开着神之力踩画石走到歇脚石")
 	await _wait_frames(20)
-	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "神之力结束后歇脚石留下")
+	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "神之力结束后倒梁还在")
 	_check(not trap_b.is_carving_visible(), "收力后刻痕跟着隐去")
 	_body.set_scripted_direction(1.0)
-	await _wait_frames(40)
+	await _wait_frames(90)
 	_check(not _level._is_resetting and _body.is_on_floor()
-		and _body.global_position.x < rest_range.y, "歇脚石上安全，走到边上被挡住")
+		and _body.global_position.x < rest_range.y, "倒梁上安全，走到上端被挡住")
+	_body.set_scripted_direction(-1.0)
+	await _wait_frames(150)
+	_check(not _level._is_resetting and _body.is_on_floor()
+		and _body.global_position.x > rest_range.x, "倒梁下端也被挡住")
 	_body.set_scripted_direction(0.0)
-	var refilled: bool = await _until(WorldTimeManager.is_slow_time_ready, 360)
-	_check(refilled, "在歇脚石上等神之力回满")
-	WorldTimeManager.request_slow_time()
-	_body.set_scripted_direction(1.0)
-	var crossed: bool = await _until(
-		func() -> bool: return _body.global_position.x > _level._b_right + 40.0, 240)
-	_body.set_scripted_direction(0.0)
-	WorldTimeManager.stop_slow_time()
-	_check(crossed and not _level._is_resetting, "再开神之力走到对岸")
-	await _wait_frames(5)
 	WorldTimeManager.reset_state()
 	var deaths_before: int = _level._trap_b_deaths
-	_place(_level._b_left - 60.0)
-	await _wait_frames(3)
 	WorldTimeManager.request_slow_time()
-	_body.set_scripted_direction(1.0)
-	var on_stones: bool = await _until(
-		func() -> bool: return _body.global_position.x > _level._b_left + 250.0, 120)
-	_body.set_scripted_direction(0.0)
+	await _wait_frames(2)
+	_place_at(Vector2(head_x, _top_y(head, head_x) - 30.0))
+	await _wait_frames(12)
 	WorldTimeManager.stop_slow_time()
 	_body.unlock_input(TEST_LOCK)
 	var fell: bool = await _until(func() -> bool: return _level._is_resetting, 120)
-	_check(on_stones and fell, "神之力在画石上结束 = 落水失败")
+	_check(fell, "神之力在桩子上结束 = 落水失败")
 	if fell:
 		await _level.run_reset
 		await _wait_frames(2)
 	_check(absf(_body.global_position.x - checkpoint_x) < 2.0
 		and _level._trap_b_deaths == deaths_before + 1, "落水回到B前，计一次失败")
-	_check(not trap_b.is_crossable() and not trap_b.is_rest_stone_solid(),
-		"重来后河恢复原样（歇脚石沉回去）")
+	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(),
+		"重来后河恢复原样（桩子沉着，倒梁还在）")
 
 	# --- 1c. 家丁没死，出口不放行 ---
 	var exit_gate = _level.get_node("ToCourtyard04")
@@ -264,7 +298,7 @@ func _run_self_test() -> void:
 	await _level.run_reset
 	await _wait_frames(2)
 	_check(_level._phase == 0, "复位回教学段")
-	_check(not _body.is_chase_mode() and not _body.jump_enabled, "复位后关掉追逐模式，又不能跳")
+	_check(not _body.is_chase_mode() and _body.jump_enabled, "复位后关掉追逐模式（整关仍能跳）")
 	_check(ghost.is_dormant() and not ghost.visible, "复位后鬼魂回蛰伏")
 	_check(not door_shape.disabled, "复位后左门重新锁死")
 	_check(trap_a.visible and is_equal_approx(trap_a.modulate.a, 1.0)
@@ -338,7 +372,7 @@ func _run_self_test() -> void:
 	_check(ghost.is_dead(), "另一陷阱命中后死亡")
 	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
 		"切到鬼死阶段并记下家丁已死")
-	_check(not _body.is_chase_mode() and not _body.jump_enabled, "家丁死后关掉追逐模式")
+	_check(not _body.is_chase_mode() and _body.jump_enabled, "家丁死后关掉追逐模式")
 	await _wait_frames(2) # set_deferred 落地
 	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
 	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
@@ -361,8 +395,8 @@ func _run_self_test() -> void:
 	var plaque = trap_a.get_node("PlaqueVisual")
 	_check(absf(frag_x - plaque.get_glow_piece_ground_point().x) < 1.0
 		and frag_x > _level._a_left - 80.0 and frag_x < _level._a_right + 80.0,
-		"发光碎片是匾额碎块中的一块，就在它落定的地方")
-	_check(plaque.is_shattered() and not plaque.is_glow_piece_taken(), "匾额碎了一地，发光那块还在")
+		"发光碎片是匾身上的一块，就在匾额落地的地方")
+	_check(plaque.is_down() and not plaque.is_glow_piece_taken(), "匾额落在地上，发光那块还在")
 	var fade = _level.get_node("ScreenFade")
 	var saw_shadow: Array[bool] = [false]
 	_place(frag_x - 200.0)
@@ -372,7 +406,7 @@ func _run_self_test() -> void:
 	var taken: bool = await _until(func() -> bool:
 		return StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), 60)
 	_check(taken, "走到碎片处即捡起")
-	_check(plaque.is_glow_piece_taken(), "捡起后那块碎片从地上消失")
+	_check(plaque.is_glow_piece_taken(), "捡起后那块碎片从匾上缺掉")
 	_check(MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3, "梦奁【箱子碎片】到阶段 3")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE), "捡起后锁输入")
 	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "影子演出前还没交接醒来")
@@ -412,6 +446,15 @@ func _run_self_test() -> void:
 
 # --- 工具 ----------------------------------------------------------------------
 
+func _place_at(pos: Vector2) -> void:
+	_body.global_position = pos
+	_body.velocity = Vector2.ZERO
+
+
+func _ramp_y(x: float) -> float:
+	return _top_y(_level.Route.RAMP, x)
+
+
 func _place(x: float) -> void:
 	_body.global_position = Vector2(x, _level.get_floor_y_at(x) - 30.0)
 	_body.velocity = Vector2.ZERO
@@ -436,3 +479,26 @@ func _until(cond: Callable, max_frames: int = 600) -> bool:
 func _wait_frames(frames: int) -> void:
 	for i in frames:
 		await get_tree().physics_frame
+
+
+## 折线 line 在 x 处的高度；half_width > 0 时取 [x - w, x + w] 里最高的一点
+## （玩家碰撞箱是平底的，站在最高处）。
+func _top_y(line: PackedVector2Array, x: float, half_width: float = 0.0) -> float:
+	var best := INF
+	for k in range(1, line.size()):
+		var a := line[k - 1]
+		var b := line[k]
+		if b.x < x - half_width or a.x > x + half_width:
+			continue
+		for sx in [maxf(a.x, x - half_width), minf(b.x, x + half_width)]:
+			var t := clampf((sx - a.x) / maxf(b.x - a.x, 0.001), 0.0, 1.0)
+			best = minf(best, lerpf(a.y, b.y, t))
+	return best
+
+
+## 点 probe 是否落在 body 的碰撞里（不管别的物体，比如站在那儿的玩家）。
+func _hits(space: PhysicsDirectSpaceState2D, probe: PhysicsPointQueryParameters2D, body: Node) -> bool:
+	for hit: Dictionary in space.intersect_point(probe):
+		if hit.collider == body:
+			return true
+	return false

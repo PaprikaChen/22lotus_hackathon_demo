@@ -1,0 +1,1855 @@
+{
+ "source": "追逐战地图-妈妈的噩梦.psd",
+ "canvas": [
+  10911,
+  1240
+ ],
+ "game_scale": 0.6,
+ "note": "canvas_pos/size 是 PSD 画布坐标（原尺寸）。贴图已按 texture_scale 缩小存储：游戏里 Sprite2D 用 position = game_pos（= canvas_pos × 0.6）、scale = sprite_scale、centered = false。普通素材 sprite_scale = 1；压黑层按 1/4 存，sprite_scale = 2.4。stack_index 越大越靠上；above_player=true 的层在 PSD 里压在丽娘上面。",
+ "entries": [
+  {
+   "file": "far_base.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    10915,
+    1240
+   ],
+   "psd_layer": "远景-背景",
+   "group": "far",
+   "stack_index": 0,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    0
+   ],
+   "texture_size": [
+    6549,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "far_buddha_head.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    4820,
+    0
+   ],
+   "size": [
+    4465,
+    1040
+   ],
+   "psd_layer": "远景-神像头",
+   "group": "far",
+   "stack_index": 1,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2892,
+    0
+   ],
+   "texture_size": [
+    2679,
+    624
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "far_willow.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    6655,
+    0
+   ],
+   "size": [
+    840,
+    935
+   ],
+   "psd_layer": "远景-柳树",
+   "group": "far",
+   "stack_index": 2,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3993,
+    0
+   ],
+   "texture_size": [
+    504,
+    561
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "far_tears_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5235,
+    215
+   ],
+   "size": [
+    130,
+    1025
+   ],
+   "part": 1,
+   "parts": 2,
+   "psd_layer": "远景-眼泪",
+   "group": "far",
+   "stack_index": 3,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3141,
+    129
+   ],
+   "texture_size": [
+    78,
+    615
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "far_tears_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    7810,
+    425
+   ],
+   "size": [
+    130,
+    800
+   ],
+   "part": 2,
+   "parts": 2,
+   "psd_layer": "远景-眼泪",
+   "group": "far",
+   "stack_index": 3,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4686,
+    255
+   ],
+   "texture_size": [
+    78,
+    480
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_rocks_2_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    1620,
+    0
+   ],
+   "size": [
+    1605,
+    1240
+   ],
+   "part": 1,
+   "parts": 2,
+   "psd_layer": "中景-太湖石2",
+   "group": "mid",
+   "stack_index": 4,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    972,
+    0
+   ],
+   "texture_size": [
+    963,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_rocks_2_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    8210,
+    0
+   ],
+   "size": [
+    1430,
+    1240
+   ],
+   "part": 2,
+   "parts": 2,
+   "psd_layer": "中景-太湖石2",
+   "group": "mid",
+   "stack_index": 4,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4926,
+    0
+   ],
+   "texture_size": [
+    858,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_rock.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    8820,
+    290
+   ],
+   "size": [
+    465,
+    950
+   ],
+   "psd_layer": "中景-太湖石",
+   "group": "mid",
+   "stack_index": 5,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5292,
+    174
+   ],
+   "texture_size": [
+    279,
+    570
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_fallen_pillar.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5025,
+    555
+   ],
+   "size": [
+    2365,
+    685
+   ],
+   "psd_layer": "中景-倒下的柱子",
+   "group": "mid",
+   "stack_index": 6,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3015,
+    333
+   ],
+   "texture_size": [
+    1419,
+    411
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_tears.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    6065,
+    350
+   ],
+   "size": [
+    215,
+    890
+   ],
+   "psd_layer": "中景-泪水",
+   "group": "mid",
+   "stack_index": 7,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3639,
+    210
+   ],
+   "texture_size": [
+    129,
+    534
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_wall_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    4855,
+    1240
+   ],
+   "part": 1,
+   "parts": 2,
+   "psd_layer": "中景-墙面",
+   "group": "mid",
+   "stack_index": 8,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    0
+   ],
+   "texture_size": [
+    2913,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_wall_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    9015,
+    0
+   ],
+   "size": [
+    1900,
+    1240
+   ],
+   "part": 2,
+   "parts": 2,
+   "psd_layer": "中景-墙面",
+   "group": "mid",
+   "stack_index": 8,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5409,
+    0
+   ],
+   "texture_size": [
+    1140,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_broken_wood_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    2050,
+    630
+   ],
+   "size": [
+    345,
+    375
+   ],
+   "part": 1,
+   "parts": 2,
+   "psd_layer": "中景-破木头",
+   "group": "mid",
+   "stack_index": 9,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1230,
+    378
+   ],
+   "texture_size": [
+    207,
+    225
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "mid_broken_wood_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    4310,
+    460
+   ],
+   "size": [
+    285,
+    610
+   ],
+   "part": 2,
+   "parts": 2,
+   "psd_layer": "中景-破木头",
+   "group": "mid",
+   "stack_index": 9,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2586,
+    276
+   ],
+   "texture_size": [
+    171,
+    366
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_01.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    2465,
+    410
+   ],
+   "size": [
+    195,
+    295
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/1",
+   "group": "mechanism",
+   "stack_index": 10,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1479,
+    246
+   ],
+   "texture_size": [
+    117,
+    177
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_02.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    3360,
+    315
+   ],
+   "size": [
+    195,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/2",
+   "group": "mechanism",
+   "stack_index": 11,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2016,
+    189
+   ],
+   "texture_size": [
+    117,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_03.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    3125,
+    5
+   ],
+   "size": [
+    195,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/3",
+   "group": "mechanism",
+   "stack_index": 12,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1875,
+    3
+   ],
+   "texture_size": [
+    117,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_04.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    2880,
+    205
+   ],
+   "size": [
+    160,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/4",
+   "group": "mechanism",
+   "stack_index": 13,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1728,
+    123
+   ],
+   "texture_size": [
+    96,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_05.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    3705,
+    15
+   ],
+   "size": [
+    165,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/5",
+   "group": "mechanism",
+   "stack_index": 14,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2223,
+    9
+   ],
+   "texture_size": [
+    99,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_06.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    3830,
+    200
+   ],
+   "size": [
+    160,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/6",
+   "group": "mechanism",
+   "stack_index": 15,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2298,
+    120
+   ],
+   "texture_size": [
+    96,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lantern_07.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    3675,
+    455
+   ],
+   "size": [
+    165,
+    300
+   ],
+   "psd_layer": "中景-灯笼（可漂浮/7",
+   "group": "mechanism",
+   "stack_index": 16,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2205,
+    273
+   ],
+   "texture_size": [
+    99,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "head_post_01.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    5440,
+    920
+   ],
+   "size": [
+    240,
+    305
+   ],
+   "psd_layer": "中景机关-人头桩/1",
+   "group": "mechanism",
+   "stack_index": 17,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3264,
+    552
+   ],
+   "texture_size": [
+    144,
+    183
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "head_post_02.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    5760,
+    915
+   ],
+   "size": [
+    240,
+    305
+   ],
+   "psd_layer": "中景机关-人头桩/2",
+   "group": "mechanism",
+   "stack_index": 18,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3456,
+    549
+   ],
+   "texture_size": [
+    144,
+    183
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "head_post_03.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    6080,
+    915
+   ],
+   "size": [
+    240,
+    300
+   ],
+   "psd_layer": "中景机关-人头桩/3",
+   "group": "mechanism",
+   "stack_index": 19,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3648,
+    549
+   ],
+   "texture_size": [
+    144,
+    180
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lotus_post_01.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    7085,
+    845
+   ],
+   "size": [
+    210,
+    395
+   ],
+   "psd_layer": "中景机关-莲花桩/1",
+   "group": "mechanism",
+   "stack_index": 20,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4251,
+    507
+   ],
+   "texture_size": [
+    126,
+    237
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lotus_post_02.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    7405,
+    845
+   ],
+   "size": [
+    210,
+    395
+   ],
+   "psd_layer": "中景机关-莲花桩/2",
+   "group": "mechanism",
+   "stack_index": 21,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4443,
+    507
+   ],
+   "texture_size": [
+    126,
+    237
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "lotus_post_03.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    7735,
+    845
+   ],
+   "size": [
+    210,
+    395
+   ],
+   "psd_layer": "中景机关-莲花桩/3",
+   "group": "mechanism",
+   "stack_index": 22,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4641,
+    507
+   ],
+   "texture_size": [
+    126,
+    237
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "main_buddha_pit.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    2410,
+    785
+   ],
+   "size": [
+    1950,
+    455
+   ],
+   "psd_layer": "主体-佛像坑",
+   "group": "main",
+   "stack_index": 23,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1446,
+    471
+   ],
+   "texture_size": [
+    1170,
+    273
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "floating_flower.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    1005,
+    570
+   ],
+   "size": [
+    190,
+    670
+   ],
+   "psd_layer": "机关-浮游花",
+   "group": "mechanism",
+   "stack_index": 24,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    603,
+    342
+   ],
+   "texture_size": [
+    114,
+    402
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "main_ground_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    810
+   ],
+   "size": [
+    2855,
+    430
+   ],
+   "part": 1,
+   "parts": 4,
+   "psd_layer": "主体-地面",
+   "group": "main",
+   "stack_index": 25,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    486
+   ],
+   "texture_size": [
+    1713,
+    258
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "main_ground_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    4095,
+    925
+   ],
+   "size": [
+    1240,
+    315
+   ],
+   "part": 2,
+   "parts": 4,
+   "psd_layer": "主体-地面",
+   "group": "main",
+   "stack_index": 25,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2457,
+    555
+   ],
+   "texture_size": [
+    744,
+    189
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "main_ground_03.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    6235,
+    825
+   ],
+   "size": [
+    810,
+    415
+   ],
+   "part": 3,
+   "parts": 4,
+   "psd_layer": "主体-地面",
+   "group": "main",
+   "stack_index": 25,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3741,
+    495
+   ],
+   "texture_size": [
+    486,
+    249
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "main_ground_04.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    9170,
+    785
+   ],
+   "size": [
+    1745,
+    455
+   ],
+   "part": 4,
+   "parts": 4,
+   "psd_layer": "主体-地面",
+   "group": "main",
+   "stack_index": 25,
+   "above_player": false,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5502,
+    471
+   ],
+   "texture_size": [
+    1047,
+    273
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_railing_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    105,
+    715
+   ],
+   "size": [
+    570,
+    235
+   ],
+   "part": 1,
+   "parts": 4,
+   "psd_layer": "近景-栏杆",
+   "group": "near",
+   "stack_index": 26,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    63,
+    429
+   ],
+   "texture_size": [
+    342,
+    141
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_railing_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5900,
+    840
+   ],
+   "size": [
+    675,
+    400
+   ],
+   "part": 2,
+   "parts": 4,
+   "psd_layer": "近景-栏杆",
+   "group": "near",
+   "stack_index": 26,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3540,
+    504
+   ],
+   "texture_size": [
+    405,
+    240
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_railing_03.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    6500,
+    630
+   ],
+   "size": [
+    515,
+    325
+   ],
+   "part": 3,
+   "parts": 4,
+   "psd_layer": "近景-栏杆",
+   "group": "near",
+   "stack_index": 26,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3900,
+    378
+   ],
+   "texture_size": [
+    309,
+    195
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_railing_04.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    9335,
+    595
+   ],
+   "size": [
+    1580,
+    235
+   ],
+   "part": 4,
+   "parts": 4,
+   "psd_layer": "近景-栏杆",
+   "group": "near",
+   "stack_index": 26,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5601,
+    357
+   ],
+   "texture_size": [
+    948,
+    141
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_water.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5160,
+    1060
+   ],
+   "size": [
+    3465,
+    180
+   ],
+   "psd_layer": "近景-水面",
+   "group": "near",
+   "stack_index": 27,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3096,
+    636
+   ],
+   "texture_size": [
+    2079,
+    108
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_rock_path.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    7945,
+    565
+   ],
+   "size": [
+    1605,
+    675
+   ],
+   "psd_layer": "近景-假山路",
+   "group": "near",
+   "stack_index": 28,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4767,
+    339
+   ],
+   "texture_size": [
+    963,
+    405
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_entrance_gate.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    200,
+    945
+   ],
+   "psd_layer": "近景-入口大门",
+   "group": "near",
+   "stack_index": 29,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    0
+   ],
+   "texture_size": [
+    120,
+    567
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "plaque.png",
+   "folder": "res://assets/art/sprites/interactables/hallway_chase/",
+   "canvas_pos": [
+    1750,
+    0
+   ],
+   "size": [
+    610,
+    1115
+   ],
+   "psd_layer": "机关-匾额",
+   "group": "mechanism",
+   "stack_index": 30,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1050,
+    0
+   ],
+   "texture_size": [
+    366,
+    669
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_broken_pillar_2_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5020,
+    60
+   ],
+   "size": [
+    240,
+    500
+   ],
+   "part": 1,
+   "parts": 2,
+   "psd_layer": "近景-破柱子2",
+   "group": "near",
+   "stack_index": 31,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3012,
+    36
+   ],
+   "texture_size": [
+    144,
+    300
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_broken_pillar_2_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5080,
+    700
+   ],
+   "size": [
+    225,
+    290
+   ],
+   "part": 2,
+   "parts": 2,
+   "psd_layer": "近景-破柱子2",
+   "group": "near",
+   "stack_index": 31,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3048,
+    420
+   ],
+   "texture_size": [
+    135,
+    174
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_roof_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    2540,
+    585
+   ],
+   "part": 1,
+   "parts": 3,
+   "psd_layer": "近景-房顶",
+   "group": "near",
+   "stack_index": 32,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    0
+   ],
+   "texture_size": [
+    1524,
+    351
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_roof_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    3915,
+    0
+   ],
+   "size": [
+    1645,
+    205
+   ],
+   "part": 2,
+   "parts": 3,
+   "psd_layer": "近景-房顶",
+   "group": "near",
+   "stack_index": 32,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    2349,
+    0
+   ],
+   "texture_size": [
+    987,
+    123
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_roof_03.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    8850,
+    0
+   ],
+   "size": [
+    2065,
+    335
+   ],
+   "part": 3,
+   "parts": 3,
+   "psd_layer": "近景-房顶",
+   "group": "near",
+   "stack_index": 32,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5310,
+    0
+   ],
+   "texture_size": [
+    1239,
+    201
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_vines.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    1995,
+    0
+   ],
+   "size": [
+    3125,
+    1240
+   ],
+   "psd_layer": "近景-藤蔓",
+   "group": "near",
+   "stack_index": 33,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1197,
+    0
+   ],
+   "texture_size": [
+    1875,
+    744
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "near_broken_pillar.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    1450,
+    0
+   ],
+   "size": [
+    240,
+    465
+   ],
+   "psd_layer": "近景-破柱子",
+   "group": "near",
+   "stack_index": 34,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    870,
+    0
+   ],
+   "texture_size": [
+    144,
+    279
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_01.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    855
+   ],
+   "size": [
+    1095,
+    385
+   ],
+   "part": 1,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    0,
+    513
+   ],
+   "texture_size": [
+    657,
+    231
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_02.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    1850,
+    1000
+   ],
+   "size": [
+    370,
+    240
+   ],
+   "part": 2,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    1110,
+    600
+   ],
+   "texture_size": [
+    222,
+    144
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_03.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    5085,
+    1055
+   ],
+   "size": [
+    455,
+    185
+   ],
+   "part": 3,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3051,
+    633
+   ],
+   "texture_size": [
+    273,
+    111
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_04.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    6400,
+    935
+   ],
+   "size": [
+    195,
+    305
+   ],
+   "part": 4,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    3840,
+    561
+   ],
+   "texture_size": [
+    117,
+    183
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_05.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    7940,
+    900
+   ],
+   "size": [
+    375,
+    340
+   ],
+   "part": 5,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    4764,
+    540
+   ],
+   "texture_size": [
+    225,
+    204
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_06.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    9375,
+    935
+   ],
+   "size": [
+    430,
+    305
+   ],
+   "part": 6,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5625,
+    561
+   ],
+   "texture_size": [
+    258,
+    183
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_07.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    10190,
+    800
+   ],
+   "size": [
+    725,
+    440
+   ],
+   "part": 7,
+   "parts": 7,
+   "psd_layer": "前景",
+   "group": "front",
+   "stack_index": 35,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    6114,
+    480
+   ],
+   "texture_size": [
+    435,
+    264
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "front_pillar.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    9510,
+    0
+   ],
+   "size": [
+    505,
+    1245
+   ],
+   "psd_layer": "前景-柱子",
+   "group": "front",
+   "stack_index": 36,
+   "above_player": true,
+   "opacity": 1.0,
+   "texture_scale": 0.6,
+   "game_pos": [
+    5706,
+    0
+   ],
+   "texture_size": [
+    303,
+    747
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_01.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    9090,
+    180
+   ],
+   "size": [
+    95,
+    1190
+   ],
+   "psd_layer": "前景-文字向下循环流动/四曰俭约，五曰恭谨，六曰勤劳",
+   "group": "front_text",
+   "stack_index": 37,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "四曰俭约，五曰恭谨，六曰勤劳",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    5454,
+    108
+   ],
+   "texture_size": [
+    57,
+    714
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_02.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    9415,
+    235
+   ],
+   "size": [
+    140,
+    1075
+   ],
+   "psd_layer": "前景-文字向下循环流动/妇人无故不窥中门",
+   "group": "front_text",
+   "stack_index": 38,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "妇人无故不窥中门",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    5649,
+    141
+   ],
+   "texture_size": [
+    84,
+    645
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_03.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    9735,
+    95
+   ],
+   "size": [
+    120,
+    1195
+   ],
+   "psd_layer": "前景-文字向下循环流动/清闲、贞静、守节、整齐",
+   "group": "front_text",
+   "stack_index": 39,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "清闲、贞静、守节、整齐",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    5841,
+    57
+   ],
+   "texture_size": [
+    72,
+    717
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_04.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    9845,
+    0
+   ],
+   "size": [
+    135,
+    1180
+   ],
+   "psd_layer": "前景-文字向下循环流动/行已有耻，动静有法",
+   "group": "front_text",
+   "stack_index": 40,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "行已有耻，动静有法",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    5907,
+    0
+   ],
+   "texture_size": [
+    81,
+    708
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_05.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    10085,
+    260
+   ],
+   "size": [
+    100,
+    1350
+   ],
+   "psd_layer": "前景-文字向下循环流动/一曰柔顺，二曰清洁，三曰不妒",
+   "group": "front_text",
+   "stack_index": 41,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "一曰柔顺，二曰清洁，三曰不妒",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    6051,
+    156
+   ],
+   "texture_size": [
+    60,
+    810
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_06.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    10325,
+    15
+   ],
+   "size": [
+    140,
+    2460
+   ],
+   "psd_layer": "前景-文字向下循环流动/盥浣尘秽，服饰鲜洁，沐浴以时，身不垢辱",
+   "group": "front_text",
+   "stack_index": 42,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "盥浣尘秽，服饰鲜洁，沐浴以时，身不垢辱",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    6195,
+    9
+   ],
+   "texture_size": [
+    84,
+    1476
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_07.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    10535,
+    60
+   ],
+   "size": [
+    115,
+    1880
+   ],
+   "psd_layer": "前景-文字向下循环流动/专心纺绩，不好戏笑，洁斋酒食，以奉宾客",
+   "group": "front_text",
+   "stack_index": 43,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "专心纺绩，不好戏笑，洁斋酒食，以奉宾客",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    6321,
+    36
+   ],
+   "texture_size": [
+    69,
+    1128
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "text_08.png",
+   "folder": "res://assets/art/sprites/ambient/hallway_chase/",
+   "canvas_pos": [
+    10640,
+    495
+   ],
+   "size": [
+    110,
+    795
+   ],
+   "psd_layer": "前景-文字向下循环流动/妇人专以柔顺为德",
+   "group": "front_text",
+   "stack_index": 44,
+   "above_player": true,
+   "opacity": 1.0,
+   "text": "妇人专以柔顺为德",
+   "note": "向下循环流动（图层高出画布，是循环用的接续部分）",
+   "texture_scale": 0.6,
+   "game_pos": [
+    6384,
+    297
+   ],
+   "texture_size": [
+    66,
+    477
+   ],
+   "sprite_scale": 1.0
+  },
+  {
+   "file": "darken_overlay.png",
+   "folder": "res://assets/art/backgrounds/hallway_chase/",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    10911,
+    1240
+   ],
+   "texture_scale": 0.25,
+   "note": "纯黑渐变，按 1/4 存，游戏里放大 4 倍（平均误差 0.15/255）",
+   "psd_layer": "压黑层",
+   "group": "overlay",
+   "stack_index": 45,
+   "above_player": true,
+   "opacity": 0.831,
+   "game_pos": [
+    0.0,
+    0.0
+   ],
+   "sprite_scale": 2.4
+  }
+ ],
+ "skipped": [
+  {
+   "psd_layer": "背景",
+   "reason": "被不透明的「远景-背景」完全盖住，不导出"
+  },
+  {
+   "psd_layer": "丽娘",
+   "reason": "对位参考，不导出",
+   "canvas_bbox": [
+    843,
+    455,
+    1067,
+    833
+   ]
+  },
+  {
+   "psd_layer": "文档设置画图区域",
+   "reason": "隐藏的辅助层，不导出"
+  }
+ ]
+}

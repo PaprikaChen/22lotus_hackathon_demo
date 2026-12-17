@@ -24,20 +24,18 @@ extends CourtyardLevel
 ##   家丁死后陷阱 A 停在落地的样子；河平静下来（石头留下、水不再致命），
 ##   都不再伤害玩家。
 ##
-## 地形：波形起伏的游廊（入口 → 廊亭高点 → A 门洞 → 两道波形 → 水廊低谷
-## 的河 → 爬山廊 → 高台花窗），由高度关键点平滑生成。`terrain_relief = 0`
-## 退回全平（并恢复 hallway2 栏杆贴图）。设计过程见 HALLWAY_CHASE_DESIGN.md。
+## 地形：沿美术总图上用户画的动线（2026-12-17，见 hallway_chase_route.gd）：
+## 入口 → 跳过浮游花的坑 → 佛像堆起伏 → 左岸断柱 → 河（人头桩 / 倒梁 / 莲花桩）
+## → 假山爬坡 → 高台花窗。整关都能跳。
 ##
 ## 关卡位置：courtyard_03 解开灯谜后的出口 → 本关（第二次路过的游廊内部）
 ## → courtyard_04。两关的接缝处都画着游廊栏杆。
 ##
-## 骨架范围（美术/叙事终调归用户）：
-##   · 墙面、地面、方块栏杆都是代码生成的灰盒（等游廊墙绘替换）；
-##     全平时栏杆前景用现成 hallway2；
-##   · 闸门/幻象盖/鬼魂/窗/门都是组件灰盒多边形；
-##   · 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，捡起碎片前
-##     它被 FLAG_DREAM_FRAGMENT_TAKEN 挡住；捡起后由关卡在黑屏里直接切过去；
-##   · 无音频。
+## 画面（2026-12-17）：墙、地面、栏杆、桩子换成正式美术（场景 Background/Art，
+## 清单 assets/art/backgrounds/hallway_chase/hallway_chase_layout.json）。
+## 仍是灰盒的：匾额（代码画）、家丁、倒放环境的色块（先隐藏）、刻痕；无音频。
+## 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，捡起碎片前
+## 它被 FLAG_DREAM_FRAGMENT_TAKEN 挡住；捡起后由关卡在黑屏里直接切过去。
 ##
 ## 组件引用刻意不标全局类名（新 class_name 对 headless 不可见，见 AGENTS.md）。
 
@@ -67,6 +65,27 @@ const PlaqueVisualScript := preload("res://scenes/levels/hallway_plaque_visual.g
 const RewindAmbienceScript := preload("res://scenes/levels/hallway_rewind_ambience.gd")
 const LineArtLayerScript := preload("res://scripts/components/dream_line_art_layer.gd")
 const ColourKeeperScript := preload("res://scripts/components/dream_colour_keeper.gd")
+const Route := preload("res://scenes/levels/hallway_chase_route.gd")
+## 正式美术（2026-12-17，追逐战地图-妈妈的噩梦）。各层摆在场景的 Background/Art 下；
+## 河上的桩子跟着 RiverCrossing 浮出，所以在这里挂。
+const ART_DIR := "res://assets/art/sprites/interactables/hallway_chase/"
+## 美术总宽（PSD 10911 × 0.6）。右墙就立在这里。
+const ART_LENGTH: float = 6546.0
+## 花窗（家丁冒出来的地方）在高台上的 x。
+const ART_WINDOW_X: float = 6270.0
+## PSD 画布上下各多画 80px 出血：世界 y = 画布 y × 0.6 − 48。
+const ART_Y_OFFSET: float = -48.0
+## 河上桩子贴图的左上角（世界坐标）。碰撞是 Route 里按像素量的上沿。
+const HEAD_POST_SPRITES: Array[Vector2] = [
+	Vector2(3264.0, 504.0), Vector2(3456.0, 501.0), Vector2(3648.0, 501.0)]
+const LOTUS_POST_SPRITES: Array[Vector2] = [
+	Vector2(4251.0, 459.0), Vector2(4443.0, 459.0), Vector2(4641.0, 459.0)]
+## 地面碰撞带的下缘（世界 y），在画面下缘之外。
+const GROUND_BOTTOM_Y: float = 760.0
+## 浮游花长在裂缝里：裂缝两侧尖顶之间、尖顶以下就是花的判定区，必须跳过去，
+## 不跳会掉进去碰到花 = 失败（2026-12-17 用户定）。左右是左段末端到右侧尖顶，
+## 上缘比两个尖顶（445 / 442）低一点，站在两边尖顶上不算碰到。
+const FLOWER_HAZARD := Rect2(626.0, 452.0, 76.0, 260.0)
 ## 开神之力后匾额、家丁在多少秒内渐渐慢下来（不是一下子定住），线稿世界
 ## 同步淡入。用户要求“一秒以内逐步放慢直到停止”（2026-12-15），终调归用户。
 const DREAMGAP_RAMP_SECONDS: float = 0.6
@@ -102,18 +121,9 @@ const SPAWN_MARGIN: float = 150.0
 const GHOST_HOME_OFFSET: float = 60.0
 ## 追逐重开点在窗户左侧的距离（px）。必须落在窗户触发区（半宽 60）之外。
 const CHASE_RETRY_OFFSET: float = 120.0
-## 地面线（世界 y）= 全关最低处（水廊低谷的河面）。与 courtyard 关卡的地脚
-## 一致，背景 648 高、相机 fixed_y 324。其余地段按 TERRAIN_* 往上抬。
+## 河面高度（世界 y）= 全关最低处。与 courtyard 关卡的地脚一致，背景 648 高、
+## 相机 fixed_y 324。其余地面跟美术走（Route）。
 const FLOOR_Y: float = 588.0
-# 地形高度（px，负数 = 比河面高；乘 terrain_relief）。起伏幅度归用户终调。
-const TERRAIN_ENTRY: float = -70.0
-const TERRAIN_PAVILION: float = -130.0
-const TERRAIN_GATE: float = -70.0
-const TERRAIN_WAVE_LOW: float = -20.0
-const TERRAIN_WAVE_HIGH_1: float = -110.0
-const TERRAIN_WAVE_HIGH_2: float = -100.0
-const TERRAIN_LANDING: float = -80.0
-const TERRAIN_PLATFORM: float = -160.0
 ## 玩家落位比地面高多少（脚底悬空一点，下一帧落地）。
 const STAND_LIFT: float = 28.0
 
@@ -130,18 +140,6 @@ const WINDOW_COLOR_DARK := Color(0.12, 0.1, 0.17, 1.0)
 @export_range(0.5, 10.0, 0.1) var spawn_to_trap_a_seconds: float = 3.0
 ## 必须 > 陷阱 A 的安全窗、< DreamGap 持续 3s。
 @export_range(0.2, 5.0, 0.1) var trap_a_width_seconds: float = 1.0
-## 下限约束：A 宽 + 本间距 > DreamGap 持续 3s（一次激活盖不住两个陷阱）。
-## 与白盒保持同值（2025-11 拉长：追逐全程目标 20–40s）。
-@export_range(1.0, 15.0, 0.1) var trap_a_to_b_seconds: float = 6.0
-## 河里每段画石的宽。约束：画石 < DreamGap 3s（一段能走完），
-## 画石 × 2 + 歇脚石 > 3s（一口气过不去，必须歇）。
-@export_range(0.5, 3.0, 0.1) var river_stones_seconds: float = 2.2
-@export_range(0.3, 3.0, 0.1) var rest_stone_seconds: float = 1.0
-@export_range(0.5, 10.0, 0.1) var trap_b_to_window_seconds: float = 5.0
-
-@export_group("Terrain")
-## 地形起伏倍率：1 = 设计稿，0 = 全平（恢复 hallway2 栏杆贴图）。
-@export_range(0.0, 1.5, 0.05) var terrain_relief: float = 1.0
 
 ## 每次换阶段都同步玩家的追逐模式：只有 CHASE 时能跳、播跑步 / 侧身待机；
 ## 被抓重开（回 TUTORIAL 再由窗前触发）与家丁死后都自动关掉。
@@ -223,6 +221,7 @@ func _ready() -> void:
 	_msg_panel.visible = false # 没有消息时不留一块空黑条
 	_build_dream_exit()
 	_build_rewind_presentation()
+	_build_flower_hazard()
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
 	_camera.refresh_bounds()
@@ -266,12 +265,18 @@ func _apply_layout() -> void:
 	var spawn_x := SPAWN_MARGIN
 	_a_left = spawn_x + spawn_to_trap_a_seconds * v
 	_a_right = _a_left + trap_a_width_seconds * v
-	_b_left = _a_right + trap_a_to_b_seconds * v
-	var stones_w: float = river_stones_seconds * v
-	var rest_w: float = rest_stone_seconds * v
-	_b_right = _b_left + stones_w * 2.0 + rest_w
-	_window_x = _b_right + trap_b_to_window_seconds * v
-	_length = _window_x + 260.0
+	# 河、花窗、全长跟着美术走（陷阱 A 的位置本来就和匾额画对齐）。
+	var river_from: float = Route.HEAD_POST_TOPS[0][0].x
+	var river_to: float = Route.LOTUS_POST_TOPS[Route.LOTUS_POST_TOPS.size() - 1][-1].x
+	_b_left = -INF
+	_b_right = INF
+	for seg in Route.GROUND_SEGMENTS:
+		if seg[seg.size() - 1].x <= river_from:
+			_b_left = maxf(_b_left, seg[seg.size() - 1].x)
+		elif seg[0].x >= river_to:
+			_b_right = minf(_b_right, seg[0].x)
+	_window_x = ART_WINDOW_X
+	_length = ART_LENGTH
 	_build_terrain(v, spawn_x)
 
 	_spawn.position = _stand_point(spawn_x)
@@ -279,7 +284,7 @@ func _apply_layout() -> void:
 	_trap_a.position = Vector2(a_mid, get_floor_y_at(a_mid))
 	_trap_a.set_zone_width(_a_right - _a_left)
 	_trap_b.position = Vector2((_b_left + _b_right) * 0.5, FLOOR_Y)
-	_trap_b.set_layout(stones_w, rest_w, stones_w)
+	_layout_river()
 	_window.position = Vector2(_window_x, get_floor_y_at(_window_x))
 	var home_x := _window_x + GHOST_HOME_OFFSET
 	_ghost.set_home_position(Vector2(home_x, get_floor_y_at(home_x)))
@@ -289,8 +294,7 @@ func _apply_layout() -> void:
 	_exit.position = Vector2(exit_x, get_floor_y_at(exit_x))
 
 	_build_ground()
-	_build_wall(v)
-	_extend_railing(v)
+	_hide_graybox()
 
 
 ## 世界 x 处的地面高度（世界 y）。鬼魂、落位、测试都问它，不各自抄公式。
@@ -306,7 +310,7 @@ func get_floor_y_at(x: float) -> float:
 	var x0: float = _terrain_x[i - 1]
 	var x1: float = _terrain_x[i]
 	var t := clampf((x - x0) / maxf(x1 - x0, 0.001), 0.0, 1.0)
-	return lerpf(_terrain_y[i - 1], _terrain_y[i], t * t * (3.0 - 2.0 * t))
+	return lerpf(_terrain_y[i - 1], _terrain_y[i], t)
 
 
 ## 玩家在 x 处的落位点（脚底略高于地面）。
@@ -314,65 +318,43 @@ func _stand_point(x: float) -> Vector2:
 	return Vector2(x, get_floor_y_at(x) - STAND_LIFT)
 
 
-## 高度关键点：相邻两点之间 smoothstep，每个关键点都是平顶 / 平底，
-## 所以“同高的两点”之间是平地、“不同高”之间是一道平滑的坡。最陡处约 1.5 倍
-## 平均坡度，下面的点距都让最陡处 < 35°（玩家 floor_max_angle 45°）。
-## 陷阱 A、河、窗前都在平地上：判定和画面才对得齐。
-func _build_terrain(v: float, spawn_x: float) -> void:
-	var pts := [
-		[-400.0, TERRAIN_ENTRY],
-		[spawn_x + 0.9 * v, TERRAIN_ENTRY],         # 入口平地
-		[spawn_x + 1.5 * v, TERRAIN_PAVILION],      # 上廊亭
-		[spawn_x + 1.8 * v, TERRAIN_PAVILION],      # 廊亭顶：先看见 A 起落
-		[spawn_x + 2.4 * v, TERRAIN_GATE],          # 下坡进门洞
-		[_a_right + 0.4 * v, TERRAIN_GATE],         # A 门洞平地
-		[_a_right + 1.1 * v, TERRAIN_WAVE_LOW],     # 波形一 谷
-		[_a_right + 1.8 * v, TERRAIN_WAVE_HIGH_1],  # 波形一 峰
-		[_a_right + 2.5 * v, TERRAIN_WAVE_LOW],     # 波形二 谷
-		[_a_right + 3.2 * v, TERRAIN_WAVE_HIGH_2],  # 波形二 峰
-		[_a_right + 4.2 * v, 0.0],                  # 下到水廊
-		[_b_right + 0.6 * v, 0.0],                  # 河（及两岸）平
-		[_b_right + 1.5 * v, TERRAIN_LANDING],      # 爬山廊 一段
-		[_b_right + 1.9 * v, TERRAIN_LANDING],      # 歇台
-		[_b_right + 2.8 * v, TERRAIN_PLATFORM],     # 爬山廊 二段
-		[_length + 400.0, TERRAIN_PLATFORM],        # 高台花窗
-	]
+## 行走面：美术地面图层的上沿（Route.GROUND_SEGMENTS），两点之间线性插值；
+## 河那一段是水面高度（家丁、落位、河的原点都问它），左右各往外延一截。
+## 地面上的裂缝只断碰撞，这里按两边连起来（家丁从上面飘过去）。
+func _build_terrain(_v: float, _spawn_x: float) -> void:
+	var pts := PackedVector2Array()
+	var first: PackedVector2Array = Route.GROUND_SEGMENTS[0]
+	var last: PackedVector2Array = Route.GROUND_SEGMENTS[Route.GROUND_SEGMENTS.size() - 1]
+	pts.append(Vector2(-400.0, first[0].y))
+	for seg in Route.GROUND_SEGMENTS:
+		if seg[0].x >= _b_right:
+			pts.append(Vector2(_b_left + 1.0, FLOOR_Y))
+			pts.append(Vector2(_b_right - 1.0, FLOOR_Y))
+		for p in seg:
+			if pts.size() == 0 or p.x > pts[pts.size() - 1].x:
+				pts.append(p)
+	pts.append(Vector2(_length + 400.0, last[last.size() - 1].y))
 	_terrain_x = PackedFloat32Array()
 	_terrain_y = PackedFloat32Array()
 	for p in pts:
-		_terrain_x.append(float(p[0]))
-		_terrain_y.append(FLOOR_Y + float(p[1]) * terrain_relief)
+		_terrain_x.append(p.x)
+		_terrain_y.append(p.y)
 
 
-## 地面碰撞 + 地面色带，按地形采样；河那一段留空（河自己出石头和水）。
 func _build_ground() -> void:
 	for child in _ground.get_children():
 		child.free()
 	for child in _floor_visual.get_children():
 		child.free()
-	var left_top := _sample_profile(-200.0, _b_left)
-	var right_top := _sample_profile(_b_right, _length + 200.0)
-	for top: PackedVector2Array in [left_top, right_top]:
+	# 每段地面一块碰撞：上缘就是美术的上沿，图上没画的地方（裂缝、河）是空的。
+	for seg in Route.GROUND_SEGMENTS:
 		var shape := CollisionPolygon2D.new()
-		shape.polygon = _band(top, FLOOR_Y + 320.0)
+		shape.polygon = _band(seg, GROUND_BOTTOM_Y)
 		_ground.add_child(shape)
-	# 地板带画到 zoom 拉远后的可视下缘之外（648 / 0.88 ≈ 736）。
-	_floor_visual.polygon = _band(left_top, 740.0)
-	var right := Polygon2D.new()
-	right.color = _floor_visual.color
-	right.polygon = _band(right_top, 740.0)
-	_floor_visual.add_child(right)
-
-
-func _sample_profile(from_x: float, to_x: float) -> PackedVector2Array:
-	const STEP := 16.0
-	var out := PackedVector2Array()
-	var x := from_x
-	while x < to_x:
-		out.append(Vector2(x, get_floor_y_at(x)))
-		x += STEP
-	out.append(Vector2(to_x, get_floor_y_at(to_x)))
-	return out
+		var visual := Polygon2D.new()
+		visual.color = _floor_visual.color
+		visual.polygon = shape.polygon
+		_floor_visual.add_child(visual)
 
 
 ## 上缘沿 top 走、下缘平到 bottom_y 的一条带。
@@ -383,106 +365,56 @@ func _band(top: PackedVector2Array, bottom_y: float) -> PackedVector2Array:
 	return poly
 
 
-## 栏杆前景：全平时用 hallway2 贴图（≈ 2261 世界宽，关卡比它长就按段平铺，
-## 份数随贴图宽自动算）；有起伏时那张平的贴图对不上地面，改用沿地形
-## 生成的方块栏杆（河那段断开——桥断了）。
-func _extend_railing(v: float) -> void:
+## 换上正式美术后，灰盒的墙、地面色带、栏杆、门和窗的色块都不画了
+## （碰撞和触发区照旧）。倒放环境的色块占位（花瓣 / 灯笼 / 茶盏）也先藏起来，
+## 时间轴照走，等对应的美术件接进来再换。
+func _hide_graybox() -> void:
+	_floor_visual.visible = false
+	for child in _floor_visual.get_children():
+		(child as CanvasItem).visible = false
+	_wall.visible = false
 	var railing := $Background/FrontParallax/Railing as Sprite2D
-	if terrain_relief > 0.0:
-		if railing != null:
-			railing.visible = false
-		_build_graybox_railing(v)
-		return
-	if railing == null or railing.texture == null:
-		return
-	var seg_w: float = railing.texture.get_size().x * railing.scale.x
-	if seg_w <= 0.0:
-		return
-	var x: float = railing.position.x + seg_w
-	while x < _length:
-		var copy := Sprite2D.new()
-		copy.texture = railing.texture
-		copy.centered = false
-		copy.scale = railing.scale
-		copy.position = Vector2(x, railing.position.y)
-		railing.get_parent().add_child(copy)
-		x += seg_w
+	if railing != null:
+		railing.visible = false
+	_left_door_visual.visible = false
+	($Geometry/RightWall/Visual as CanvasItem).visible = false
+	_window_visual.visible = false
 
 
-## 灰盒栏杆：一条沿地形的扶手 + 每半旅行秒一根望柱，画在玩家前面。
-func _build_graybox_railing(v: float) -> void:
-	const RAIL_COLOR := Color(0.3, 0.15, 0.11, 1.0)
-	var holder := Node2D.new()
-	holder.name = "GrayboxRailing"
-	holder.z_index = 1
-	$Geometry.add_child(holder)
-	for span: Vector2 in [Vector2(0.0, _b_left), Vector2(_b_right, _length)]:
-		var top := _sample_profile(span.x, span.y)
-		var rail := PackedVector2Array()
-		for p in top:
-			rail.append(p + Vector2(0.0, -96.0))
-		for i in range(top.size() - 1, -1, -1):
-			rail.append(top[i] + Vector2(0.0, -84.0))
-		var rail_poly := Polygon2D.new()
-		rail_poly.color = RAIL_COLOR
-		rail_poly.polygon = rail
-		holder.add_child(rail_poly)
-		var px: float = span.x + 20.0
-		while px < span.y - 10.0:
-			var fy := get_floor_y_at(px)
-			var post := Polygon2D.new()
-			post.color = RAIL_COLOR
-			post.polygon = PackedVector2Array([
-				Vector2(px - 7.0, fy - 104.0), Vector2(px + 7.0, fy - 104.0),
-				Vector2(px + 7.0, fy), Vector2(px - 7.0, fy),
-			])
-			holder.add_child(post)
-			px += v * 0.5
+## 河：左岸 → 三根人头桩（神之力下浮出）→ 倒下的梁（歇脚，一直在）→
+## 三根莲花桩（神之力下浮出）→ 右岸假山脚。坐标换到河节点的本地（原点 = 水面）。
+func _layout_river() -> void:
+	var origin: Vector2 = _trap_b.position
+	var seg1 := _to_local_lines(Route.HEAD_POST_TOPS, origin)
+	var seg2 := _to_local_lines(Route.LOTUS_POST_TOPS, origin)
+	var ramp := PackedVector2Array()
+	for p in Route.RAMP:
+		ramp.append(p - origin)
+	_trap_b.rest_stone_starts_solid = true
+	_trap_b.set_custom_layout(_b_left - origin.x, _b_right - origin.x, seg1, ramp, seg2)
+	for i in HEAD_POST_SPRITES.size():
+		_trap_b.attach_visual(0, _post_sprite("head_post_%02d.png" % (i + 1), HEAD_POST_SPRITES[i] - origin))
+	for i in LOTUS_POST_SPRITES.size():
+		_trap_b.attach_visual(2, _post_sprite("lotus_post_%02d.png" % (i + 1), LOTUS_POST_SPRITES[i] - origin))
 
 
-## 灰盒墙面（等游廊墙绘替换）：交替板给移动反馈，立柱每 1 旅行秒一根
-## 与前景栏杆柱呼应，一条腰线沿地形作横向基准。上缘画到 zoom 拉远后的可视
-## 上缘之外（y = -50 左右），避免追逐时露底；下缘画到河面以下，地面带盖住其余。
-func _build_wall(v: float) -> void:
-	const WALL_TOP := -96.0
-	const WALL_BOTTOM := FLOOR_Y + 30.0
-	for child in _wall.get_children():
-		child.queue_free()
-	var panel_w: float = v * 0.5
-	var x := 0.0
-	var i := 0
-	while x < _length:
-		var panel := Polygon2D.new()
-		panel.color = Color(0.10, 0.085, 0.08) if i % 2 == 0 else Color(0.135, 0.115, 0.105)
-		var w: float = minf(panel_w, _length - x)
-		panel.polygon = PackedVector2Array([
-			Vector2(x, WALL_TOP), Vector2(x + w, WALL_TOP),
-			Vector2(x + w, WALL_BOTTOM), Vector2(x, WALL_BOTTOM),
-		])
-		_wall.add_child(panel)
-		x += panel_w
-		i += 1
-	var profile := _sample_profile(0.0, _length)
-	var dado_pts := PackedVector2Array()
-	for p in profile:
-		dado_pts.append(p + Vector2(0.0, -236.0))
-	for j in range(profile.size() - 1, -1, -1):
-		dado_pts.append(profile[j] + Vector2(0.0, -220.0))
-	var dado := Polygon2D.new()
-	dado.color = Color(0.175, 0.15, 0.135)
-	dado.polygon = dado_pts
-	_wall.add_child(dado)
-	var px: float = _spawn.position.x + v
-	while px < _length - 120.0:
-		var fy := get_floor_y_at(px)
-		var column := Polygon2D.new()
-		column.color = Color(0.205, 0.17, 0.15)
-		column.polygon = PackedVector2Array([
-			Vector2(px - 22.0, WALL_TOP), Vector2(px + 22.0, WALL_TOP),
-			Vector2(px + 22.0, fy), Vector2(px - 22.0, fy),
-		])
-		_wall.add_child(column)
-		px += v
+func _to_local_lines(lines: Array[PackedVector2Array], origin: Vector2) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for line in lines:
+		var local := PackedVector2Array()
+		for p in line:
+			local.append(p - origin)
+		out.append(local)
+	return out
+
+
+func _post_sprite(file: String, local_pos: Vector2) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = load(ART_DIR + file)
+	sprite.centered = false
+	sprite.position = local_pos
+	sprite.z_index = -1 # 和中景同层：在人物后面
+	return sprite
 
 
 # --- 表现层 -------------------------------------------------------------------
@@ -699,6 +631,28 @@ func _on_trap_player_hit(_hit_player: Player, trap) -> void:
 	_restart_after_failure()
 
 
+## 掉进裂缝碰到浮游花：和被陷阱砸中一样算失败。
+func _build_flower_hazard() -> void:
+	var area := Area2D.new()
+	area.name = "FlowerHazard"
+	area.monitorable = false
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = FLOWER_HAZARD.size
+	shape.shape = box
+	shape.position = FLOWER_HAZARD.get_center()
+	area.add_child(shape)
+	add_child(area)
+	area.body_entered.connect(_on_flower_touched)
+
+
+func _on_flower_touched(body: Node2D) -> void:
+	if body != _player or _phase == Phase.GHOST_DEAD or _is_resetting:
+		return
+	_shake.shake(6.0, 0.2)
+	_restart_after_failure()
+
+
 func _on_player_caught(_caught_player: Player) -> void:
 	if _is_resetting:
 		return # 鬼魂每帧扫 overlap，黑幕期间会连发
@@ -764,6 +718,7 @@ func _build_rewind_presentation() -> void:
 	var avoid: Array[Vector2] = [Vector2(_a_left, _a_right), Vector2(_window_x - 200.0, _window_x + 200.0)]
 	_ambience.setup(_length, get_floor_y_at, _b_left, _b_right, FLOOR_Y, avoid)
 	_wall.add_sibling(_ambience)
+	_ambience.visible = false # 色块占位，见 _hide_graybox()
 	# 线稿世界：世界之上、UI 之下。
 	var line_art := LineArtLayerScript.new()
 	line_art.name = "LineArtLayer"

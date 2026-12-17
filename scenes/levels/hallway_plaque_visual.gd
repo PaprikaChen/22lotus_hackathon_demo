@@ -1,60 +1,63 @@
 extends Node2D
-## 游廊陷阱 A 的匾额灰盒画面（HALLWAY_CHASE_DESIGN §12）。挂在 PeriodicHazard
-## 下面，取代它自带的方块闸门（GateVisual 由关卡隐藏）。
+## 游廊陷阱 A 的匾额画面（HALLWAY_CHASE_DESIGN §12）。挂在 PeriodicHazard
+## 下面，取代它自带的方块闸门（GateVisual 由关卡隐藏）。画的是美术给的
+## plaque.png（两根红绳吊着的「家范」匾）。
 ##
-## 只读陷阱的相位来画，不改任何判定：危险相位里匾额（或它的碎块）始终在地上，
-## 碎块只在匾额原宽度附近散开，所见即判定。
-## 一个周期（默认 2 秒，安全 0.5、预告 0.25）里的样子：
-##   [0, 安全-预告)        完整的匾额沿砸下的曲线倒着升上去，拼缝渐渐合上
-##   [安全-预告, 安全)      挂着，抖动 + 边框变橙（预告）
-##   [安全, 安全+砸下)      砸下（越落越快）
-##   落地                  碎成 PIECES 块弹开、翻滚、滑停；尘土扬起散开
-##   周期最后 REWIND_TAIL 秒  倒带：碎块沿原轨迹飞回、拼成完整的匾额，尘土收回
-##   （正放慢、倒带快：和环境循环 hallway_rewind_ambience 用同一条时间轴）
-## 神之力把相位钉住时，画面也钉住、不抖。家丁死后（is_stopped）停在碎了一地、
-## 尘土落定，其中 GLOW_PIECE 那块就是收尾要捡的发光碎片（2026-12-15 用户定）：
+## 只读陷阱的相位来画，不改任何判定：危险相位里匾额始终压在地上。
+## 一个周期（默认 2 秒，安全 0.5、预告 0.25）里的样子（2026-12-17 用户定：
+## 不碎、不倒带，就是一遍一遍往下砸）：
+##   [0, 安全-预告)        从地上升起，越升越慢
+##   [安全-预告, 安全)      挂着抖动 + 偏橙（预告）
+##   [安全, 安全+砸下)      砸下（越落越快），落地扬一下尘土
+##   其余时间              压在地上
+## 神之力把相位钉住时，画面也钉住、不抖。家丁死后（is_stopped）匾额落在地上，
+## 匾身中间那一块就是收尾要捡的发光碎片（2026-12-15 用户定）：
 ## 它的亮度由 glow_source 给（关卡接到 DreamExit 的浮现淡入上），捡起时
-## take_glow_piece() 让它消失。匾上的字归用户，这里只画三块金色占位。
+## take_glow_piece() 让那一块从匾上缺掉。
+
+const PLAQUE_TEX: Texture2D = preload("res://assets/art/sprites/interactables/hallway_chase/plaque.png")
+## 贴图里匾身的轮廓（贴图像素坐标），碎块从它切出来。
+const BOARD_OUTLINE: Array = [
+	Vector2(6, 372), Vector2(62, 372), Vector2(102, 376), Vector2(142, 385),
+	Vector2(182, 395), Vector2(222, 408), Vector2(262, 423), Vector2(302, 442),
+	Vector2(342, 468), Vector2(362, 489), Vector2(362, 652), Vector2(355, 667),
+	Vector2(322, 651), Vector2(302, 627), Vector2(262, 606), Vector2(222, 587),
+	Vector2(182, 574), Vector2(142, 563), Vector2(102, 557), Vector2(62, 550),
+	Vector2(22, 541), Vector2(4, 540)]
+## 匾身左右范围、上沿和下沿之间的折点高度（贴图像素），碎片切缝按这个比例落。
+const BOARD_X0: float = 4.0
+const BOARD_X1: float = 362.0
+const BOARD_MID_Y: float = 520.0
+## 贴图在本地坐标里的偏移：匾身横向居中在陷阱中线，最低点（右下角）贴地。
+const TEX_OFFSET := Vector2(-183.0, -667.0)
+## 绳子只到匾身上沿为止（家丁死后匾身分块画时，绳子单独画这一截）。
+const ROPE_BOTTOM: float = 372.0
+## 挂起时离地的高度（只是画面）。陷阱自带的 gate_raise_height（360）会让匾身顶到画面外，看不清预告。
+const HANG_HEIGHT: float = 240.0
 
 ## 砸下用的秒数（只是画面，判定在相位切到危险的那一刻就生效）。
 const FALL_SECONDS: float = 0.12
-## 尘土扬起到散开用的秒数（正放）。
+## 落地尘土扬起到散尽的秒数。
 const DUST_SECONDS: float = 0.55
-## 周期末尾倒带的秒数：碎块拼回、尘土收回；环境循环也在这时开始倒带。
+## 旧的倒带时长，只给环境循环 hallway_rewind_ambience 用（目前关卡里隐藏着）。
 const REWIND_TAIL: float = 0.25
-## 碎块从弹开到滑停的秒数（正放）。
-const SHATTER_SECONDS: float = 0.45
-const PLAQUE_HEIGHT: float = 96.0
-const G: float = 2400.0
-const WOOD := Color(0.42, 0.22, 0.14)
-const GOLD := Color(0.82, 0.64, 0.3)
-const WARN := Color(0.95, 0.55, 0.2)
+const WARN_TINT := Color(1.0, 0.78, 0.6)
 const DUST := Color(0.82, 0.78, 0.7)
-const INK := Color(0.12, 0.08, 0.06)
 const TELEGRAPH_JITTER: float = 3.0
 const DUST_PUFFS: int = 9
-## 拼缝的位置（占匾额宽度的比例）：上沿、中段折点、下沿，不是直线，像真的断口。
-const CUTS: Array = [
-	[0.2, 0.16, 0.23], [0.4, 0.45, 0.38], [0.6, 0.57, 0.63], [0.79, 0.83, 0.77]]
-## 每块碎片：弹起速度（px/s）、水平速度、落定的转角。
-const PIECE_MOTION: Array = [
-	[230.0, -240.0, -0.32], [300.0, -100.0, 0.22], [190.0, 20.0, -0.12],
-	[280.0, 125.0, 0.28], [220.0, 245.0, -0.36]]
-
-## 收尾时发光、被捡走的那块（从左数，0 起）。
-const GLOW_PIECE: int = 2
+## 收尾碎片的切缝（占匾身宽度的比例）：上沿、中段折点、下沿，像真的断口。
+const GLOW_CUT_LEFT: Array = [0.4, 0.45, 0.38]
+const GLOW_CUT_RIGHT: Array = [0.6, 0.57, 0.63]
 const GLOW_COLOR := Color(0.95, 0.75, 0.3)
 
-## 返回 0..1：GLOW_PIECE 发光的程度。关卡设置。
+## 返回 0..1：发光碎片的亮度。关卡设置。
 var glow_source: Callable
 var _glow_taken: bool = false
 var _trap: Node = null
 var _last_t: float = -1.0
 var _jitter: float = 0.0
-var _built_width: float = -1.0
-## 每块：{poly 以重心为原点的轮廓, center 拼好时的重心, gold 金色块裁剪后的轮廓}
-var _pieces: Array[Dictionary] = []
-var _seams: Array[PackedVector2Array] = []
+## [其余匾身, 发光碎片]，每块 {polys 本地轮廓列表, uvs 对应贴图坐标列表, center 重心}
+var _parts: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -70,29 +73,14 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-## 0 = 拼好，SHATTER_SECONDS = 散落停住。不在碎开阶段时返回 -1。
-func get_shatter_seconds() -> float:
-	if _trap.is_stopped():
-		return SHATTER_SECONDS
-	var t: float = _trap.get_cycle_time()
-	var period: float = _trap.cycle_period
-	var impact: float = _trap.safe_duration + FALL_SECONDS
-	if t < impact:
-		return -1.0
-	if t >= period - REWIND_TAIL:
-		return SHATTER_SECONDS * (period - t) / REWIND_TAIL # 倒带：碎块飞回
-	return minf(t - impact, SHATTER_SECONDS)
-
-
-## GLOW_PIECE 落定后贴地的那个点（世界坐标），收尾碎片和触发区放这里。
+## 发光碎片在匾额落地时贴地的那个点（世界坐标），收尾碎片和触发区放这里。
 func get_glow_piece_ground_point() -> Vector2:
-	if _pieces.is_empty():
-		_build_pieces(_trap.get_zone_width() * 0.96)
-	var pose: Array = _piece_pose(GLOW_PIECE, SHATTER_SECONDS)
-	return to_global(Vector2((pose[0] as Vector2).x, 0.0))
+	if _parts.is_empty():
+		_build_parts()
+	return to_global(Vector2((_parts[1].center as Vector2).x, 0.0))
 
 
-## 玩家捡起了发光碎片：这一块从地上消失。
+## 玩家捡起了发光碎片：这一块从匾上缺掉。
 func take_glow_piece() -> void:
 	_glow_taken = true
 
@@ -105,155 +93,109 @@ func reset_glow_piece() -> void:
 	_glow_taken = false
 
 
-func is_shattered() -> bool:
-	return get_shatter_seconds() > 0.0
+## 匾额压在地上（危险相位里砸下之后，或家丁死后）。
+func is_down() -> bool:
+	if _trap.is_stopped():
+		return true
+	return _trap.get_cycle_time() >= _trap.safe_duration + FALL_SECONDS
 
 
-func _build_pieces(width: float) -> void:
-	_built_width = width
-	_pieces.clear()
-	_seams.clear()
-	var h := PLAQUE_HEIGHT
-	var top := -h
-	var cut_lines: Array[PackedVector2Array] = []
-	cut_lines.append(PackedVector2Array([Vector2(-width * 0.5, top), Vector2(-width * 0.5, top + h * 0.5), Vector2(-width * 0.5, 0)]))
-	for c: Array in CUTS:
-		var line := PackedVector2Array([
-			Vector2(width * (float(c[0]) - 0.5), top),
-			Vector2(width * (float(c[1]) - 0.5), top + h * 0.5),
-			Vector2(width * (float(c[2]) - 0.5), 0)])
-		cut_lines.append(line)
-		_seams.append(line)
-	cut_lines.append(PackedVector2Array([Vector2(width * 0.5, top), Vector2(width * 0.5, top + h * 0.5), Vector2(width * 0.5, 0)]))
-	var golds: Array[PackedVector2Array] = []
-	for k in 3:
-		var cw := h * 0.42
-		var gx := -width * 0.5 + width * (0.28 + 0.22 * k) - cw * 0.5
-		var gy := top + h * 0.29
-		golds.append(PackedVector2Array([Vector2(gx, gy), Vector2(gx + cw, gy), Vector2(gx + cw, gy + cw), Vector2(gx, gy + cw)]))
-	for i in cut_lines.size() - 1:
-		var left: PackedVector2Array = cut_lines[i]
-		var right: PackedVector2Array = cut_lines[i + 1]
-		var poly := PackedVector2Array([left[0], right[0], right[1], right[2], left[2], left[1]])
-		var center := Vector2.ZERO
-		for p in poly:
-			center += p
-		center /= float(poly.size())
+func _cut_line(c: Array) -> PackedVector2Array:
+	var w := BOARD_X1 - BOARD_X0
+	return PackedVector2Array([
+		Vector2(BOARD_X0 + w * float(c[0]), 330.0),
+		Vector2(BOARD_X0 + w * float(c[1]), BOARD_MID_Y),
+		Vector2(BOARD_X0 + w * float(c[2]), 700.0)])
+
+
+func _build_parts() -> void:
+	_parts.clear()
+	var board := PackedVector2Array()
+	for v: Vector2 in BOARD_OUTLINE:
+		board.append(v)
+	var l := _cut_line(GLOW_CUT_LEFT)
+	var r := _cut_line(GLOW_CUT_RIGHT)
+	var chip := PackedVector2Array([l[0], r[0], r[1], r[2], l[2], l[1]])
+	_parts.append(_make_part(Geometry2D.clip_polygons(board, chip)))
+	_parts.append(_make_part(Geometry2D.intersect_polygons(board, chip)))
+
+
+func _make_part(polys: Array[PackedVector2Array]) -> Dictionary:
+	var tex_size := PLAQUE_TEX.get_size()
+	var center := Vector2.ZERO
+	var n := 0
+	var locals: Array[PackedVector2Array] = []
+	var uvs: Array[PackedVector2Array] = []
+	for poly in polys:
 		var local := PackedVector2Array()
+		var uv := PackedVector2Array()
 		for p in poly:
-			local.append(p - center)
-		var gold_parts: Array[PackedVector2Array] = []
-		for g in golds:
-			for part in Geometry2D.intersect_polygons(poly, g):
-				var lp := PackedVector2Array()
-				for p in part:
-					lp.append(p - center)
-				gold_parts.append(lp)
-		_pieces.append({"poly": local, "center": center, "gold": gold_parts})
+			local.append(p + TEX_OFFSET)
+			uv.append(p / tex_size)
+			center += p + TEX_OFFSET
+			n += 1
+		locals.append(local)
+		uvs.append(uv)
+	return {"polys": locals, "uvs": uvs, "center": center / maxf(float(n), 1.0)}
 
 
 func _draw() -> void:
-	var period: float = _trap.cycle_period
+	if _parts.is_empty():
+		_build_parts()
+	if _trap.is_stopped():
+		_draw_fallen()
+		return
 	var safe: float = _trap.safe_duration
 	var tele: float = _trap.telegraph_duration
-	var raise: float = _trap.gate_raise_height
-	var width: float = _trap.get_zone_width() * 0.96
-	if not is_equal_approx(width, _built_width):
-		_build_pieces(width)
 	var t: float = _trap.get_cycle_time()
+	var lift := 0.0 # 0 = 在地上，1 = 挂在最高处
+	var warn := false
+	if t < safe - tele:
+		var u := 1.0 - t / maxf(safe - tele, 0.001)
+		lift = 1.0 - u * u
+	elif t < safe:
+		lift = 1.0
+		warn = true
+	elif t < safe + FALL_SECONDS:
+		var u := (t - safe) / FALL_SECONDS
+		lift = 1.0 - u * u
+	draw_texture(PLAQUE_TEX, Vector2(_jitter, -lift * HANG_HEIGHT) + TEX_OFFSET,
+		WARN_TINT if warn else Color.WHITE)
 
-	var shatter := get_shatter_seconds()
-	var dust := 0.0 # 0 = 没有，1 = 散到最开
-	if not _trap.is_stopped() and t >= safe + FALL_SECONDS:
-		var since := t - safe - FALL_SECONDS
-		dust = minf(clampf(since / DUST_SECONDS, 0.0, 1.0), clampf((period - t) / REWIND_TAIL, 0.0, 1.0))
-
-	if shatter > 0.0:
-		_draw_pieces(shatter)
-	else:
-		var lift := 0.0 # 0 = 在地上，1 = 挂在最高处
-		var seam := 0.0
-		var warn := false
-		if t < safe - tele:
-			var u := 1.0 - t / maxf(safe - tele, 0.001) # 倒放：u 从 1 走到 0
-			lift = 1.0 - u * u
-			seam = u
-		elif t < safe:
-			lift = 1.0
-			warn = true
-		elif t < safe + FALL_SECONDS:
-			var u := (t - safe) / FALL_SECONDS
-			lift = 1.0 - u * u
-		else:
-			seam = 1.0 # 刚拼回 / 刚触地那一帧
-		_draw_whole(Vector2(_jitter, -lift * raise), warn, seam)
-
-	if dust > 0.01:
-		var r := 18.0 * (1.0 - 0.5 * dust)
-		var col := Color(DUST, 0.85 * (1.0 - 0.6 * dust))
+	var since := t - safe - FALL_SECONDS
+	if since >= 0.0 and since < DUST_SECONDS:
+		var dust := since / DUST_SECONDS # 0 = 刚扬起，1 = 散尽
+		var width := BOARD_X1 - BOARD_X0
+		var radius := 18.0 * (1.0 - 0.5 * dust)
+		var col := Color(DUST, 0.85 * (1.0 - dust))
 		for j in DUST_PUFFS:
 			var a := PI * float(j) / float(DUST_PUFFS - 1)
-			var reach := (0.25 + 0.75 * dust)
+			var reach := 0.25 + 0.75 * dust
 			var p := Vector2(cos(a) * (width * 0.5 + 60.0) * reach, -sin(a) * 70.0 * reach - 8.0)
-			draw_circle(p, r, col)
+			draw_circle(p, radius, col)
 
 
-func _draw_whole(offset: Vector2, warn: bool, seam: float) -> void:
-	for pc: Dictionary in _pieces:
-		_draw_piece(pc, offset + (pc.center as Vector2), 0.0, false)
-	var w := _built_width
-	var rect := Rect2(offset + Vector2(-w * 0.5, -PLAQUE_HEIGHT), Vector2(w, PLAQUE_HEIGHT))
-	draw_rect(rect, WARN if warn else GOLD, false, 6.0)
-	if seam > 0.01:
-		for line in _seams:
-			var moved := PackedVector2Array()
-			for p in line:
-				moved.append(p + offset)
-			draw_polyline(moved, Color(INK, seam), 3.0)
-
-
-## 第 i 块在碎开 s 秒后的 [重心位置, 转角]（匾额本地坐标）。
-func _piece_pose(i: int, s: float) -> Array:
-	var pc: Dictionary = _pieces[i]
-	var m: Array = PIECE_MOTION[i % PIECE_MOTION.size()]
-	var vy: float = m[0]
-	var vx: float = m[1]
-	var rot_end: float = m[2]
-	var fly := 2.0 * vy / G
-	var center: Vector2 = pc.center
-	# 落定时转了 rot_end，让最低的角刚好贴地。
-	var lowest := -INF
-	for v: Vector2 in pc.poly:
-		lowest = maxf(lowest, v.rotated(rot_end).y)
-	var rest_drop := -lowest - center.y
-	if s < fly:
-		var u := s / fly
-		return [center + Vector2(vx * s, -vy * s + 0.5 * G * s * s + rest_drop * u), rot_end * u]
-	var slide := minf(s - fly, 0.12)
-	return [center + Vector2(vx * fly + vx * 0.35 * (slide - slide * slide / 0.24), rest_drop), rot_end]
-
-
-## s：碎开后的秒数（0 = 刚拼好，SHATTER_SECONDS = 停住）。
-func _draw_pieces(s: float) -> void:
+## 家丁死后：匾额落在地上，发光碎片那一块亮起；捡走后那一块缺掉。
+func _draw_fallen() -> void:
+	var w := PLAQUE_TEX.get_size().x
+	draw_texture_rect_region(PLAQUE_TEX, Rect2(TEX_OFFSET, Vector2(w, ROPE_BOTTOM)),
+		Rect2(0, 0, w, ROPE_BOTTOM))
+	_draw_part(_parts[0], 0.0)
+	if _glow_taken:
+		return
 	var glow := 0.0
-	if _trap.is_stopped() and glow_source.is_valid():
+	if glow_source.is_valid():
 		glow = clampf(float(glow_source.call()), 0.0, 1.0)
-	for i in _pieces.size():
-		var is_glow: bool = i == GLOW_PIECE and _trap.is_stopped()
-		if is_glow and _glow_taken:
-			continue
-		var pose: Array = _piece_pose(i, s)
-		_draw_piece(_pieces[i], pose[0], pose[1], true, glow if is_glow else 0.0)
+	_draw_part(_parts[1], glow)
 
 
-func _draw_piece(pc: Dictionary, pos: Vector2, rot: float, outlined: bool, glow: float = 0.0) -> void:
-	draw_set_transform(pos, rot, Vector2.ONE)
-	var poly: PackedVector2Array = pc.poly
-	draw_colored_polygon(poly, WOOD.lerp(GLOW_COLOR, glow * 0.75))
-	for g: PackedVector2Array in pc.gold:
-		draw_colored_polygon(g, GOLD.lerp(Color(1.0, 0.95, 0.75), glow))
-	if outlined:
-		var closed := poly.duplicate()
-		closed.append(poly[0])
-		draw_polyline(closed, GOLD.lerp(Color(1.0, 0.92, 0.6), glow), 3.0 + 2.0 * glow)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _draw_part(part: Dictionary, glow: float) -> void:
+	var polys: Array[PackedVector2Array] = part.polys
+	var uvs: Array[PackedVector2Array] = part.uvs
+	for i in polys.size():
+		draw_colored_polygon(polys[i], Color.WHITE, uvs[i], PLAQUE_TEX)
+		if glow > 0.0:
+			draw_colored_polygon(polys[i], Color(GLOW_COLOR, glow * 0.55))
+			var closed := polys[i].duplicate()
+			closed.append(polys[i][0])
+			draw_polyline(closed, Color(1.0, 0.92, 0.6, glow), 2.0 + 3.0 * glow)

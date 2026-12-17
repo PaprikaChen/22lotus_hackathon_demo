@@ -177,8 +177,9 @@
   之前先播 `PROLOGUE_SCENE_PATH`（前情提要）。旧院降级为参考实现。
   - **所有正式关卡都写着 `player_can_jump = false`**（LevelBase 的关卡配置，
     和 `movement_mode` 并列，进关时下发）。玩法是行走探索 + 调查 + 机关，
-    别假设能跳。唯一例外是 `hallway_chase` 的追逐阶段：关卡打开玩家的追逐
-    模式，临时允许跳跃（见下方丽娘 Sprite 一节）。
+    别假设能跳。唯一例外是 `hallway_chase`：整关 `player_can_jump = true`
+    （2026-12-17，动线里要跳过花坑和河上的桩子）；追逐阶段另开追逐模式，
+    换跑步 / 侧身待机（见下方丽娘 Sprite 一节）。
   - 横向推进方式：长卷 `Backdrop`（按世界高度反推 scale）+ `FollowCamera2D`
     的左右闸门，**一个场景一整条长卷**，不分屏不传送。老的
     `ExplorationArea` + `AreaFlowController` 多屏流转只有 `old_courtyard`
@@ -204,15 +205,23 @@
     `CACHE_MODE_IGNORE` 逐幕加载 / 释放，**不要改成 preload**。
   - `hallway_chase`（游廊追逐，骨架，2026-11-03）：机制与
     编排从 `tests/chase_whitebox/` 移植进 `hallway_chase.gd`（继承
-    CourtyardLevel；追逐相位流转是关卡机制不是剧情）。布局用"旅行秒"
-    导出 × move_speed 运行时换算；相机边界由布局喂 `world_bounds`
-    （没有整幅长卷可推）。**地形起伏**（2026-11-10）：地面由高度关键点
-    smoothstep 生成（入口 → 廊亭高点 → A 门洞 → 两道波形 → 水廊低谷的河 →
-    爬山廊 → 高台花窗），碰撞是运行时生成的 CollisionPolygon2D，河那段
-    留空；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、重开点、鬼魂、
-    测试都问它）。`terrain_relief = 0` 退回全平并恢复 hallway2 栏杆贴图
-    （3768×1080，世界宽约 2261，按段自动平铺）；有起伏时改用沿地形生成的
-    方块栏杆。陷阱 A、河、窗前都必须在平地上。墙面 / 闸门 / 河 / 鬼魂 / 窗 / 门仍是灰盒，
+    CourtyardLevel；追逐相位流转是关卡机制不是剧情）。陷阱 A 的位置用
+    "旅行秒"导出 × move_speed 换算（正好落在匾额画下）；河、花窗、全长
+    跟着美术走。相机边界由布局喂 `world_bounds`。**正式美术**（2026-12-17，
+    PSD「追逐战地图-妈妈的噩梦」按 0.6 倍导出，清单
+    `assets/art/backgrounds/hallway_chase/hallway_chase_layout.json`）：各层
+    Sprite2D 在场景 `Background/Art/{Far,Mid,Lanterns,Main,Near,Front,FrontText,Darken}`
+    下，世界 y = 画布 y × 0.6 − 48（上下 80px 出血）；近景 / 前景 / 文字 /
+    压黑层压在人物上面（照 PSD 层序）。灰盒的墙、地面色带、栏杆、门窗色块、
+    倒放环境色块都藏起来了（逻辑照走）。**地形**（2026-12-17 用户定：碰撞贴美术、
+    图上没画的地方没有碰撞）：`hallway_chase_route.gd` 是从地面图层（主体-地面
+    1–4、佛像坑、近景-假山路、人头桩 / 莲花桩）的不透明像素量出来的上沿折线
+    （每列最上面的不透明点、1px 抽稀；生成脚本不在仓库里，改图要重量），
+    常驻地面 3 段（裂缝两侧各一段、假山连右侧高台），每段一块
+    CollisionPolygon2D（上缘贴图、下缘到 y 760）；河里的桩子、倒梁交给
+    RiverCrossing；裂缝里长着浮游花，两侧尖顶以下是 `FlowerHazard`
+    （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
+    重开点、鬼魂、测试都问它），河段返回水面高度。仍是灰盒：家丁、刻痕；文字列的向下循环流动、灯笼漂浮还没做。
     美术后续补齐（用户方向：之后会有更恐怖的庭院样貌，如地上血迹、纸人
     碎片）。位置（用户定）：`courtyard_03` 解开灯谜后的出口 → 本关（第二次
     路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
@@ -238,7 +247,7 @@
     （倒放循环停止，决策 26），河 B **不能停用**（它是地形，停用了地上就是窟窿）而是 `settle()`：
     石头全部留下、水不再致命；重来时两者恢复。设计过程见
     `HALLWAY_CHASE_DESIGN.md`。**倒放演示（2026-12-15，灰盒，全部运行时生成）**：
-    `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画匾额，触地碎成 5 块、周期末尾倒带拼回，GateVisual 隐藏）；
+    `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画 plaque.png：升起、挂着抖动预告、砸下压地、落地扬尘，不碎不倒带（2026-12-17 用户定），挂起高度用画面常量 HANG_HEIGHT 240，GateVisual 隐藏）；
     `Background/RewindAmbience`（`hallway_rewind_ambience.gd`，读 TrapA 周期时间：正放 1.25 秒、倒带 0.5 秒，
     花瓣 / 茶盏 / 水滴 / 烟；神之力下随匾额渐停、
     收招即恢复，家丁死后 `stop_loop()`）；`ColourKeeper`（`dream_colour_keeper.gd`，
@@ -246,7 +255,7 @@
     号、排在 UI 前面，神之力时线稿）；TrapA 和 Ghost 的 `DreamAffectedComponent.ramp_seconds
     = 0.6`（逐渐变慢）。**收尾（决策 28，2026-12-15，灰盒）**：家丁死后
     `Background/DreamExit`（`hallway_chase_dream_exit.gd`，运行时生成）在匾额
-    第 3 块碎块（`PlaqueVisual.GLOW_PIECE`）落定处让它发光、生成触发区，捡起时那块消失；玩家走回去走到即捡起 → 锁输入、写
+    匾身中间那一块（`get_glow_piece_ground_point()`）处让它发光、生成触发区，捡起时那块从匾上缺掉；玩家走回去走到即捡起 → 锁输入、写
     `hallway_chase.dream_fragment_taken`、梦奁【箱子碎片】到阶段 3 →
     金光照出墙上母亲的影子约 1 秒后淡去（灰盒剪影）→ 停 0.3 秒 → 慢黑 → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
     `go_to_next_level()` 去 courtyard_04 的开头（离关存档在写 Flag 之后，读档
@@ -270,7 +279,10 @@
   `river_crossing.gd`（RiverCrossing：断桥渡河，子节点全部运行时生成；
   平时只有水；神之力下限时石头可踩、岸边挡板撤掉、歇脚石上方的刻痕
   `WallCarving` 显出（全河唯一的记号），结束时站在限时石头上 = 落水 `player_hit`；
-  歇脚石首次照见后留下（`rest_stone_persists`），两侧有挡板；家丁进河面恒
+  歇脚石首次照见后留下（`rest_stone_persists`；`rest_stone_starts_solid`
+  让它一开始就在），两侧有挡板；`set_custom_layout()` 按美术位置下发两组桩子
+  （每根一条上沿折线，碰撞从上沿到水下）和歇脚斜梁折线，桩子画面由编排方 `attach_visual()` 挂上
+  （游廊追逐关：人头桩 ×3 / 倒梁 / 莲花桩 ×3，原点在水面）；家丁进河面恒
   `ghost_hit`；`settle()` 让河平静、`reset_trap()` 复原）、
   `periodic_hazard.gd`（PeriodicHazard：周期石闸杀伤区，危险性=相位二值
   函数；神之力**原地冻结**它——相位按下时在哪就停在哪（全靠 DreamAffected

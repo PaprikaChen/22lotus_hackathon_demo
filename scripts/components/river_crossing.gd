@@ -34,6 +34,9 @@ signal revealed_changed(revealed: bool)
 ## 墙上刻痕中心的离地高度（px，正数 = 往上）。腰线在地面上方 236，
 ## 刻痕压在腰线下面、贴近石墩，读起来是“标的就是底下这块”。
 @export var carving_height: float = 170.0
+## 歇脚处一开始就是实的（不用先被神之力照见）。画在背景里、一眼看得见的歇脚处
+## （例如游廊追逐关河中间那根倒下的梁）用这个。
+@export var rest_stone_starts_solid: bool = false
 
 const WATER_DEPTH: float = 170.0
 const WATER_SURFACE_Y: float = 26.0
@@ -42,6 +45,9 @@ const KILL_TOP_Y: float = 60.0
 const STONE_THICKNESS: float = 34.0
 const GUARD_WIDTH: float = 12.0
 const GUARD_HEIGHT: float = 320.0
+## 自定义布局（原点在水面）：落水判定从水面下多深开始；挡板多高。
+const CUSTOM_KILL_TOP_Y: float = 24.0
+const CUSTOM_GUARD_HEIGHT: float = 640.0
 const REVEAL_FADE_IN: float = 0.12
 const REVEAL_FADE_OUT: float = 0.3
 const STONE_COLOR := Color(0.36, 0.38, 0.42, 1.0)
@@ -68,6 +74,14 @@ var _guards: Array[StaticBody2D] = []
 var _carving: Node2D = null
 var _water: Node2D = null
 var _fade_tween: Tween = null
+## 自定义布局（set_custom_layout）：桩子 / 斜梁由编排方按美术位置下发，
+## 不再是三段平石头；画面由编排方挂上来（attach_visual），这里不画灰盒。
+var _custom: bool = false
+var _custom_left: float = 0.0
+var _custom_right: float = 0.0
+var _custom_seg1: Array[PackedVector2Array] = []
+var _custom_seg2: Array[PackedVector2Array] = []
+var _custom_rest: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
@@ -80,7 +94,7 @@ func _ready() -> void:
 	_build()
 	# 组件的初始 reveal 事件先于这里的 connect，初始状态直接查。
 	_revealed = WorldTimeManager.is_slow_time_active()
-	if _revealed:
+	if _revealed or rest_stone_starts_solid:
 		_rest_solid = true
 	_apply_state(false)
 
@@ -108,12 +122,40 @@ func set_layout(seg1_width: float, rest_width: float, seg2_width: float) -> void
 		_apply_state(false)
 
 
+## 自定义布局（本地坐标，原点 = 水面高度）：left / right 是两岸边缘；
+## seg1 / seg2 是两组只在神之力下浮出的桩子，每根给上沿折线（左 → 右），
+## 碰撞从上沿一直到水下（桩身也挡人）；
+## rest_top 是歇脚处行走面的折线（左 → 右）。桩子之间留缝，要跳。
+func set_custom_layout(left: float, right: float, seg1: Array[PackedVector2Array],
+		rest_top: PackedVector2Array, seg2: Array[PackedVector2Array]) -> void:
+	_custom = true
+	_custom_left = left
+	_custom_right = right
+	_custom_seg1 = seg1
+	_custom_seg2 = seg2
+	_custom_rest = rest_top
+	if is_node_ready():
+		_build()
+		_rest_solid = _revealed or rest_stone_starts_solid or _rest_solid
+		_apply_state(false)
+
+
+## 把美术挂到某组桩子上（0 = 第一组，1 = 歇脚处，2 = 第二组），跟着它一起
+## 浮出 / 沉下（淡入淡出）。
+func attach_visual(group: int, visual: CanvasItem) -> void:
+	_stones[group].add_child(visual)
+
+
 func get_span() -> float:
+	if _custom:
+		return _custom_right - _custom_left
 	return _seg1_w + _rest_w + _seg2_w
 
 
 ## 歇脚石在本地 x 上的范围（x = 左缘，y = 右缘）。
 func get_rest_range() -> Vector2:
+	if _custom:
+		return Vector2(_custom_rest[0].x, _custom_rest[_custom_rest.size() - 1].x)
 	var left := -get_span() * 0.5 + _seg1_w
 	return Vector2(left, left + _rest_w)
 
@@ -123,7 +165,7 @@ func get_rest_range() -> Vector2:
 func reset_trap() -> void:
 	_settled = false
 	_revealed = WorldTimeManager.is_slow_time_active()
-	_rest_solid = _revealed
+	_rest_solid = _revealed or rest_stone_starts_solid
 	_apply_state(false)
 
 
@@ -163,6 +205,9 @@ func is_carving_visible() -> bool:
 ## 刻痕在本地坐标里的中心（测试 / 摆放美术用）。
 func get_carving_position() -> Vector2:
 	var rest := get_rest_range()
+	if _custom:
+		var mid := (_custom_rest[0] + _custom_rest[_custom_rest.size() - 1]) * 0.5
+		return Vector2(mid.x, mid.y - carving_height)
 	return Vector2((rest.x + rest.y) * 0.5, -carving_height)
 
 
@@ -216,9 +261,8 @@ func _apply_state(animate: bool) -> void:
 
 func _set_body_enabled(body: StaticBody2D, enabled: bool) -> void:
 	for child in body.get_children():
-		var shape := child as CollisionShape2D
-		if shape != null:
-			shape.set_deferred("disabled", not enabled)
+		if child is CollisionShape2D or child is CollisionPolygon2D:
+			child.set_deferred("disabled", not enabled)
 
 
 func _build() -> void:
@@ -227,6 +271,9 @@ func _build() -> void:
 			child.free()
 	_stones.clear()
 	_guards.clear()
+	if _custom:
+		_build_custom()
+		return
 	var span := get_span()
 	var left := -span * 0.5
 	var rest := get_rest_range()
@@ -257,6 +304,69 @@ func _build() -> void:
 	_guards.append(_guard("GuardRightBank", -left - GUARD_WIDTH * 0.5))
 
 	_build_carving()
+
+
+func _build_custom() -> void:
+	var left := _custom_left
+	var right := _custom_right
+	var span := right - left
+	_water = Node2D.new() # 水面是美术（近景层），这里不画
+	_water.name = "Water"
+	add_child(_water)
+	_kill_zone = _area("KillZone", Rect2(left, CUSTOM_KILL_TOP_Y, span, 260.0))
+	_ghost_zone = _area("GhostZone", Rect2(left, -220.0, span, 220.0))
+	_stones.append(_posts("FleetingPosts1", _custom_seg1))
+	_stones.append(_rest_beam("RestBeam", _custom_rest))
+	_stones.append(_posts("FleetingPosts2", _custom_seg2))
+	var rest := get_rest_range()
+	_guards.append(_tall_guard("GuardLeftBank", left + GUARD_WIDTH * 0.5))
+	_guards.append(_tall_guard("GuardRestLeft", rest.x - GUARD_WIDTH * 0.5))
+	_guards.append(_tall_guard("GuardRestRight", rest.y + GUARD_WIDTH * 0.5))
+	_guards.append(_tall_guard("GuardRightBank", right - GUARD_WIDTH * 0.5))
+	_build_carving()
+
+
+## 一组桩子：一个 body，每根桩子一块碰撞（上沿 → 水下），之间是空的。
+func _posts(node_name: String, tops: Array[PackedVector2Array]) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = node_name
+	for top in tops:
+		var shape := CollisionPolygon2D.new()
+		var poly := PackedVector2Array(top)
+		poly.append(Vector2(top[top.size() - 1].x, CUSTOM_KILL_TOP_Y))
+		poly.append(Vector2(top[0].x, CUSTOM_KILL_TOP_Y))
+		shape.polygon = poly
+		body.add_child(shape)
+	add_child(body)
+	return body
+
+
+## 歇脚的斜梁：沿行走面折线往下一条薄带。
+func _rest_beam(node_name: String, top: PackedVector2Array) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = node_name
+	var shape := CollisionPolygon2D.new()
+	var poly := PackedVector2Array(top)
+	for i in range(top.size() - 1, -1, -1):
+		poly.append(top[i] + Vector2(0.0, STONE_THICKNESS))
+	shape.polygon = poly
+	body.add_child(shape)
+	add_child(body)
+	return body
+
+
+## 自定义布局的挡板：岸和斜梁高低不一，挡板从水面下一直立到很高。
+func _tall_guard(node_name: String, x: float) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = node_name
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(GUARD_WIDTH, CUSTOM_GUARD_HEIGHT)
+	shape.shape = box
+	shape.position = Vector2(x, CUSTOM_KILL_TOP_Y - CUSTOM_GUARD_HEIGHT * 0.5)
+	body.add_child(shape)
+	add_child(body)
+	return body
 
 
 func _poly(points: PackedVector2Array, color: Color) -> Polygon2D:
