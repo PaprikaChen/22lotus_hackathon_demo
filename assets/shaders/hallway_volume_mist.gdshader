@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://assets/shaders/dream_wave.gdshaderinc"
 // 游廊河段的体积雾（2026-12-18）：世界坐标里的 fBm + 域扭曲，不随矩形拉伸；
 // 朝光源方向再采一次密度，差值当明暗，读起来像有厚度的雾团而不是一层纱。
 // 矩形四边都软淡出，看不到边界。挂在 ColorRect 上，一层一种深度。
@@ -98,4 +99,5 @@ void fragment() {
 
 	vec3 col = mix(shadow_color.rgb, light_color.rgb, lit * (0.55 + 0.45 * cloud));
 	COLOR = vec4(col, clamp(a * opacity * dream_visibility, 0.0, 1.0));
+	COLOR.a *= 1.0 - ink_coverage(SCREEN_UV);
 }

@@ -1,0 +1,918 @@
+{
+  "source": "追逐战地图线稿.psd",
+  "canvas": [
+    10911,
+    1240
+  ],
+  "texture_scale": 1.0,
+  "coordinate_system": "Top-left of the original PSD canvas, in unscaled pixels. Stack index increases from bottom to top.",
+  "entries": [
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/background.png",
+      "psd_layer": "背景",
+      "groups": [],
+      "stack_index": 0,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        10911,
+        1240
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/hidden_layer_01.png",
+      "psd_layer": "图层 1",
+      "groups": [],
+      "stack_index": 1,
+      "source_visible": false,
+      "psd_opacity": 0.34901960784313724,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1,
+        80
+      ],
+      "size": [
+        10900,
+        1080
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/far_base.png",
+      "psd_layer": "远景-背景",
+      "groups": [],
+      "stack_index": 2,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        10911,
+        1240
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/far_buddha_head.png",
+      "psd_layer": "远景-神像头",
+      "groups": [],
+      "stack_index": 3,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        4823,
+        0
+      ],
+      "size": [
+        4459,
+        1036
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/far_tears.png",
+      "psd_layer": "远景-泪水",
+      "groups": [],
+      "stack_index": 4,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        5238,
+        215
+      ],
+      "size": [
+        2701,
+        1025
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/far_taihu_rocks.png",
+      "psd_layer": "远景-太湖石",
+      "groups": [],
+      "stack_index": 5,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1622,
+        0
+      ],
+      "size": [
+        8014,
+        1240
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_willow.png",
+      "psd_layer": "中景-柳树",
+      "groups": [],
+      "stack_index": 6,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        6656,
+        0
+      ],
+      "size": [
+        835,
+        932
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_taihu_rocks.png",
+      "psd_layer": "中景-太湖石",
+      "groups": [],
+      "stack_index": 7,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        8820,
+        293
+      ],
+      "size": [
+        462,
+        945
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_fallen_pillar.png",
+      "psd_layer": "中景-倒下的柱子",
+      "groups": [],
+      "stack_index": 8,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        5027,
+        555
+      ],
+      "size": [
+        2359,
+        685
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_tears.png",
+      "psd_layer": "中景-眼泪",
+      "groups": [],
+      "stack_index": 9,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        6069,
+        353
+      ],
+      "size": [
+        207,
+        887
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_wall.png",
+      "psd_layer": "中景-墙面",
+      "groups": [],
+      "stack_index": 10,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        10911,
+        1240
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/mid_broken_wood.png",
+      "psd_layer": "中景-破木头",
+      "groups": [],
+      "stack_index": 11,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2054,
+        464
+      ],
+      "size": [
+        2539,
+        604
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_01.png",
+      "psd_layer": "图层 63",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 13,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2468,
+        411
+      ],
+      "size": [
+        190,
+        294
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_02.png",
+      "psd_layer": "图层 63",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 14,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        3363,
+        316
+      ],
+      "size": [
+        190,
+        295
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_03.png",
+      "psd_layer": "图层 63",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 15,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        3129,
+        8
+      ],
+      "size": [
+        190,
+        295
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_04.png",
+      "psd_layer": "图层 73",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 16,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2882,
+        207
+      ],
+      "size": [
+        158,
+        294
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_05.png",
+      "psd_layer": "图层 73",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 17,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        3708,
+        19
+      ],
+      "size": [
+        158,
+        295
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_06.png",
+      "psd_layer": "图层 73",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 18,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        3830,
+        202
+      ],
+      "size": [
+        158,
+        294
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lantern_07.png",
+      "psd_layer": "图层 73",
+      "groups": [
+        "中景-灯笼"
+      ],
+      "stack_index": 19,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        3679,
+        456
+      ],
+      "size": [
+        158,
+        295
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/head_post_01.png",
+      "psd_layer": "图层 57",
+      "groups": [
+        "中景机关-人头桩"
+      ],
+      "stack_index": 21,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        5444,
+        922
+      ],
+      "size": [
+        236,
+        300
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/head_post_02.png",
+      "psd_layer": "图层 57",
+      "groups": [
+        "中景机关-人头桩"
+      ],
+      "stack_index": 22,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        5761,
+        918
+      ],
+      "size": [
+        237,
+        301
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/head_post_03.png",
+      "psd_layer": "图层 57",
+      "groups": [
+        "中景机关-人头桩"
+      ],
+      "stack_index": 23,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        6084,
+        915
+      ],
+      "size": [
+        236,
+        300
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lotus_post_01.png",
+      "psd_layer": "图层 60",
+      "groups": [
+        "中景机关-莲花桩"
+      ],
+      "stack_index": 25,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        7089,
+        848
+      ],
+      "size": [
+        206,
+        392
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lotus_post_02.png",
+      "psd_layer": "图层 60",
+      "groups": [
+        "中景机关-莲花桩"
+      ],
+      "stack_index": 26,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        7409,
+        846
+      ],
+      "size": [
+        206,
+        392
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/lotus_post_03.png",
+      "psd_layer": "图层 60",
+      "groups": [
+        "中景机关-莲花桩"
+      ],
+      "stack_index": 27,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        7737,
+        846
+      ],
+      "size": [
+        206,
+        393
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/floating_flower.png",
+      "psd_layer": "机关-浮游花",
+      "groups": [],
+      "stack_index": 28,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1005,
+        574
+      ],
+      "size": [
+        186,
+        666
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/main_ground.png",
+      "psd_layer": "主体-地面",
+      "groups": [],
+      "stack_index": 29,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        788
+      ],
+      "size": [
+        10911,
+        452
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/main_buddha_pit.png",
+      "psd_layer": "主体-石像坑",
+      "groups": [],
+      "stack_index": 30,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2411,
+        788
+      ],
+      "size": [
+        1947,
+        452
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/liniang/line_art/hallway_chase_pose.png",
+      "psd_layer": "丽娘",
+      "groups": [],
+      "stack_index": 31,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1897,
+        575
+      ],
+      "size": [
+        221,
+        403
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_railing.png",
+      "psd_layer": "近景-栏杆",
+      "groups": [],
+      "stack_index": 32,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        108,
+        599
+      ],
+      "size": [
+        10803,
+        641
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_water.png",
+      "psd_layer": "近景-水面",
+      "groups": [],
+      "stack_index": 33,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        5162,
+        1061
+      ],
+      "size": [
+        3462,
+        179
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_rock_path.png",
+      "psd_layer": "近景-太湖石路",
+      "groups": [],
+      "stack_index": 34,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        7946,
+        569
+      ],
+      "size": [
+        1600,
+        671
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_entrance_and_broken_pillar.png",
+      "psd_layer": "近景-入口门+破柱子",
+      "groups": [],
+      "stack_index": 35,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        5305,
+        988
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/hallway_chase/line_art/plaque.png",
+      "psd_layer": "机关-牌匾",
+      "groups": [],
+      "stack_index": 36,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1754,
+        0
+      ],
+      "size": [
+        602,
+        1113
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_roof.png",
+      "psd_layer": "近景-房顶",
+      "groups": [],
+      "stack_index": 37,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        10911,
+        583
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/near_broken_pillar.png",
+      "psd_layer": "近景-破柱子",
+      "groups": [],
+      "stack_index": 38,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1452,
+        0
+      ],
+      "size": [
+        236,
+        461
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/front_vines.png",
+      "psd_layer": "前景-藤蔓",
+      "groups": [],
+      "stack_index": 39,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1999,
+        0
+      ],
+      "size": [
+        3120,
+        1238
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/front.png",
+      "psd_layer": "前景",
+      "groups": [],
+      "stack_index": 40,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        803
+      ],
+      "size": [
+        10911,
+        437
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/front_broken_pillar.png",
+      "psd_layer": "前景-破柱子",
+      "groups": [],
+      "stack_index": 41,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        9488,
+        0
+      ],
+      "size": [
+        540,
+        1245
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_01.png",
+      "psd_layer": "妇人无故不窥中门",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 43,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        9422,
+        239
+      ],
+      "size": [
+        138,
+        1069
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_02.png",
+      "psd_layer": "清闲、贞静、守节、整齐",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 44,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        9742,
+        97
+      ],
+      "size": [
+        118,
+        1193
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_03.png",
+      "psd_layer": "行已有耻，动静有法",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 45,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        9850,
+        0
+      ],
+      "size": [
+        134,
+        1180
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_04.png",
+      "psd_layer": "盥浣尘秽，服饰鲜洁，沐浴以时，身不垢辱",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 46,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        10333,
+        18
+      ],
+      "size": [
+        136,
+        2455
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_05.png",
+      "psd_layer": "专心纺绩，不好戏笑，洁斋酒食，以奉宾客",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 47,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        10542,
+        64
+      ],
+      "size": [
+        109,
+        1873
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_06.png",
+      "psd_layer": "一曰柔顺，二曰清洁，三曰不妒",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 48,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        10091,
+        262
+      ],
+      "size": [
+        99,
+        1345
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_07.png",
+      "psd_layer": "四曰俭约，五曰恭谨，六曰勤劳",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 49,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        9098,
+        181
+      ],
+      "size": [
+        92,
+        1186
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/hallway_chase/line_art/text_08.png",
+      "psd_layer": "妇人专以柔顺为德",
+      "groups": [
+        "前景-文字向下循环流动"
+      ],
+      "stack_index": 50,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        10646,
+        497
+      ],
+      "size": [
+        106,
+        791
+      ]
+    },
+    {
+      "file": "res://assets/art/backgrounds/hallway_chase/line_art/darken_overlay.png",
+      "psd_layer": "黑色覆盖面",
+      "groups": [],
+      "stack_index": 51,
+      "source_visible": true,
+      "psd_opacity": 0.8313725490196079,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        10911,
+        1240
+      ]
+    }
+  ],
+  "empty_layers": []
+}

@@ -40,7 +40,7 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/godo
 
 [gui]
 
-theme/default_font="res://assets/fonts/汇文明朝体.otf"
+theme/custom_font="res://assets/fonts/汇文明朝体.otf"
 
 [input]
 

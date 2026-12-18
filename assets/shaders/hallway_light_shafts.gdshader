@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add;
+#include "res://assets/shaders/dream_wave.gdshaderinc"
 // 斜着落进河段的淡光（2026-12-18 改：会慢慢变的光）。
 // 光柱的宽窄和边缘由「横向位置 × 时间」的二维噪声决定，时间是噪声的一维而
 // 不是平移，所以光柱不是整体滑走，而是在原地慢慢变粗变细、裂开又合上；
@@ -81,4 +82,5 @@ void fragment() {
 	float breathe = 0.85 + 0.15 * sin(TIME * 0.35);
 	float a = shafts * vertical * sides * intensity * breathe * dream_visibility;
 	COLOR = vec4(shaft_color.rgb, clamp(a, 0.0, 1.0));
+	COLOR.a *= 1.0 - ink_coverage(SCREEN_UV);
 }

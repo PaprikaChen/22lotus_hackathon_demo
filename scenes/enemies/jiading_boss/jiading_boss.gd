@@ -12,6 +12,9 @@ extends Node2D
 ##   手臂：每节骨头按正弦摆，相位从肩往手腕依次滞后（波往外传），各条手臂
 ##         相位按黄金角错开、频率略有不同，同一帧方向都不一样；
 ##   肿块：每个鼓包一根骨头，小幅胀缩。眼睛、帽子和身体绑同一组骨头，跟着鼓。
+##   受伤（play_hurt）：被砸的一下上身往后仰、底座压扁、整体抖、泛红，手臂乱甩
+##         后往回缩，肿块猛胀，眼睛全闭；之后保持轻微抽搐，直到 end_hurt()。
+##         受伤计时走真实时间（演出时世界是暂停的，也不该被神之力拖慢）。
 ## 原点 = 底座贴地的那一点（rig json 的 ground_point）。
 
 const LAYOUT_PATH := "res://assets/art/sprites/jiading_boss/jiading_boss_layout.json"
@@ -120,6 +123,26 @@ const TRUNK_SIGMA: float = 420.0
 ## 掌心在最后一节骨头上的位置：0 = 腕关节，1 = 指尖。
 @export_range(0.0, 1.0) var hand_hit_along: float = 0.55
 
+@export_group("受伤")
+## 被砸那一下到缓过来的秒数（之后停在 hurt_hold 的余震里）。
+@export var hurt_seconds: float = 1.4
+## 缓过来之后余震的强度（0..1），一直保持到 end_hurt()。
+@export_range(0.0, 1.0) var hurt_hold: float = 0.3
+## end_hurt() 之后余震淡出的秒数。
+@export var hurt_release_seconds: float = 0.35
+@export var hurt_lean_degrees: float = 14.0
+@export var hurt_flail_degrees: float = 22.0
+@export var hurt_squash: float = 0.16
+@export var hurt_shake_px: float = 40.0
+@export var hurt_lump_swell: float = 0.22
+@export var hurt_tint := Color(1.0, 0.42, 0.42)
+## 被压扁（crush = 1）时竖直方向缩掉的比例、横向胀开的比例。以底座贴地点为中心缩放。
+@export var crush_squash_y: float = 0.37
+@export var crush_bulge_x: float = 0.09
+
+## 被重物压扁的程度：0 = 原样，1 = 压到 crush_squash_y（允许略超 1 做回弹）。演出直接写。
+var crush: float = 0.0
+
 @export_group("肿块")
 @export var lump_amount: float = 0.09
 @export var lump_period: float = 2.3
@@ -128,6 +151,10 @@ var _rig: Node2D = null
 var _skeleton: Skeleton2D = null
 var _bones: Dictionary = {} # name -> Bone2D
 var _rest_rot: Dictionary = {} # Bone2D -> float
+## 出窗时先从窗内探出前手，后排手臂分批伸展，最后才让躯干越过窗沿。
+var _window_progress: float = 1.0
+var _arm_meshes: Dictionary = {}
+var _body_meshes: Array[Polygon2D] = []
 var _arm_bones: Array = [] # [[Bone2D, ...] per arm]
 var _arm_elbows: Array = [] # 每条手臂的 elbow 配置（没有就是空字典）
 var _arm_dirs: Array[float] = [] # 每条手臂静止时肩 → 指尖的方向（弧度）
@@ -143,6 +170,10 @@ var _eye_marks: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32
 var _eye_rngs: Array[RandomNumberGenerator] = []
 var _ground := Vector2.ZERO
 var _t: float = 0.0
+## 受伤：<0 = 没在受伤；否则是从挨打起的真实秒数。
+var _hurt_t: float = -1.0
+## end_hurt() 之后开始淡出的时刻（<0 = 还在保持）。
+var _hurt_release_at: float = -1.0
 
 
 func _ready() -> void:
@@ -157,6 +188,11 @@ func _process(delta: float) -> void:
 	if wtm != null and not Engine.is_editor_hint():
 		d = wtm.get_scaled_delta(delta)
 	_t += d
+	if _hurt_t >= 0.0:
+		_hurt_t += delta
+		if _hurt_release_at >= 0.0 and _hurt_t >= _hurt_release_at + hurt_release_seconds:
+			_hurt_t = -1.0
+			_hurt_release_at = -1.0
 	var surge := _pose(_t)
 	_apply_eyes()
 	if crawl_enabled and not Engine.is_editor_hint():
@@ -166,6 +202,46 @@ func _process(delta: float) -> void:
 ## 0..1：当前涌动的强度（0 = 停，1 = 涌到最猛）。
 func get_surge() -> float:
 	return 0.5 - 0.5 * cos(TAU * _t / maxf(crawl_period, 0.01))
+
+
+## 挨打：从头播受伤动作，之后停在余震里，直到 end_hurt()。
+func play_hurt() -> void:
+	_hurt_t = 0.0
+	_hurt_release_at = -1.0
+
+
+## 结束受伤：余震在 hurt_release_seconds 里淡出。
+func end_hurt() -> void:
+	if _hurt_t >= 0.0 and _hurt_release_at < 0.0:
+		_hurt_release_at = maxf(_hurt_t, hurt_seconds)
+		_hurt_t = maxf(_hurt_t, hurt_seconds)
+
+
+## 被压扁后头顶离地多高的比例（1 = 原高）。
+func get_crush_height_ratio(amount: float) -> float:
+	return 1.0 - crush_squash_y * amount
+
+
+func is_hurt() -> bool:
+	return _hurt_t >= 0.0
+
+
+## 受伤强度 0..1：挨打瞬间冲到 1，hurt_seconds 内落到 hurt_hold，end_hurt 后淡出到 0。
+func get_hurt_amount() -> float:
+	if _hurt_t < 0.0:
+		return 0.0
+	var t := _hurt_t
+	var k: float
+	if t < 0.06:
+		k = t / 0.06
+	elif t < hurt_seconds:
+		var u := (t - 0.06) / maxf(hurt_seconds - 0.06, 0.01)
+		k = lerpf(1.0, hurt_hold, 1.0 - pow(1.0 - u, 2.0))
+	else:
+		k = hurt_hold
+	if _hurt_release_at >= 0.0:
+		k *= 1.0 - clampf((t - _hurt_release_at) / maxf(hurt_release_seconds, 0.01), 0.0, 1.0)
+	return k
 
 
 func get_arm_count() -> int:
@@ -199,16 +275,48 @@ func get_skeleton() -> Skeleton2D:
 
 # --- 动作 ----------------------------------------------------------------------
 
+## 由过场逐帧驱动。网格始终绑定原骨架，手掌先于肩背穿过窗洞。
+func set_window_progress(progress: float) -> void:
+	_window_progress = clampf(progress, 0.0, 1.0)
+	var body := smoothstep(0.19, 0.49, _window_progress)
+	for mesh in _body_meshes:
+		mesh.modulate.a = body
+	for i: int in _arm_meshes:
+		var arm: Polygon2D = _arm_meshes[i]
+		arm.modulate.a = smoothstep(0.0, 0.36, _window_reach(i))
+	_pose(_t)
+
+
+func _window_reach(i: int) -> float:
+	# 前四只从窗心探出，其余的从上下两沿交错攀出。
+	var delay := 0.061 * (i - 6) if i >= 6 else 0.23 + 0.047 * (5 - i)
+	return smoothstep(delay, delay + 0.26, _window_progress)
+
+
 func _pose(t: float) -> float:
 	var c := TAU * t / maxf(crawl_period, 0.01)
-	var surge := 0.5 - 0.5 * cos(c)
-	# 上身：涌的时候往左前倾，上半截稍微滞后一点回弹。
-	_rot(&"trunk_1", -deg_to_rad(lean_degrees) * surge)
-	_rot(&"trunk_2", deg_to_rad(lean_degrees) * 0.35 * sin(c - 0.9))
-	_rot(&"trunk_3", -deg_to_rad(lean_degrees) * 0.25 * sin(c - 1.6))
+	var hurt := get_hurt_amount() * (1.0 - 0.85 * crush)
+	var ht := maxf(_hurt_t, 0.0)
+	# 挨打时涌动停下来，换成受伤的动作。
+	var surge := (0.5 - 0.5 * cos(c)) * (1.0 - hurt)
+	# 上身：涌的时候往左前倾，上半截稍微滞后一点回弹；受伤往后（右）仰、上半截打颤。
+	var shiver := sin(ht * 31.0)
+	_rot(&"trunk_1", -deg_to_rad(lean_degrees) * surge + deg_to_rad(hurt_lean_degrees) * hurt)
+	_rot(&"trunk_2", deg_to_rad(lean_degrees) * 0.35 * sin(c - 0.9) * (1.0 - hurt)
+		+ deg_to_rad(hurt_lean_degrees) * 0.4 * hurt * shiver)
+	_rot(&"trunk_3", -deg_to_rad(lean_degrees) * 0.25 * sin(c - 1.6) * (1.0 - hurt)
+		- deg_to_rad(hurt_lean_degrees) * 0.35 * hurt)
 	var base: Bone2D = _bones[&"base"]
-	var s := base_squash * sin(c)
-	base.scale = Vector2(1.0 + s, 1.0 - s)
+	var s := base_squash * sin(c) * (1.0 - hurt) + hurt_squash * hurt
+	# 压力先到肩颈，再传到底座。
+	var load_base := smoothstep(0.3, 1.0, crush)
+	base.scale = Vector2(1.0 + s + load_base * 0.09, 1.0 - s - load_base * 0.07)
+	(_bones[&"trunk_2"] as Bone2D).rotation -= deg_to_rad(12.0) * crush
+	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(16.0) * crush
+	# 肩背卡在窗沿时先蜷缩，挤出以后才挺直。
+	var squeeze := sin(PI * smoothstep(0.25, 0.88, _window_progress)) if _window_progress < 1.0 else 0.0
+	(_bones[&"trunk_1"] as Bone2D).rotation -= 0.24 * squeeze
+	(_bones[&"trunk_2"] as Bone2D).rotation += 0.36 * squeeze
 	# 手臂：波从肩往手腕传，各条错开。
 	for i in _arm_bones.size():
 		var chain: Array = _arm_bones[i]
@@ -217,6 +325,9 @@ func _pose(t: float) -> float:
 		var phase := float(i) * GOLDEN_ANGLE
 		var n := chain.size()
 		var reach := get_reach(i, t)
+		var unfold := _window_reach(i) if _window_progress < 1.0 else 1.0
+		var pull := unfold * (1.0 - smoothstep(0.53, 0.94, _window_progress))
+		reach = lerpf(reach, 1.0, pull)
 		for k in n:
 			var f := float(k) / float(maxi(n - 1, 1))
 			var amp := deg_to_rad(lerpf(arm_root_degrees, arm_tip_degrees, f)) * (1.0 - 0.6 * reach)
@@ -231,17 +342,38 @@ func _pose(t: float) -> float:
 			if k == 0 and reach > 0.0:
 				# 往前够：整条手臂朝正左方转过去一些。
 				a += wrapf(PI - _arm_dirs[i], -PI, PI) * reach_aim * reach
+			if hurt > 0.0:
+				# 受伤：各节快速乱甩（越往手腕越大）。
+				a += deg_to_rad(hurt_flail_degrees) * hurt * (0.35 + 0.65 * f) \
+					* sin(ht * (19.0 + 3.0 * h) + float(i) * 1.7 + float(k) * 0.9)
+			# 手腕比肩晚收力，压住后停止主动挥动。
+			var settle := smoothstep(0.45 * f, 1.0, crush)
+			a = lerpf(a, deg_to_rad(-3.0 + 2.0 * h), settle)
+			a += (1.0 - unfold) * (0.56 if k < 2 else -0.32)
+			a += pull * 0.12 * sin(phase + f * PI + _window_progress * 17.0)
 			var b: Bone2D = chain[k]
 			b.rotation = float(_rest_rot[b]) + a
 		# 往前够：从肩膀起整条拉长，手掌那节反向缩回去，手不变形。
-		var stretch := 1.0 + reach_stretch * reach
+		# 受伤时整条手臂往回缩一些。
+		var stretch := (1.0 + reach_stretch * reach) * (1.0 - 0.22 * hurt)
+		stretch *= lerpf(0.23, 1.0, unfold) + 0.42 * pull
 		(chain[0] as Bone2D).scale = Vector2(stretch, 1.0)
 		(chain[n - 1] as Bone2D).scale = Vector2(1.0 / stretch, 1.0)
 	# 肿块：各自小幅胀缩。
 	for i in _lump_bones.size():
 		var lw := TAU / (lump_period * (1.0 + 0.2 * sin(float(i) * 7.31)))
 		var k2 := 1.0 + lump_amount * sin(lw * t + float(i) * GOLDEN_ANGLE)
+		k2 += hurt_lump_swell * hurt * (0.6 + 0.4 * sin(ht * 13.0 + float(i) * 2.1))
+		k2 += squeeze * (0.18 + 0.16 * sin(_window_progress * 29.0 - float(i) * 1.7))
 		_lump_bones[i].scale = Vector2(k2, k2)
+	if _rig != null:
+		# 整体抖（PSD 像素，跟着缩放）+ 挨打一下泛红，之后慢慢褪。
+		var jitter := Vector2(sin(ht * 53.0), sin(ht * 41.0 + 1.3)) * hurt_shake_px * hurt
+		var squash := Vector2(1.0 + crush_bulge_x * load_base, get_crush_height_ratio(crush)) * display_scale
+		_rig.scale = squash
+		_rig.position = -_ground * squash + jitter * display_scale
+		var flash := exp(-ht * 3.0) if hurt > 0.0 else 0.0
+		_rig.modulate = Color.WHITE.lerp(hurt_tint, clampf(flash + 0.25 * hurt, 0.0, 1.0))
 	return surge
 
 
@@ -257,6 +389,8 @@ func _build() -> void:
 		_rig.queue_free()
 	_bones.clear()
 	_rest_rot.clear()
+	_arm_meshes.clear()
+	_body_meshes.clear()
 	_arm_bones.clear()
 	_arm_elbows.clear()
 	_arm_dirs.clear()
@@ -335,6 +469,10 @@ func _build() -> void:
 		else:
 			poly = _mesh(tex, origin, BODY_CELL)
 			_weight_body(poly, trunk, lumps)
+		if arm_by_tex.has(tex_name):
+			_arm_meshes[arm_by_tex[tex_name]] = poly
+		else:
+			_body_meshes.append(poly)
 		poly.name = tex_name
 		if tex_name.begins_with("eye_"):
 			var g := 0 if tex_name.begins_with("eye_1") else 1
@@ -606,6 +744,11 @@ func _reset_reach_marks() -> void:
 ## 时刻 t 两组眼睛的帧：0 = 睁，1 = 半睁，2 = 闭；[眼睛1, 眼睛2]。
 ## 闭眼先过 eye_close_half_seconds 秒的半睁（慢），睁眼过 eye_open_half_seconds 秒（快）。
 func eye_states_at(t: float) -> Array[int]:
+	var hurt := get_hurt_amount()
+	if hurt > 0.0 and _hurt_t < hurt_seconds:
+		# 挨打：两组眼睛一起紧闭，缓过来时先半睁。
+		var st := 2 if hurt > 0.6 else 1
+		return [st, st]
 	if not blink_enabled:
 		var s := 2 if eyes_closed else 0
 		return [s, s]

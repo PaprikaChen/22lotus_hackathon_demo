@@ -83,10 +83,11 @@ const HEAD_POST_3: PackedVector2Array = [
 const HEAD_POST_TOPS: Array[PackedVector2Array] = [HEAD_POST_1, HEAD_POST_2, HEAD_POST_3]
 ## 莲花桩从左到右一级比一级低（2、3 号各下移 60 / 118px），返程从右岸低处
 ## 也能一级级跳上去（2026-12-18 用户定）。重新生成本文件时要保留这个下移。
+## 莲花的承重面取花心最高点，外沿做缓斜角。保留原宽，避免矩形脚底被花瓣缺口挡住。
 const LOTUS_POST_1: PackedVector2Array = [
-	Vector2(4254, 474), Vector2(4258.5, 465), Vector2(4264.5, 463), Vector2(4277.5, 467), Vector2(4279.5, 461), Vector2(4351.5, 461), Vector2(4353.5, 467), Vector2(4366.5, 463), Vector2(4370.5, 464), Vector2(4375.5, 472), Vector2(4377, 481)]
+	Vector2(4254, 468), Vector2(4264.5, 461), Vector2(4366.5, 461), Vector2(4377, 468)]
 const LOTUS_POST_2: PackedVector2Array = [
-	Vector2(4445, 544), Vector2(4446.5, 533), Vector2(4451.5, 523), Vector2(4456.5, 522), Vector2(4469.5, 526), Vector2(4471.5, 520), Vector2(4543.5, 520), Vector2(4545.5, 525), Vector2(4560.5, 522), Vector2(4564.5, 525), Vector2(4567.5, 531), Vector2(4569, 540)]
+	Vector2(4445, 527), Vector2(4456.5, 520), Vector2(4560.5, 520), Vector2(4569, 527)]
 const LOTUS_POST_3: PackedVector2Array = [
-	Vector2(4642, 599), Vector2(4643.5, 590), Vector2(4648.5, 581), Vector2(4657.5, 581), Vector2(4666.5, 584), Vector2(4668.5, 578), Vector2(4690.5, 580), Vector2(4739.5, 578), Vector2(4741.5, 584), Vector2(4750.5, 581), Vector2(4752.5, 582), Vector2(4755.5, 580), Vector2(4761.5, 583), Vector2(4766, 599)]
+	Vector2(4642, 585), Vector2(4652, 578), Vector2(4755.5, 578), Vector2(4766, 585)]
 const LOTUS_POST_TOPS: Array[PackedVector2Array] = [LOTUS_POST_1, LOTUS_POST_2, LOTUS_POST_3]

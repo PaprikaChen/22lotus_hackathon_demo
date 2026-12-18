@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://assets/shaders/dream_wave.gdshaderinc"
 // 游廊河段的天空（2026-12-18）：四段颜色渐变 + 地平线光晕 + 两层噪声云 + 地平线雾带。
 // 盖在 far_base 的天空部分上（地平线以下的水面不盖）。天空几乎钉在屏幕上
 // （parallax 接近 1），读起来无限远；云比天空稍快一点，近云再快一点。
@@ -133,4 +134,5 @@ void fragment() {
 	float g = fract(sin(dot(floor(world_pos), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 	col += g * grain;
 	COLOR = vec4(col, 1.0);
+	COLOR.a *= 1.0 - ink_coverage(SCREEN_UV);
 }

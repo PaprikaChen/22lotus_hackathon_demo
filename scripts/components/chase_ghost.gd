@@ -48,6 +48,7 @@ var _player: Player = null
 var _state: GhostState = GhostState.DORMANT
 var _hp: int = 2
 var _state_timer: float = 0.0
+var _already_visible: bool = false
 var _home_position: Vector2 = Vector2.ZERO
 var _fade_tween: Tween = null
 ## 可选：地面高度函数 (x: float) -> float。设了就让鬼魂贴着起伏的地面飘，
@@ -77,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	match _state:
 		GhostState.EMERGING:
 			_state_timer -= scaled
-			if _visual != null:
+			if _visual != null and not _already_visible:
 				# 前摇期间渐显 + 轻抖（计时吃减速，开神之力会拉长这段）。
 				_visual.modulate.a = clampf(
 					1.0 - _state_timer / maxf(emerge_duration, 0.001), 0.15, 1.0)
@@ -143,12 +144,14 @@ func set_home_position(position_in: Vector2) -> void:
 
 
 ## DORMANT → EMERGING →（emerge_duration 后）→ CHASING。非蛰伏状态下无效。
-func activate() -> void:
+## 已在过场里现身时仍保留起跑时间，不再重复从透明渐显。
+func activate(already_visible: bool = false) -> void:
 	if _state != GhostState.DORMANT:
 		return
 	_state = GhostState.EMERGING
 	_state_timer = emerge_duration
-	if _visual != null:
+	_already_visible = already_visible
+	if _visual != null and not already_visible:
 		_visual.modulate.a = 0.15
 	visible = true
 

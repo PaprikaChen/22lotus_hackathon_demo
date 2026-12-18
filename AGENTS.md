@@ -216,12 +216,20 @@
     倒放环境色块都藏起来了（逻辑照走）。**地形**（2026-12-17 用户定：碰撞贴美术、
     图上没画的地方没有碰撞）：`hallway_chase_route.gd` 是从地面图层（主体-地面
     1–4、佛像坑、近景-假山路、人头桩 / 莲花桩）的不透明像素量出来的上沿折线
-    （每列最上面的不透明点、1px 抽稀；生成脚本不在仓库里，改图要重量），
+    （莲花桩保留原宽和花心高度，承重面平整、两端缓斜；其余每列最上面的不透明点、1px 抽稀；生成脚本不在仓库里，改图要重量），
     常驻地面 3 段（裂缝两侧各一段、假山连右侧高台），每段一块
     CollisionPolygon2D（上缘贴图、下缘到 y 760）；河里的桩子、倒梁交给
     RiverCrossing；裂缝里长着浮游花，两侧尖顶以下是 `FlowerHazard`
     （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
-    重开点、鬼魂、测试都问它），河段返回水面高度。仍是灰盒：家丁、刻痕；文字列的向下循环流动、灯笼漂浮还没做。
+    重开点、鬼魂、测试都问它），河段返回水面高度。右端游廊的八列规训文字由 hallway_chase_scrolling_text.gd 各自循环下滚。
+    走上右端游廊一小段（PreceptsTrigger，x 5680–5880，坡顶平台约从 5550 起）时，Director 锁输入、
+    让丽娘向左走一步再向右走一步（LookAround），再说“这些文字……”，字列照常下滚；和花窗家丁
+    现身互不相连（2026-12-18 用户定）。
+    Flag `hallway_chase.precepts_seen` 防止折返、重试和读档重复。继续走到花窗首次触发 WindowEncounter
+    （scripts/narrative/hallway_window_cutscene.gd）：暂停，墙后 WindowServant 闪现、家丁三句对白、
+    Ghost/Visual.set_window_progress() 让十臂先伸再带出身体、丽娘两句对白。末次确认后 Director
+    写 hallway_chase.window_encounter_seen，start_window_chase(true) 保留前摇、跳过重复渐显；
+    重试不重播。
     美术后续补齐（用户方向：之后会有更恐怖的庭院样貌，如地上血迹、纸人
     碎片）。位置（用户定）：`courtyard_03` 解开灯谜后的出口 → 本关（第二次
     路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
@@ -233,11 +241,14 @@
     不回这里；带着 Flag 进关（旧存档 / 回头走）黑着屏直接转去出口的
     target_scene，不重演教学和追逐。家丁死后左门**不开**（决策 28）。本关是神之力的
     **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
-    和用法、陷阱 B 让玩家自己发现并练习。A 前 1.5 旅行秒用对话框讲解（只讲
-    一次），之后屏幕上方常驻按键提示直到穿过 A；B 是**断桥渡河**
-    （`RiverCrossing`，用户设定：母亲的庭院本来就有断桥和水；平时只看得见水，
-    开神之力水上出现限时的石头，只有固定的歇脚石上方的墙上显出母亲用木头刻下
-    的记号，告诉玩家哪里能停）：河挡路不杀人，在岸边呆站 4 秒才提示
+    和用法、陷阱 B 让玩家自己发现并练习。开场由 hallway_chase_story_director.gd 调 DialogueBox 和
+    Player.scripted_jump() 让丽娘原地试跳两次。首次走到浮游花裂隙左沿前 42px 暂停，
+    按住右方向再按空格起跳。首次接近匾额时停步，听到砸落后丽娘说话，读完对齐上升段，暂停等 Shift，恢复后沿用正常渐停。
+    穿过匾额后才单独提示松手回充，松手后再提示未蓄满也可用，全程不停步。
+    两处只暂停一次，hallway_lesson_hint.gd 画键帽和引导轨迹，重试只保留短提示，追逐中不教学。河段提示默认关闭；
+    B 是**断桥渡河**
+    （`RiverCrossing`，用户设定：母亲的庭院本来就有断桥和水；平时可见水和倒梁，
+    开神之力水上出现限时桩子，倒梁可歇脚，本关关闭刻痕 show_carving）：河挡路不杀人，在岸边呆站 4 秒才提示
     一句；画石 2.2 + 歇脚石 1.0 + 画石 2.2 旅行秒，一口气过不去，必须在歇脚石
     上松手等回满；落水只回 B 前，落水两次再提示歇脚石（文案均为占位）。
     家丁进河 = B 命中，硬直 `ghost_stun_seconds = 2.0`（玩家要在歇脚石上停约
@@ -250,9 +261,9 @@
     `TrapA/PlaqueVisual`（`hallway_plaque_visual.gd`，读相位画 plaque.png：升起、挂着抖动预告、砸下压地、落地扬尘，不碎不倒带（2026-12-17 用户定），挂起高度用画面常量 HANG_HEIGHT 240，GateVisual 隐藏）；
     `Background/RewindAmbience`（`hallway_rewind_ambience.gd`，读 TrapA 周期时间：正放 1.25 秒、倒带 0.5 秒，
     花瓣 / 茶盏 / 水滴 / 烟；神之力下随匾额渐停、
-    收招即恢复，家丁死后 `stop_loop()`）；`ColourKeeper`（`dream_colour_keeper.gd`，
-    线稿层之上画丽娘的彩色副本）；`LineArtLayer`（`dream_line_art_layer.gd`，和 UI 同层
-    号、排在 UI 前面，神之力时线稿）；TrapA 和 Ghost 的 `DreamAffectedComponent.ramp_seconds
+    收招即恢复，家丁死后 `stop_loop()`）；`LineArtLayer`（dream_line_art_layer.gd）通过 hallway_ink_layout.gd 将线稿 PSD 的裁切映射到原节点材质，
+    两套画面共用位置、层序、动画和视差。丽娘保留原彩色动画。梦境进出时 dream_wave 从丽娘向外展开、向内收回，
+    UI 下方仅绘制波前。TrapA 和 Ghost 的 `DreamAffectedComponent.ramp_seconds
     = 0.6`（逐渐变慢）。**收尾（决策 28，2026-12-15，灰盒）**：家丁死后
     `Background/DreamExit`（`hallway_chase_dream_exit.gd`，运行时生成）在匾额
     匾身中间那一块（`get_glow_piece_ground_point()`）处让它发光、生成触发区，捡起时那块从匾上缺掉；玩家走回去走到即捡起 → 锁输入、写
@@ -277,8 +288,8 @@
   减速；命中去重与被抓后果归编排方；`set_ground_height_provider()` 让它贴着
   起伏地面飘，`take_trap_hit(stun_seconds)` 让陷阱给自己的硬直时长）、
   `river_crossing.gd`（RiverCrossing：断桥渡河，子节点全部运行时生成；
-  平时只有水；神之力下限时石头可踩、岸边挡板撤掉、歇脚石上方的刻痕
-  `WallCarving` 显出（全河唯一的记号），结束时站在限时石头上 = 落水 `player_hit`；
+  平时只有水；神之力下限时石头可踩、岸边挡板撤掉、启用 show_carving 时歇脚石上方的刻痕
+  `WallCarving` 显出，结束时站在限时石头上 = 落水 `player_hit`；
   歇脚石首次照见后留下（`rest_stone_persists`；`rest_stone_starts_solid`
   让它一开始就在），两侧有挡板；`set_custom_layout()` 按美术位置下发两组桩子
   （每根一条上沿折线，碰撞从上沿到水下）和歇脚斜梁折线，桩子画面由编排方 `attach_visual()` 挂上
@@ -318,6 +329,19 @@
   让追击一涌一停（平均速度不变）。ChaseGhost 对 Visual 是鸭子类型：有这些方法就自动建手部圆、
   同步涌动；往右追时 Visual 和身体碰撞一起镜像（原画朝左）。身体碰撞是关卡场景里的
   `Ghost/BodyShape` 多边形（身体 + 帽子剪影往里收 6px，boss 局部坐标、原点 = 底座贴地点）。
+  受伤：`play_hurt()` / `end_hurt()` / `is_hurt()`（后仰、压扁、抖、泛红、手臂乱甩回缩、肿块猛胀、
+  眼睛紧闭，之后停在 `hurt_hold` 余震；计时走真实时间）。hallway_chase 首击拉远、震屏、环境泛红并播放合成嘶叫；家丁真正落水 / 被砸中时才开始拉远（不提前），0.7s 拉开、1.1s 收回，倍率 0.70，家丁跑出画面时继续拉到能装下它（最低 0.56，2026-12-18 用户要求）。
+  DialogueBox 的 `boss_speakers` 列出的说话人用黑底白字对话框（对话框原图乘近黑，不改原图）；
+  只有 hallway_chase 把“家丁”列进去，courtyard_01/03 的普通家丁照旧（2026-12-18 用户定）。
+  字体：project.godot 里写的 `gui/theme/default_font` 不是 Godot 4 的设置项（应为
+  `gui/theme/custom_font`），全局并未生效；hallway_chase 用 `resources/themes/game_font_theme.tres`
+  （default_font = 汇文明朝体）挂在 DialogueBox/Root、UI/EnergyPanel、UI/MsgPanel 上，测试会检查本关所有文字控件的字体。
+  河里首击通知 Director 通过 DialogueBox.show_subtitle() 在下黑边显示 5 秒丽娘独白，
+  不锁输入、不暂停、不遮挡能量条，重试和击杀时清除。匾额击杀走 `_play_plaque_kill()`：暂停世界，隐藏玩家和界面，
+  FrameBars 收拢，直接切到匾下；匾额自由落体，接触后随下降压低家丁，肩颈先弯、底座后摊开，
+  家丁消散后匾额落地，自动还原镜头和界面，发 `ghost_hurt_scene_finished`。
+  复位时 `_reset_kill_presentation()` 还原 crush 和匾额。匾额落地画面的绳子 = 贴图上部（到 500 行）
+  去掉匾身轮廓，右绳不再缺一截。
 - 拼贴摆放组件（`scripts/components/`，目前只有测试场景在用）：
   `collage_board.gd`（CollageBoard：一幕的「摆放阶段」——素材栏升起 → 鼠标拖
   `CollagePiece` 到 `CollageSlot` 吸附或在 `free_area` 里自由放下 → 全部摆好 →

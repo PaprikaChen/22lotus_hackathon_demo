@@ -6,7 +6,7 @@ extends CourtyardLevel
 ##   1. 教学段：向右走，用神之力依次过陷阱 A（周期落闸）与 B（断桥渡河）。
 ##      A 前讲解神之力并常驻按键提示；B 不讲，让玩家自己发现：河挡住去路，
 ##      平时只看得见水；开神之力水上出现可踩的石头，一口气过不去，要在中间
-##      的歇脚石上松手等能量回满——只有它上方的墙上有母亲刻下的记号。
+##      的倒梁上松手等能量回满。
 ##      落水只回 B 前；在岸边呆站
 ##      太久或落水两次才各提示一句；
 ##   2. 右端花窗触发家丁鬼魂，只能往左回跑（左端是锁死的门）；
@@ -33,7 +33,7 @@ extends CourtyardLevel
 ##
 ## 画面（2026-12-17）：墙、地面、栏杆、桩子换成正式美术（场景 Background/Art，
 ## 清单 assets/art/backgrounds/hallway_chase/hallway_chase_layout.json）。
-## 仍是灰盒的：匾额（代码画）、倒放环境的色块（先隐藏）、刻痕；无音频。
+## 仍是灰盒的：匾额（代码画）、倒放环境的色块（先隐藏）；无音频。
 ## 家丁（2026-12-18）：Ghost/Visual 是骨骼 boss（JiadingBoss.tscn，crawl_enabled 关、位置归
 ## ChaseGhost），碰撞 = 身体剪影多边形 BodyShape（body.png + hat.png 的 alpha 往里收 6px）
 ## + ChaseGhost 按 boss 掌心每帧摆的十个手部圆。
@@ -43,9 +43,14 @@ extends CourtyardLevel
 ## 组件引用刻意不标全局类名（新 class_name 对 headless 不可见，见 AGENTS.md）。
 
 signal run_reset ## 一次黑幕全复位完成（测试钩子）
+signal window_reached
+signal plaque_approached
+signal plaque_landed
+signal ghost_trapped_in_river
 signal chase_won ## 鬼魂死亡，追逐成功结束
 signal fainted ## 收尾黑屏完成，正切往下一关
 signal dream_fragment_taken ## 捡起匾额下的碎片（测试钩子）
+signal ghost_hurt_scene_finished ## 家丁受伤演出结束、世界恢复（测试钩子）
 
 enum Phase { TUTORIAL, CHASE, GHOST_DEAD }
 enum Restart { SPAWN, TRAP_B, CHASE_WINDOW }
@@ -67,7 +72,7 @@ const DreamExitScript := preload("res://scenes/levels/hallway_chase_dream_exit.g
 const PlaqueVisualScript := preload("res://scenes/levels/hallway_plaque_visual.gd")
 const RewindAmbienceScript := preload("res://scenes/levels/hallway_rewind_ambience.gd")
 const LineArtLayerScript := preload("res://scripts/components/dream_line_art_layer.gd")
-const ColourKeeperScript := preload("res://scripts/components/dream_colour_keeper.gd")
+const InkLayout := preload("res://scenes/levels/hallway_ink_layout.gd")
 const FlowerVisual := preload("res://scenes/levels/hallway_chase_flower.gd")
 const DreamGapMeter := preload("res://scripts/ui/dream_gap_meter.gd")
 const Route := preload("res://scenes/levels/hallway_chase_route.gd")
@@ -104,9 +109,11 @@ const FADE_HOLD_SECONDS: float = 0.25
 const FAINT_DELAY_SECONDS: float = 0.3
 const FAINT_FADE_OUT_SECONDS: float = 1.2
 
-# --- 神之力教学（文案均为占位，终稿归用户）---
-## 离陷阱 A 还有几旅行秒时开讲。
-const TRAP_A_INTRO_LEAD_SECONDS: float = 1.5
+# --- 首次操作教学 ---
+const LESSON_LOCK := &"hallway_lesson"
+## 实测从裂缝左沿前约 42px 起跳能越过花冠。
+const JUMP_LEAD: float = 42.0
+const PLAQUE_LEAD: float = 165.0
 ## 玩家越过 A 右缘多少像素才算“过了 A”。
 const PLAYER_CLEAR_MARGIN: float = 30.0
 ## 贴地倾斜在牌匾附近关掉、人物保持直立：牌匾左右各再留这么宽（2026-12-18 用户定）。
@@ -124,17 +131,16 @@ const TRAP_B_HINT_AFTER_DEATHS: int = 2
 const TRAP_B_BANK_HINT_SECONDS: float = 4.0
 ## 离岸边多近算“站在岸边”（px）。
 const TRAP_B_BANK_ZONE: float = 110.0
-const TRAP_A_INTRO := "前面的匾额起起落落，硬闯会被砸中。\n按住 Shift，就能借神之力让周围的时间停住——机关会原地定住。\n等匾额升起时按住，再从下面穿过去。\n松开后能量会回升，蓄了多少就能用多久。"
-const TRAP_A_KEY_HINT := "按住 Shift：神之力（匾额升起时按住，再穿过去）"
-const TRAP_B_BANK_HINT := "河水挡住了去路……用神之力看看？"
-const TRAP_B_HINT := "神之力撑不到对岸……墙上刻着记号的那块石头，好像不会沉下去。"
+const LessonHint := preload("res://scripts/ui/hallway_lesson_hint.gd")
+const TRAP_B_BANK_HINT := "水这样深……不知借着神之力，能否寻得一条路。"
+const TRAP_B_HINT := "只怕还未到对岸，便要力竭了……河中央那根倒梁上，倒像是能歇一歇。"
 const FADE_IN_SECONDS: float = 0.45
 ## 出生点离左端锁门的距离（px，不随速度缩放）。
 const SPAWN_MARGIN: float = 150.0
 ## 鬼魂蛰伏位在窗户右侧的偏移（px）。
 const GHOST_HOME_OFFSET: float = 60.0
-## 追逐重开点在窗户左侧的距离（px）。必须落在窗户触发区（半宽 60）之外。
-const CHASE_RETRY_OFFSET: float = 120.0
+## 首次、已看过花窗和失败重试共用起跑距离，避开家丁前伸的手臂。
+const WINDOW_ESCAPE_OFFSET: float = 360.0
 ## 河面高度（世界 y）= 全关最低处。与 courtyard 关卡的地脚一致，背景 648 高、
 ## 相机 fixed_y 324。其余地面跟美术走（Route）。
 const FLOOR_Y: float = 588.0
@@ -144,6 +150,21 @@ const STAND_LIFT: float = 28.0
 # --- 表现参数（手感终调归用户）---
 const CAM_CHASE_ZOOM: float = 0.88
 const PRESSURE_RANGE_SECONDS: float = 1.5
+const HIT_ZOOM: float = 0.70
+const HIT_SECONDS: float = 1.25
+## 拉远 / 收回各用多少秒（比受击本身慢，让玩家看清）。
+const HIT_ZOOM_IN_SECONDS: float = 0.7
+const HIT_ZOOM_OUT_SECONDS: float = 1.1
+## 跑得远时继续拉远，直到家丁进画面，但不小于这个倍率。
+const HIT_ZOOM_MIN: float = 0.56
+## 家丁离画面左右边缘至少留多少世界像素。
+const HIT_FRAME_MARGIN: float = 150.0
+const HURT_CAMERA_FOCUS := Vector2(-45.0, -190.0)
+const KILL_FRAME_HEIGHT: float = 590.0
+const PLAQUE_KILL_HANG_SECONDS: float = 0.42
+const PLAQUE_KILL_OVERLAP: float = 18.0
+## 家丁头顶最高处相对原点的横向位置（原画朝向；BodyShape 最高点附近）。
+const BOSS_HEAD_X: float = -40.0
 const VIGNETTE_MAX_ALPHA: float = 0.55
 const DOOR_COLOR_LOCKED := Color(0.3, 0.18, 0.14, 1.0)
 const DOOR_COLOR_OPEN := Color(0.36, 0.52, 0.3, 1.0)
@@ -156,8 +177,9 @@ const WINDOW_COLOR_DARK := Color(0.12, 0.1, 0.17, 1.0)
 @export_range(0.2, 5.0, 0.1) var trap_a_width_seconds: float = 1.0
 
 @export_group("Tutorial")
-## 控制匾额讲解、按键提示和渡河提示。是否过了 A 仍用于失败重开。
+@export var jump_tutorial_enabled: bool = true
 @export var dream_gap_tutorial_enabled: bool = true
+@export var river_hints_enabled: bool = false
 
 ## 每次换阶段都同步玩家的追逐模式：只有 CHASE 时能跳、播跑步 / 侧身待机；
 ## 被抓重开（回 TUTORIAL 再由窗前触发）与家丁死后都自动关掉。
@@ -177,15 +199,27 @@ var _deny_tween: Tween = null
 var _dream_exit: Node2D = null
 var _ambience: Node2D = null
 var _plaque: Node2D = null
-var _tutorial_hint: Label = null
-## 对话框开着时屏幕下方的“按空格继续 1/4”：共用对话框的翻页提示太小，
-## 玩家在匾额教学处以为按键失灵（2026-12-15）。只在本关加，不改共用对话框。
-var _advance_hint: Label = null
-var _dialogue_lines: PackedStringArray = PackedStringArray()
-var _advance_pulse: float = 0.0
+var _tutorial_hint: LessonHint
+var _hit_left: float = 0.0
+## 受击拉远的进度 0..1（家丁真正落水 / 被砸中才开始）；_base_zoom 是不含拉远的追逐倍率。
+var _hit_reveal: float = 0.0
+var _base_zoom: float = 1.0
+var _hurt_cry := AudioStreamPlayer.new()
+@onready var _art: Node2D = $Background/Art
+@onready var _art_tint: Color = _art.modulate
+@onready var _bars: FrameBars = $FrameBars
+@onready var _normal_height: float = _bars.gameplay_height
+var _hurt_scene_active: bool = false
+var _paused_before_kill: bool = false
+## 最近一次计数的命中来自哪个陷阱：击毙那一下是匾额时走匾额击杀演出。
+var _last_hit_trap: Node = null
 ## 教学进度：讲解只放一次（整关有效）；是否已过 A 决定教学段失败的落点。
+var _lesson_action: StringName = &""
+var _jump_intro_shown: bool = false
 var _trap_a_intro_shown: bool = false
 var _passed_trap_a: bool = false
+var _energy_intro_shown: bool = false
+var _energy_hint_left: float = 0.0
 var _trap_b_deaths: int = 0
 var _trap_b_hint_shown: bool = false
 var _trap_b_bank_time: float = 0.0
@@ -248,10 +282,12 @@ func _ready() -> void:
 	_wire()
 	_build_vignette()
 	_build_tutorial_hint()
-	_build_advance_hint()
 	_msg_panel.visible = false # 没有消息时不留一块空黑条
 	_build_dream_exit()
 	_build_rewind_presentation()
+	_hurt_cry.stream = _make_hurt_cry()
+	_hurt_cry.volume_db = -7.0
+	add_child(_hurt_cry)
 	_flower_hazard.body_entered.connect(_on_flower_touched)
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
@@ -278,7 +314,7 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_pressure(delta)
 	_update_tutorial(delta)
-	_update_advance_hint(delta)
+	_energy_panel.visible = not _dialogue.is_showing() or _dialogue.is_subtitle_active()
 	_energy_panel.set_energy(WorldTimeManager.get_energy_ratio(), WorldTimeManager.is_slow_time_active())
 
 
@@ -475,8 +511,35 @@ func _update_camera(delta: float) -> void:
 	var target_zoom := 1.0
 	if _phase == Phase.CHASE and not _ghost.is_dormant() and not _ghost.is_dead():
 		target_zoom = CAM_CHASE_ZOOM
-	var z := lerpf(_camera.zoom.x, target_zoom, minf(delta * 3.0, 1.0))
+	_base_zoom = lerpf(_base_zoom, target_zoom, minf(delta * 3.0, 1.0))
+	var was_revealing := _hit_reveal > 0.0
+	var reveal_wanted := _hit_left > 0.0
+	if reveal_wanted:
+		_hit_reveal = move_toward(_hit_reveal, 1.0, delta / HIT_ZOOM_IN_SECONDS)
+	else:
+		_hit_reveal = move_toward(_hit_reveal, 0.0, delta / HIT_ZOOM_OUT_SECONDS)
+	var z := _base_zoom
+	if _hit_reveal > 0.0:
+		var far := clampf(minf(HIT_ZOOM, _zoom_to_frame_ghost()), HIT_ZOOM_MIN, HIT_ZOOM)
+		z = lerpf(_base_zoom, far, smoothstep(0.0, 1.0, _hit_reveal))
+		# 同步收边，避免拉远时露出长卷上下边缘。
+		_bars.gameplay_height = _normal_height * minf(z / CAM_CHASE_ZOOM, 1.0)
+	elif was_revealing:
+		_bars.gameplay_height = _normal_height
+	if _hit_left > 0.0:
+		_hit_left = maxf(0.0, _hit_left - delta)
+		var elapsed := HIT_SECONDS - _hit_left
+		var pulse := smoothstep(0.0, 0.06, elapsed) * (1.0 - smoothstep(0.06, 0.44, elapsed))
+		_art.modulate = _art_tint.lerp(_art_tint * Color(0.82, 0.52, 0.52), pulse)
+		if _hit_left == 0.0:
+			_ghost.get_node("Visual").end_hurt()
 	_camera.zoom = Vector2(z, z)
+
+
+## 以丽娘为中心时，能把家丁装进画面的最大倍率。
+func _zoom_to_frame_ghost() -> float:
+	var dx := absf(_ghost.global_position.x - _camera.get_screen_center_position().x)
+	return get_viewport_rect().size.x * 0.5 / (dx + HIT_FRAME_MARGIN)
 
 
 ## 近身压迫：暗角渐强 + 心跳脉动，能量面板同步搏动（支点在右缘）。
@@ -498,28 +561,97 @@ func _update_pressure(delta: float) -> void:
 		_energy_panel.scale = Vector2.ONE
 
 
-## 反杀成功后走到打开的左门即报完成（一次性）。出口去向由叙事定，暂不切场景。
-## 神之力教学。陷阱 A：走近时用对话框讲效果和用法，之后常驻按键提示，
-## 直到穿过 A。陷阱 B（河）不讲，留给玩家自己发现：河本身挡路不杀人，
-## 在岸边呆站够久才轻轻提示一句；落水只回 B 前，落水够次数再提示歇脚石。
+## 在玩家物理帧前检查，避免低帧率时一步跨过起跳点。空中不强行打断。
+func _physics_process(_delta: float) -> void:
+	if _phase != Phase.TUTORIAL or _is_resetting or _passed_trap_a or get_tree().paused:
+		return
+	if _player.is_input_locked() or not _player.is_on_floor() or _player.velocity.x <= 0.0:
+		return
+	var x: float = _player.global_position.x
+	var lip: float = Route.GROUND_0[-1].x
+	if jump_tutorial_enabled and not _jump_intro_shown and x >= lip - JUMP_LEAD and x < lip:
+		if not Input.is_action_pressed(&"jump"):
+			_jump_intro_shown = true
+			_begin_lesson(&"jump")
+	elif dream_gap_tutorial_enabled and not _trap_a_intro_shown and x >= _a_left - PLAQUE_LEAD and x < _a_left:
+		if WorldTimeManager.can_request_slow_time() and not Input.is_action_pressed(&"slow_time"):
+			_trap_a_intro_shown = true
+			plaque_approached.emit()
+
+
+func start_power_lesson() -> void:
+	# 上升到八成时定格，保留神之力渐停所需的时间。
+	_trap_a.set_cycle_time((_trap_a.safe_duration - _trap_a.telegraph_duration) * 0.6)
+	_shake.stop()
+	# 对白期间已按住 Shift 时，能力组件已记下按键，直接兑现这次施法。
+	if Input.is_action_pressed(&"slow_time"):
+		_player.get_node("DreamGapAbility").toggle()
+	else:
+		_begin_lesson(&"slow_time")
+
+
+func _begin_lesson(action: StringName) -> void:
+	_lesson_action = action
+	var target := _player.get_global_transform_with_canvas().origin
+	if action == &"slow_time":
+		target = _trap_a.get_global_transform_with_canvas().origin
+		_energy_panel.hide()
+	_tutorial_hint.focus(action, target)
+	_player.lock_input(LESSON_LOCK)
+	get_tree().paused = true
+	get_tree().physics_frame.connect(_poll_lesson)
+
+
+## 暂停时仍能读按住状态。先解锁，同一拍让 Player / DreamGapAbility 自己处理按键。
+func _poll_lesson() -> void:
+	if not Input.is_action_pressed(_lesson_action):
+		return
+	if _lesson_action == &"jump" and Input.get_axis(&"move_left", &"move_right") <= 0.0:
+		return
+	_end_lesson()
+
+
+func _end_lesson() -> void:
+	get_tree().physics_frame.disconnect(_poll_lesson)
+	_player.unlock_input(LESSON_LOCK)
+	_tutorial_hint.remind("")
+	_lesson_action = &""
+	get_tree().paused = false
+
+
 func _update_tutorial(delta: float) -> void:
 	if _phase != Phase.TUTORIAL or _is_resetting:
-		_tutorial_hint.visible = false
+		_energy_hint_left = 0.0
+		_tutorial_hint.remind("")
 		return
 	var x: float = _player.global_position.x
 	if not _passed_trap_a and x > _a_right + PLAYER_CLEAR_MARGIN:
 		_passed_trap_a = true
-	if not dream_gap_tutorial_enabled:
-		_tutorial_hint.visible = false
-		return
-	var intro_from: float = _a_left - TRAP_A_INTRO_LEAD_SECONDS * _player.move_speed
-	if not _trap_a_intro_shown and x >= intro_from and x < _a_left:
-		_trap_a_intro_shown = true
-		_show_text(TRAP_A_INTRO)
+		# 完成穿越后才讲蓄力。松开后留一段时间看真实的回充，不暂停世界。
+		if dream_gap_tutorial_enabled and not _energy_intro_shown and _trap_a_intro_shown:
+			_energy_intro_shown = true
+			_energy_hint_left = 2.8
 	var dialogue_open: bool = _dialogue != null and _dialogue.is_showing()
-	_tutorial_hint.visible = _trap_a_intro_shown and not _passed_trap_a \
-		and not dialogue_open
-	_update_bank_hint(x, delta, dialogue_open)
+	var prompt := ""
+	if not dialogue_open and not _player.is_input_locked():
+		var lip: float = Route.GROUND_0[-1].x
+		if _jump_intro_shown and x >= lip - 160.0 and x < lip and _player.is_on_floor():
+			prompt = "向右跑，在裂隙边按空格起跳"
+		elif _trap_a_intro_shown and not _passed_trap_a and x >= _a_left - PLAQUE_LEAD - 40.0:
+			if WorldTimeManager.is_slow_time_active():
+				prompt = "按住 Shift，向右穿过匾额" if not _trap_a.is_dangerous() else "松开 Shift，等匾额再次升起"
+			else:
+				prompt = "匾额开始升起时，按住 Shift"
+	if _energy_hint_left > 0.0 and not dialogue_open and x > _a_right and x < _b_left - TRAP_B_BANK_ZONE:
+		var using_power := WorldTimeManager.is_slow_time_active()
+		_tutorial_hint.guide_energy(_energy_panel, using_power)
+		if not using_power:
+			_energy_hint_left = maxf(0.0, _energy_hint_left - delta)
+	else:
+		_energy_hint_left = 0.0
+		_tutorial_hint.remind(prompt)
+	if river_hints_enabled:
+		_update_bank_hint(x, delta, dialogue_open)
 
 
 ## 在河岸边被挡住、还没想到用神之力：累计呆站够久提示一句（整关一次）。
@@ -536,59 +668,10 @@ func _update_bank_hint(x: float, delta: float, dialogue_open: bool) -> void:
 
 
 func _build_tutorial_hint() -> void:
-	_tutorial_hint = Label.new()
-	_tutorial_hint.text = TRAP_A_KEY_HINT
-	_tutorial_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tutorial_hint.modulate = Color(1.0, 0.94, 0.7, 0.9)
-	_tutorial_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tutorial_hint.visible = false
-	_ui_layer.add_child(_tutorial_hint)
-	_tutorial_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_tutorial_hint.offset_left = -360.0
-	_tutorial_hint.offset_right = 360.0
-	_tutorial_hint.offset_top = 112.0
-	_tutorial_hint.offset_bottom = 146.0
-
-
-func _build_advance_hint() -> void:
-	_advance_hint = Label.new()
-	_advance_hint.name = "AdvanceHint"
-	_advance_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_advance_hint.add_theme_font_size_override(&"font_size", 22)
-	_advance_hint.add_theme_color_override(&"font_color", Color(1.0, 0.9, 0.55))
-	_advance_hint.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
-	_advance_hint.add_theme_constant_override(&"outline_size", 6)
-	_advance_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_advance_hint.visible = false
-	_ui_layer.add_child(_advance_hint)
-	_advance_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_advance_hint.offset_left = -300.0
-	_advance_hint.offset_right = 300.0
-	_advance_hint.offset_top = -200.0
-	_advance_hint.offset_bottom = -168.0
-
-
-## 记下这段话有几行，提示里显示“第几行 / 共几行”。
-func _show_text(text: String) -> void:
-	_dialogue_lines = PackedStringArray()
-	for line in text.split("\n"):
-		if not line.strip_edges().is_empty():
-			_dialogue_lines.append(line)
-	super._show_text(text)
-
-
-func _update_advance_hint(delta: float) -> void:
-	var open: bool = _dialogue != null and _dialogue.is_showing() and not _is_resetting
-	_advance_hint.visible = open
-	if not open:
-		_advance_pulse = 0.0
-		return
-	_advance_pulse += delta
-	var index := _dialogue_lines.find(_dialogue.get_current_text())
-	var count := _dialogue_lines.size()
-	var tail := "　%d / %d" % [index + 1, count] if count > 1 and index >= 0 else ""
-	_advance_hint.text = "按 空格 继续" + tail
-	_advance_hint.modulate.a = 0.65 + 0.35 * sin(_advance_pulse * 4.0)
+	_tutorial_hint = LessonHint.new()
+	_tutorial_hint.name = "ActionHint"
+	$FrameBars.add_child(_tutorial_hint)
+	_tutorial_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## 代码生成的径向暗角（黑边、中心透明），初始全透明。
@@ -649,6 +732,7 @@ func _on_ability_denied() -> void:
 ## 匾额砸到地面：玩家附近（1.5 旅行秒内）震得明显些；匾额还在画面里时整个场景
 ## 微微一震；离得更远就不震（周期 2 秒一次，满关都震会很吵）。
 func _on_gate_slammed() -> void:
+	plaque_landed.emit()
 	var dist := absf(_player.global_position.x - _trap_a.global_position.x)
 	var half_view := get_viewport_rect().size.x * 0.5 / maxf(_camera.zoom.x, 0.01)
 	if dist < _player.move_speed * 1.5:
@@ -664,22 +748,36 @@ func _on_ghost_passed_safely(_ghost_node) -> void:
 func _on_window_entered(body: Node2D) -> void:
 	if not (body is Player) or _phase != Phase.TUTORIAL or _is_resetting:
 		return
-	_start_chase()
+	window_reached.emit()
 
 
-func _start_chase() -> void:
+func _chase_start_point() -> Vector2:
+	var x := _window_x - WINDOW_ESCAPE_OFFSET
+	return Vector2(x, get_floor_y_at(x))
+
+
+func start_window_chase(transformed: bool = false) -> void:
+	if _phase == Phase.TUTORIAL and not _is_resetting:
+		_player.global_position = _chase_start_point()
+		_start_chase(transformed)
+
+
+func _start_chase(transformed: bool = false) -> void:
+	_player.velocity = Vector2.ZERO
+	_player.face(-1)
 	_phase = Phase.CHASE
 	# 遇到家丁之后整幅画面从胭脂雾渐变成青绿梦境，之后不再变回（2026-12-18 用户定）。
 	if _sky.get_mood() != _sky.MOOD_DREAD:
 		_sky.set_mood(_sky.MOOD_DREAD)
 	_chase_time = 0.0
-	_ghost.activate()
+	_ghost.activate(transformed)
 	if _window_tween != null:
 		_window_tween.kill()
 	_window_tween = create_tween()
 	_window_tween.tween_property(_window_visual, "color", WINDOW_COLOR_DARK, 0.4)
-	_shake.shake(7.0, 0.35)
-	_show("家丁的鬼魂从窗户里冒了出来——快往回跑！")
+	if not transformed:
+		_shake.shake(7.0, 0.35)
+	_msg_panel.hide()
 
 
 ## 家丁死后陷阱不再伤人：赢下的追逐不能因为回头踩闸被整关复位。
@@ -711,6 +809,7 @@ func _on_trap_ghost_hit(ghost, trap) -> void:
 	if _counted_hits.has(trap) or _is_resetting:
 		return
 	_counted_hits[trap] = true
+	_last_hit_trap = trap
 	# 陷阱可以带自己的硬直时长（河里更久：玩家要在歇脚石上回能量）。
 	var stun: float = -1.0
 	if "ghost_stun_seconds" in trap:
@@ -718,15 +817,62 @@ func _on_trap_ghost_hit(ghost, trap) -> void:
 	ghost.take_trap_hit(stun)
 
 
-func _on_ghost_wounded(remaining_hp: int) -> void:
-	_shake.shake(9.0, 0.3)
-	_show("家丁被陷阱击中，还剩 %d 条命——引去另一个陷阱！" % remaining_hp)
+## 家丁硬直期间仍以丽娘为中心，受击表现用正常游戏时间。
+func _on_ghost_wounded(_remaining_hp: int) -> void:
+	_ghost.get_node("Visual").play_hurt()
+	_hit_left = HIT_SECONDS
+	_shake.shake(5.0, 0.18)
+	_hurt_cry.play()
+	if _last_hit_trap == _trap_b:
+		ghost_trapped_in_river.emit()
+
+
+func _clear_hit_feedback() -> void:
+	_dialogue.clear_subtitle()
+	_hurt_cry.stop()
+	if _hit_left > 0.0:
+		_hit_left = 0.0
+		_art.modulate = _art_tint
+		_bars.gameplay_height = _normal_height
+		_camera.zoom = Vector2.ONE * CAM_CHASE_ZOOM
+		_ghost.get_node("Visual").end_hurt()
+	if _hit_reveal > 0.0:
+		_hit_reveal = 0.0
+		_bars.gameplay_height = _normal_height
+		_camera.zoom = Vector2.ONE * _base_zoom
+
+
+## 临时家丁嘶叫：失谐双声、下滑颤音与短回声。进关合成一次。
+func _make_hurt_cry() -> AudioStreamWAV:
+	const RATE := 22050
+	var sound := AudioStreamWAV.new()
+	sound.mix_rate = RATE
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	var pcm := PackedByteArray()
+	pcm.resize(RATE * 2)
+	var phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	var delay := int(RATE * 0.135)
+	for i in RATE:
+		var t := float(i) / RATE
+		var hz := 95.0 + 230.0 * exp(-3.2 * t) + 12.0 * sin(53.0 * t)
+		phase += TAU * hz / RATE
+		var voice := sin(phase + 1.4 * sin(phase * 2.0)) + 0.65 * sin(phase * 0.49)
+		voice += 0.22 * sin(phase * 4.06) + rng.randf_range(-0.1, 0.1)
+		var amp := smoothstep(0.0, 0.018, t) * (1.0 - smoothstep(0.09, 0.78, t))
+		var sample := 0.62 * tanh(voice * 1.5) * amp
+		if i >= delay:
+			sample += 0.28 * pcm.decode_s16((i - delay) * 2) / 32768.0
+		pcm.encode_s16(i * 2, int(sample * 32767.0 * (1.0 - smoothstep(0.92, 1.0, t))))
+	sound.data = pcm
+	return sound
 
 
 func _on_ghost_died() -> void:
 	StoryFlagManager.set_flag(FLAG_GHOST_DEFEATED)
 	_phase = Phase.GHOST_DEAD
-	_shake.shake(14.0, 0.5)
+	_clear_hit_feedback()
 	# 左门不开（决策 28）：左边没有出口，只能往右走回匾额下。
 	_dismiss_traps()
 	_ambience.stop_loop()
@@ -736,7 +882,147 @@ func _on_ghost_died() -> void:
 	_dream_exit.place.call_deferred(Vector2(frag.x, get_floor_y_at(frag.x)), get_floor_y_at(shadow_x))
 	chase_won.emit()
 	# 用时与被抓次数是调节奏的标尺（目标 20–40s），留在消息里。
-	_show("家丁被陷阱击毙。（追逐用时 %.1fs，被抓 %d 次）" % [_chase_time, _caught_count])
+	print("[LEVEL:hallway_chase] 追逐用时 %.1fs，被抓 %d 次" % [_chase_time, _caught_count])
+	if _last_hit_trap == _trap_a:
+		_play_plaque_kill()
+
+
+func is_ghost_hurt_scene_active() -> bool:
+	return _hurt_scene_active
+
+
+## 硬切到匾下，只恢复演出前可见的层。
+func _play_plaque_kill() -> void:
+	_hurt_scene_active = true
+	var tree := get_tree()
+	_paused_before_kill = tree.paused
+	tree.paused = true
+	_shake.stop()
+	var boss: Node2D = _ghost.get_node("Visual")
+	var old_mode := boss.process_mode
+	boss.process_mode = Node.PROCESS_MODE_ALWAYS
+	var bars: FrameBars = $FrameBars
+	var old_height := bars.gameplay_height
+	var old_zoom := _camera.zoom
+	var hidden_items: Array[CanvasItem] = []
+	for item: CanvasItem in [_player, $Background/Art/Near/NearVines, $Background/Art/FrontText]:
+		if item.visible:
+			hidden_items.append(item)
+			item.hide()
+	var hidden_layers: Array[CanvasLayer] = []
+	for child in get_children():
+		if child is CanvasLayer and child != bars and child.visible:
+			hidden_layers.append(child)
+			child.hide()
+	_place_ghost_at(_plaque_kill_target_x())
+	_plaque.scripted_lift = 1.0
+	_camera.zoom = Vector2.ONE
+	_camera.force_update_scroll()
+	var focus: Vector2 = _trap_a.global_position - Vector2(0.0, 264.0)
+	_camera.offset = focus - _camera.get_screen_center_position()
+	_camera.force_update_scroll()
+	var closing := _real_tween()
+	closing.tween_property(bars, "gameplay_height", KILL_FRAME_HEIGHT, 0.22).set_trans(Tween.TRANS_SINE)
+	var rest_lift := await _plaque_kill_slam(boss)
+	await tree.create_timer(0.38, true).timeout
+	await _plaque_kill_finish(rest_lift)
+	var reopen := _real_tween()
+	reopen.tween_property(bars, "gameplay_height", old_height, 0.2).set_trans(Tween.TRANS_SINE)
+	await reopen.finished
+	boss.call(&"end_hurt")
+	boss.process_mode = old_mode
+	_camera.offset = Vector2.ZERO
+	_camera.zoom = old_zoom
+	_camera.force_update_scroll()
+	for item in hidden_items:
+		item.show()
+	for layer in hidden_layers:
+		layer.show()
+	tree.paused = _paused_before_kill
+	_hurt_scene_active = false
+	ghost_hurt_scene_finished.emit()
+
+
+## 暂停时也走的 tween（演出全程世界是暂停的）。
+func _real_tween() -> Tween:
+	return create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+
+
+## 家丁身体中心对准匾额中线时，家丁原点的 x。
+func _plaque_kill_target_x() -> float:
+	return _trap_a.global_position.x - HURT_CAMERA_FOCUS.x * _ghost.get_facing()
+
+
+func _place_ghost_at(x: float) -> void:
+	_ghost.global_position = Vector2(x, get_floor_y_at(x))
+
+
+## 悬停后加速下落，头顶接触后按匾额的实际位移压低身体。
+func _plaque_kill_slam(boss: Node2D) -> float:
+	var tree := get_tree()
+	_plaque.scripted_jitter = PlaqueVisualScript.TELEGRAPH_JITTER
+	await tree.create_timer(PLAQUE_KILL_HANG_SECONDS, true).timeout
+	_plaque.scripted_jitter = 0.0
+	# 高度都按“离陷阱 A 地面多高”（世界像素）算。
+	var facing: float = _ghost.get_facing()
+	var ground_y: float = _trap_a.global_position.y
+	var origin_h: float = ground_y - _ghost.global_position.y
+	var body_top: float = _boss_top_height()
+	var squash_y: float = float(boss.get(&"crush_squash_y"))
+	var under: float = _plaque.get_bottom_height_at(_ghost.global_position.x + BOSS_HEAD_X * facing)
+	var hang: float = _plaque.get_hang_height()
+	var h_contact: float = minf(origin_h + body_top - under, hang)
+	var h_final: float = maxf(origin_h + body_top * (1.0 - squash_y) - under - PLAQUE_KILL_OVERLAP, 0.0)
+	var rest_lift: float = h_final / maxf(hang, 1.0)
+	# 自由落体：离地比例 = 1 − u²，u 随时间匀速；落到 rest_lift 时 u = √(1 − rest_lift)。
+	var u_end := sqrt(maxf(1.0 - rest_lift, 0.0))
+	var fall := _real_tween()
+	fall.tween_method(func(u: float) -> void:
+		var lift := 1.0 - u * u
+		_plaque.scripted_lift = lift
+		var h := lift * hang
+		boss.set(&"crush", clampf((h_contact - h) / maxf(h_contact - h_final, 1.0), 0.0, 1.0)),
+		0.0, u_end, PlaqueVisualScript.FALL_SECONDS * u_end)
+	await fall.finished
+	# 重物留在原位，仅作短促的衰减震动。
+	boss.call(&"play_hurt")
+	_plaque.scripted_jitter = PlaqueVisualScript.SHUDDER_JITTER
+	var hit := _real_tween()
+	hit.tween_property(_plaque, "scripted_jitter", 0.0, PlaqueVisualScript.SHUDDER_SECONDS)
+	return rest_lift
+
+
+## 家丁淡去后，匾额失去支撑落地。
+func _plaque_kill_finish(rest_lift: float) -> void:
+	var drop_seconds := PlaqueVisualScript.FALL_SECONDS * sqrt(maxf(rest_lift, 0.0))
+	var fin := _real_tween().set_parallel()
+	fin.tween_property(_ghost, "modulate:a", 0.0, 0.5)
+	fin.tween_property(_plaque, "scripted_lift", 0.0, drop_seconds).set_delay(0.32) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await fin.finished
+	_plaque.scripted_lift = -1.0
+	_plaque.scripted_jitter = 0.0
+
+
+## 家丁头顶离原点多高（世界像素），取身体碰撞多边形的最高点。
+func _boss_top_height() -> float:
+	var shape := _ghost.get_node_or_null("BodyShape") as CollisionPolygon2D
+	if shape == null:
+		return 360.0
+	var top := 0.0
+	for v in shape.polygon:
+		top = maxf(top, -v.y)
+	return top
+
+
+## 复位时把演出改过的东西还原：家丁不压扁、匾额回到按相位画。
+func _reset_kill_presentation() -> void:
+	var boss: Node2D = _ghost.get_node_or_null("Visual")
+	if boss != null and &"crush" in boss:
+		boss.set(&"crush", 0.0)
+	if _plaque != null:
+		_plaque.scripted_lift = -1.0
+		_plaque.scripted_jitter = 0.0
 
 
 # --- 倒放循环与线稿世界（HALLWAY_CHASE_DESIGN §12，灰盒）-------------------------
@@ -773,20 +1059,9 @@ func _build_rewind_presentation() -> void:
 	line_art.name = "LineArtLayer"
 	line_art.layer = _ui_layer.layer
 	line_art.ramp_seconds = DREAMGAP_RAMP_SECONDS
+	line_art.setup(_player, _art, _trap_b, _plaque, PlaqueVisualScript.PLAQUE_TEX, InkLayout.MAP)
 	add_child(line_art)
 	move_child(line_art, _ui_layer.get_index())
-	# 丽娘在线稿世界里保持彩色（2026-12-15 用户定）：线稿层之上盖一个彩色副本。
-	var keeper := ColourKeeperScript.new()
-	keeper.name = "ColourKeeper"
-	keeper.layer = _ui_layer.layer
-	var foreground: Array[Sprite2D] = [
-		$Background/Art/Main/MainBuddhaPit,
-		$Background/Art/Near/NearRockPath,
-	]
-	keeper.setup(_player.get_node("PlayerVisual/Sprite") as AnimatedSprite2D,
-		line_art.get_amount, foreground)
-	add_child(keeper)
-	move_child(keeper, _ui_layer.get_index())
 
 
 # --- 收尾：捡碎片离场 -------------------------------------------------------------
@@ -855,6 +1130,7 @@ func _begin_reset(restart: Restart, flower_hit: bool = false) -> void:
 	if _is_resetting:
 		return
 	_is_resetting = true
+	_clear_hit_feedback()
 	_do_full_reset(restart, flower_hit)
 
 
@@ -870,7 +1146,8 @@ func _do_full_reset(restart: Restart, flower_hit: bool) -> void:
 	var restart_position := get_default_spawn_position()
 	match restart:
 		Restart.CHASE_WINDOW:
-			restart_position = _stand_point(_window_x - CHASE_RETRY_OFFSET)
+			restart_position = _chase_start_point()
+			_player.face(-1) # 淡入时就面向逃跑方向。
 		Restart.TRAP_B:
 			restart_position = _stand_point(
 				_b_left - TRAP_B_CHECKPOINT_LEAD_SECONDS * _player.move_speed)
@@ -892,7 +1169,7 @@ func _do_full_reset(restart: Restart, flower_hit: bool) -> void:
 	# 鬼魂要等玩家重获控制才开始前摇，黑幕不能吃掉起跑头程。
 	if retry_chase:
 		_start_chase()
-	elif dream_gap_tutorial_enabled and restart == Restart.TRAP_B \
+	elif river_hints_enabled and restart == Restart.TRAP_B \
 			and _trap_b_deaths >= TRAP_B_HINT_AFTER_DEATHS \
 			and not _trap_b_hint_shown:
 		_trap_b_hint_shown = true
@@ -906,6 +1183,7 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_player.velocity = Vector2.ZERO
 	_player.set_spawn_point(_player.global_position)
 	_ghost.reset_ghost()
+	_reset_kill_presentation()
 	_trap_a.reset_trap()
 	_trap_b.reset_trap()
 	_counted_hits.clear()
@@ -938,6 +1216,10 @@ func _restore_traps() -> void:
 
 
 func _exit_tree() -> void:
+	if _lesson_action != &"":
+		_end_lesson()
+	if _hurt_scene_active:
+		get_tree().paused = _paused_before_kill
 	# 黑幕中途卸载场景时把锁还掉（LevelBase 进关也会兜底清理）。
 	if _is_resetting and _player != null:
 		_player.unlock_input(LOCK_SOURCE)
