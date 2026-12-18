@@ -1,0 +1,655 @@
+@tool
+extends Node2D
+## 家丁 boss 的骨骼表现层（2026-12-17，第一阶段）。
+##
+## 读 PSD 导出的图层（jiading_boss_layout.json）和骨骼配置（jiading_boss_rig.json，
+## PSD 画布像素坐标），运行时生成 Skeleton2D + Bone2D，每个图层一个贴图网格
+## Polygon2D（按格子切、只留有像素的格子），网格点权重按到骨头的距离算。
+## 生成的节点是内部子节点，不存进场景；改骨骼就改 rig json。
+##
+## 动作全是程序驱动（WorldTimeManager 的缩放时间，神之力下跟着变慢）：
+##   蠕动：一涌一停地往左挪，涌的时候上身前倾、底座压扁；
+##   手臂：每节骨头按正弦摆，相位从肩往手腕依次滞后（波往外传），各条手臂
+##         相位按黄金角错开、频率略有不同，同一帧方向都不一样；
+##   肿块：每个鼓包一根骨头，小幅胀缩。眼睛、帽子和身体绑同一组骨头，跟着鼓。
+## 原点 = 底座贴地的那一点（rig json 的 ground_point）。
+
+const LAYOUT_PATH := "res://assets/art/sprites/jiading_boss/jiading_boss_layout.json"
+const RIG_PATH := "res://scenes/enemies/jiading_boss/jiading_boss_rig.json"
+const TEX_DIR := "res://assets/art/sprites/jiading_boss/"
+## 网格格子边长（PSD 像素）：手臂细、要弯得顺，格子小一些。
+const ARM_CELL: int = 36
+const BODY_CELL: int = 56
+const GOLDEN_ANGLE: float = 2.39996
+## 底座以下（PSD y）完全跟底座走，往上这段距离内和脖子过渡。
+const BASE_BLEND_FROM: float = 2380.0
+const BASE_BLEND_TO: float = 2500.0
+const TRUNK_SIGMA: float = 420.0
+
+## PSD 原尺寸 → 游戏里的缩放（3345px 高 × 0.17 ≈ 570px，玩家约 222px）。
+@export var display_scale: float = 0.17:
+	set(value):
+		display_scale = value
+		_apply_scale()
+@export var playing: bool = true
+## 自己往左挪（测试房间用；接进关卡后由 AI 决定要不要开）。
+@export var crawl_enabled: bool = true
+## 关掉自动睁闭眼时，两组眼睛都按这个来。
+@export var eyes_closed: bool = false:
+	set(value):
+		eyes_closed = value
+		_apply_eyes()
+
+@export_group("蠕动")
+## 一涌一停的周期（秒）。
+@export var crawl_period: float = 1.4
+## 平均往左的速度（世界 px/s）。
+@export var crawl_speed: float = 70.0
+## 0 = 匀速，1 = 两次涌动之间完全停住。
+@export_range(0.0, 1.0) var crawl_surge: float = 0.8
+## 涌的时候上身往左前倾的角度。
+@export var lean_degrees: float = 6.0
+## 底座压扁拉伸的幅度。
+@export var base_squash: float = 0.09
+
+@export_group("手臂")
+@export var arm_period: float = 1.7
+## 各条手臂周期的随机差异（±比例）。
+@export var arm_period_jitter: float = 0.18
+## 肩部 / 手腕那一节的摆幅（度），中间按节数插值；角度沿骨链累加。
+@export var arm_root_degrees: float = 2.5
+@export var arm_tip_degrees: float = 8.0
+## 相邻两节的相位滞后（弧度），越大越像波从肩往外甩。
+@export var arm_wave_lag: float = 0.65
+## 身体往前涌时手臂一起往前扒的角度。
+@export var arm_crawl_degrees: float = 3.0
+## rig json 里 elbow 摆幅的倍率（最上面那条胳膊的肘部上下弯）。
+@export var elbow_scale: float = 1.0
+
+@export_group("眼睛")
+## 两组眼睛各自睁闭：每段睁着 / 闭着的时长在范围里随机取（两组种子不同），
+## 所以都睁、都闭、一组睁一组闭会不规则地交替出现。种子固定，每次播放一样。
+@export var blink_enabled: bool = true:
+	set(value):
+		blink_enabled = value
+		_apply_eyes()
+## 每段睁着的秒数范围（最短、最长）。
+@export var eye_open_range := Vector2(0.5, 1.8):
+	set(value):
+		eye_open_range = value
+		_reset_eye_marks()
+## 每段闭着的秒数范围（最短、最长）。
+@export var eye_closed_range := Vector2(0.45, 1.3):
+	set(value):
+		eye_closed_range = value
+		_reset_eye_marks()
+@export var eye_seed: int = 22:
+	set(value):
+		eye_seed = value
+		_reset_eye_marks()
+## 闭眼时停在半睁那一帧的秒数（慢慢合上）。
+@export var eye_close_half_seconds: float = 0.2
+## 睁眼时停在半睁那一帧的秒数（一下睁开）。
+@export var eye_open_half_seconds: float = 0.05
+
+@export_group("往前够")
+## 偶尔往行进方向（左）够一下的手臂（rig json 里 arms 的下标）。
+@export var reach_arms: PackedInt32Array = PackedInt32Array([1, 4, 7, 9]):
+	set(value):
+		reach_arms = value
+		_reset_reach_marks()
+## 两次够之间隔多少秒（最短、最长，随机取）。
+@export var reach_interval := Vector2(2.5, 6.0):
+	set(value):
+		reach_interval = value
+		_reset_reach_marks()
+## 一次够的全过程秒数（伸出 → 停一下 → 收回）。
+@export var reach_seconds: float = 1.3
+## 够的时候整条手臂拉长的比例（手掌不拉长）。
+@export var reach_stretch: float = 0.3
+## 够的时候手臂朝正左方转过去的比例（0 = 不转，1 = 完全转平）。
+@export var reach_aim: float = 0.45
+@export var reach_seed: int = 7:
+	set(value):
+		reach_seed = value
+		_reset_reach_marks()
+
+@export_group("肿块")
+@export var lump_amount: float = 0.09
+@export var lump_period: float = 2.3
+
+var _rig: Node2D = null
+var _skeleton: Skeleton2D = null
+var _bones: Dictionary = {} # name -> Bone2D
+var _rest_rot: Dictionary = {} # Bone2D -> float
+var _arm_bones: Array = [] # [[Bone2D, ...] per arm]
+var _arm_elbows: Array = [] # 每条手臂的 elbow 配置（没有就是空字典）
+var _arm_dirs: Array[float] = [] # 每条手臂静止时肩 → 指尖的方向（弧度）
+## 每条“会够”的手臂的出手时刻，按需往后生成；键 = 手臂下标。
+var _reach_marks: Dictionary = {}
+var _reach_rngs: Dictionary = {}
+var _lump_bones: Array[Bone2D] = []
+## 每组眼睛 [睁眼, 半睁, 闭眼] 三个网格，下标 0 = 眼睛1、1 = 眼睛2。
+var _eye_groups: Array = [[null, null, null], [null, null, null]]
+## 每组眼睛的切换时刻（秒，从 0 开始；第偶数段睁、第奇数段闭），按需往后生成。
+var _eye_marks: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+var _eye_rngs: Array[RandomNumberGenerator] = []
+var _ground := Vector2.ZERO
+var _t: float = 0.0
+
+
+func _ready() -> void:
+	_build()
+
+
+func _process(delta: float) -> void:
+	if not playing or _skeleton == null:
+		return
+	var d := delta
+	var wtm := get_node_or_null(^"/root/WorldTimeManager")
+	if wtm != null and not Engine.is_editor_hint():
+		d = wtm.get_scaled_delta(delta)
+	_t += d
+	var surge := _pose(_t)
+	_apply_eyes()
+	if crawl_enabled and not Engine.is_editor_hint():
+		position.x -= crawl_speed * lerpf(1.0, 2.0 * surge, crawl_surge) * d
+
+
+## 0..1：当前涌动的强度（0 = 停，1 = 涌到最猛）。
+func get_surge() -> float:
+	return 0.5 - 0.5 * cos(TAU * _t / maxf(crawl_period, 0.01))
+
+
+func get_arm_count() -> int:
+	return _arm_bones.size()
+
+
+## 第 arm 条手臂第 k 节骨头相对静止姿势转了多少（弧度）。
+func get_arm_bend(arm: int, k: int) -> float:
+	var b: Bone2D = _arm_bones[arm][k]
+	return b.rotation - float(_rest_rot[b])
+
+
+## 某条手臂某节骨头的世界坐标（测试用：手臂根部始终连着身体）。
+func get_bone_global(bone_name: String) -> Vector2:
+	return (_bones[bone_name] as Bone2D).global_position
+
+
+func get_skeleton() -> Skeleton2D:
+	return _skeleton
+
+
+# --- 动作 ----------------------------------------------------------------------
+
+func _pose(t: float) -> float:
+	var c := TAU * t / maxf(crawl_period, 0.01)
+	var surge := 0.5 - 0.5 * cos(c)
+	# 上身：涌的时候往左前倾，上半截稍微滞后一点回弹。
+	_rot(&"trunk_1", -deg_to_rad(lean_degrees) * surge)
+	_rot(&"trunk_2", deg_to_rad(lean_degrees) * 0.35 * sin(c - 0.9))
+	_rot(&"trunk_3", -deg_to_rad(lean_degrees) * 0.25 * sin(c - 1.6))
+	var base: Bone2D = _bones[&"base"]
+	var s := base_squash * sin(c)
+	base.scale = Vector2(1.0 + s, 1.0 - s)
+	# 手臂：波从肩往手腕传，各条错开。
+	for i in _arm_bones.size():
+		var chain: Array = _arm_bones[i]
+		var h := sin(float(i) * 12.9898) # -1..1，每条手臂固定
+		var w := TAU / (arm_period * (1.0 + arm_period_jitter * h))
+		var phase := float(i) * GOLDEN_ANGLE
+		var n := chain.size()
+		var reach := get_reach(i, t)
+		for k in n:
+			var f := float(k) / float(maxi(n - 1, 1))
+			var amp := deg_to_rad(lerpf(arm_root_degrees, arm_tip_degrees, f)) * (1.0 - 0.6 * reach)
+			var a := amp * sin(w * t + phase - float(k) * arm_wave_lag)
+			if k == 0:
+				a -= deg_to_rad(arm_crawl_degrees) * (surge - 0.5)
+			var elbow: Dictionary = _arm_elbows[i]
+			if not elbow.is_empty() and int(elbow.joint) == k:
+				# 原画里本来弯着的肘部：一会往上弯、一会往下弯（幅度大、慢一些）。
+				var ew := TAU / maxf(float(elbow.period), 0.1)
+				a += deg_to_rad(float(elbow.degrees) * elbow_scale) * sin(ew * t + phase + 1.3)
+			if k == 0 and reach > 0.0:
+				# 往前够：整条手臂朝正左方转过去一些。
+				a += wrapf(PI - _arm_dirs[i], -PI, PI) * reach_aim * reach
+			var b: Bone2D = chain[k]
+			b.rotation = float(_rest_rot[b]) + a
+		# 往前够：从肩膀起整条拉长，手掌那节反向缩回去，手不变形。
+		var stretch := 1.0 + reach_stretch * reach
+		(chain[0] as Bone2D).scale = Vector2(stretch, 1.0)
+		(chain[n - 1] as Bone2D).scale = Vector2(1.0 / stretch, 1.0)
+	# 肿块：各自小幅胀缩。
+	for i in _lump_bones.size():
+		var lw := TAU / (lump_period * (1.0 + 0.2 * sin(float(i) * 7.31)))
+		var k2 := 1.0 + lump_amount * sin(lw * t + float(i) * GOLDEN_ANGLE)
+		_lump_bones[i].scale = Vector2(k2, k2)
+	return surge
+
+
+func _rot(bone_name: StringName, offset: float) -> void:
+	var b: Bone2D = _bones[bone_name]
+	b.rotation = float(_rest_rot[b]) + offset
+
+
+# --- 生成 ----------------------------------------------------------------------
+
+func _build() -> void:
+	if _rig != null:
+		_rig.queue_free()
+	_bones.clear()
+	_rest_rot.clear()
+	_arm_bones.clear()
+	_arm_elbows.clear()
+	_arm_dirs.clear()
+	_lump_bones.clear()
+	_eye_groups = [[null, null, null], [null, null, null]]
+	var layout: Dictionary = _load_json(LAYOUT_PATH)
+	var rig: Dictionary = _load_json(RIG_PATH)
+	if layout.is_empty() or rig.is_empty():
+		return
+	_ground = _v(rig.ground_point)
+	_rig = Node2D.new()
+	_rig.name = "Rig"
+	add_child(_rig, false, Node.INTERNAL_MODE_BACK)
+	_skeleton = Skeleton2D.new()
+	_skeleton.name = "Skeleton"
+	_rig.add_child(_skeleton)
+	_apply_scale()
+
+	# 骨骼（坐标都是 PSD 画布坐标，子骨头位置 = 差值）。
+	var trunk: Dictionary = rig.trunk
+	var joints: Array = trunk.joints
+	var root := _bone(&"root", _skeleton, _ground, Vector2.ZERO)
+	_bone(&"base", root, _v(trunk.base), _ground)
+	var t1 := _bone(&"trunk_1", root, _v(joints[0]), _ground)
+	var t2 := _bone(&"trunk_2", t1, _v(joints[1]), _v(joints[0]))
+	var t3 := _bone(&"trunk_3", t2, _v(joints[2]), _v(joints[1]))
+	_bone(&"head_top", t3, _v(trunk.top), _v(joints[2]))
+	_bone(&"hat", t3, _v(trunk.hat), _v(joints[2]))
+	var lumps: Array = rig.lumps
+	for i in lumps.size():
+		var p := _v(lumps[i].pos)
+		var parent_name := _nearest_trunk(p, trunk) if p.y < BASE_BLEND_TO else &"base"
+		var lb := _bone(StringName("lump_%02d" % i), _bones[parent_name], p, _canvas_of(parent_name, trunk))
+		_lump_bones.append(lb)
+	var arms: Array = rig.arms
+	for i in arms.size():
+		var arm: Dictionary = arms[i]
+		var pts: Array = arm.joints
+		var parent: Bone2D = _bones[StringName(arm.parent)]
+		var parent_pos := _canvas_of(StringName(arm.parent), trunk)
+		var chain: Array[Bone2D] = []
+		for k in pts.size():
+			var bn := StringName("arm_%02d_%d" % [i, k])
+			var b := _bone(bn, parent, _v(pts[k]), parent_pos)
+			chain.append(b)
+			parent = b
+			parent_pos = _v(pts[k])
+		_arm_bones.append(chain)
+		_arm_elbows.append(arm.get("elbow", {}))
+		_arm_dirs.append((_v(arm.tip) - _v(pts[0])).angle())
+	for b: Bone2D in _rest_rot.keys():
+		b.rest = b.transform
+
+	# 网格：按 PSD 层序画（stack_index 小的在下面）。
+	var entries: Array = layout.entries
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.stack_index < b.stack_index)
+	var arm_by_tex: Dictionary = {}
+	for i in arms.size():
+		arm_by_tex[String(arms[i].texture)] = i
+	for e: Dictionary in entries:
+		var tex_name := String(e.file).get_basename()
+		var tex := load(TEX_DIR + String(e.file)) as Texture2D
+		if tex == null:
+			continue
+		var origin := _v(e.canvas_pos)
+		var poly: Polygon2D
+		if arm_by_tex.has(tex_name):
+			var ai: int = arm_by_tex[tex_name]
+			poly = _mesh(tex, origin, ARM_CELL)
+			_weight_arm(poly, ai, arms[ai], trunk)
+		elif tex_name == "hat":
+			poly = _mesh(tex, origin, BODY_CELL)
+			_weight_single(poly, &"hat")
+		else:
+			poly = _mesh(tex, origin, BODY_CELL)
+			_weight_body(poly, trunk, lumps)
+		poly.name = tex_name
+		if tex_name.begins_with("eye_"):
+			var g := 0 if tex_name.begins_with("eye_1") else 1
+			var frame := 2 if tex_name.ends_with("_closed") else (1 if tex_name.ends_with("_half") else 0)
+			_eye_groups[g][frame] = poly
+	_apply_eyes()
+	_pose(_t)
+
+
+func _bone(bone_name: StringName, parent: Node, canvas_pos: Vector2, parent_canvas: Vector2) -> Bone2D:
+	var b := Bone2D.new()
+	b.name = String(bone_name)
+	b.position = canvas_pos - parent_canvas
+	b.set_autocalculate_length_and_angle(false)
+	b.set_length(40.0)
+	parent.add_child(b)
+	_bones[bone_name] = b
+	_rest_rot[b] = 0.0
+	return b
+
+
+func _canvas_of(bone_name: StringName, trunk: Dictionary) -> Vector2:
+	match bone_name:
+		&"trunk_1":
+			return _v(trunk.joints[0])
+		&"trunk_2":
+			return _v(trunk.joints[1])
+		&"trunk_3":
+			return _v(trunk.joints[2])
+		&"base":
+			return _v(trunk.base)
+	return _ground
+
+
+func _nearest_trunk(p: Vector2, trunk: Dictionary) -> StringName:
+	var best: StringName = &"trunk_1"
+	var best_d := INF
+	for n: StringName in [&"trunk_1", &"trunk_2", &"trunk_3"]:
+		var d := p.distance_to(_canvas_of(n, trunk))
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
+
+
+## 贴图网格：按 cell 切格子，只留有像素的格子，每格两个三角形，相邻格子共用顶点。
+func _mesh(tex: Texture2D, origin: Vector2, cell: int) -> Polygon2D:
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var gw := ceili(float(w) / cell)
+	var gh := ceili(float(h) / cell)
+	var index: Dictionary = {}
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var polys: Array = []
+	var step := maxi(cell / 6, 2)
+	for gy in gh:
+		for gx in gw:
+			if not _cell_has_pixels(img, gx * cell, gy * cell, mini(cell, w - gx * cell), mini(cell, h - gy * cell), step):
+				continue
+			var ids: Array[int] = []
+			for c: Vector2i in [Vector2i(gx, gy), Vector2i(gx + 1, gy), Vector2i(gx + 1, gy + 1), Vector2i(gx, gy + 1)]:
+				if not index.has(c):
+					var uv := Vector2(mini(c.x * cell, w), mini(c.y * cell, h))
+					index[c] = verts.size()
+					verts.append(origin + uv)
+					uvs.append(uv)
+				ids.append(index[c])
+			polys.append(PackedInt32Array([ids[0], ids[1], ids[2]]))
+			polys.append(PackedInt32Array([ids[0], ids[2], ids[3]]))
+	var poly := Polygon2D.new()
+	poly.texture = tex
+	poly.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	poly.polygon = verts
+	poly.uv = uvs
+	poly.polygons = polys
+	_rig.add_child(poly)
+	poly.skeleton = poly.get_path_to(_skeleton)
+	return poly
+
+
+func _cell_has_pixels(img: Image, x0: int, y0: int, cw: int, ch: int, step: int) -> bool:
+	var y := y0
+	while y < y0 + ch:
+		var x := x0
+		while x < x0 + cw:
+			if img.get_pixel(x, y).a > 0.03:
+				return true
+			x += step
+		y += step
+	# 边上一圈也看一下，细的手指不要漏掉。
+	for k in range(0, cw, 2):
+		if img.get_pixel(x0 + k, y0 + ch - 1).a > 0.03:
+			return true
+	for k in range(0, ch, 2):
+		if img.get_pixel(x0 + cw - 1, y0 + k).a > 0.03:
+			return true
+	return false
+
+
+func _weight_single(poly: Polygon2D, bone_name: StringName) -> void:
+	var ws := PackedFloat32Array()
+	ws.resize(poly.polygon.size())
+	ws.fill(1.0)
+	poly.add_bone(_skeleton.get_path_to(_bones[bone_name]), ws)
+
+
+## 手臂：每节骨头管它到下一节（最后一节到指尖）那一段，按到线段的距离分权重；
+## 肩部附近分一点给所挂的躯干骨，根部才连得住。
+func _weight_arm(poly: Polygon2D, arm_index: int, arm: Dictionary, trunk: Dictionary) -> void:
+	var pts: Array = arm.joints
+	var seg_a: Array[Vector2] = []
+	var seg_b: Array[Vector2] = []
+	for k in pts.size():
+		seg_a.append(_v(pts[k]))
+		seg_b.append(_v(pts[k + 1]) if k + 1 < pts.size() else _v(arm.tip))
+	var chain: Array = _arm_bones[arm_index]
+	var verts := poly.polygon
+	var n := verts.size()
+	var weights: Array[PackedFloat32Array] = []
+	for k in chain.size() + 1:
+		var ws := PackedFloat32Array()
+		ws.resize(n)
+		weights.append(ws)
+	var root_len := seg_a[0].distance_to(seg_b[0])
+	for vi in n:
+		var p := verts[vi]
+		var total := 0.0
+		var raw: Array[float] = []
+		for k in chain.size():
+			var len_k := maxf(seg_a[k].distance_to(seg_b[k]), 1.0)
+			var d := _dist_to_segment(p, seg_a[k], seg_b[k])
+			var w := exp(-pow(d / (len_k * 0.55), 2.0))
+			raw.append(w)
+			total += w
+		var dp := p.distance_to(seg_a[0])
+		var wp := 0.8 * exp(-pow(dp / (root_len * 0.45), 2.0))
+		raw.append(wp)
+		total += wp
+		if total < 1e-6:
+			# 离所有骨头都远：交给最近的一节。
+			var best := 0
+			var best_d := INF
+			for k in chain.size():
+				var d2 := _dist_to_segment(p, seg_a[k], seg_b[k])
+				if d2 < best_d:
+					best_d = d2
+					best = k
+			weights[best][vi] = 1.0
+			continue
+		for k in raw.size():
+			weights[k][vi] = raw[k] / total
+	for k in chain.size():
+		poly.add_bone(_skeleton.get_path_to(chain[k]), weights[k])
+	poly.add_bone(_skeleton.get_path_to(_bones[StringName(arm.parent)]), weights[chain.size()])
+
+
+## 身体 / 眼睛：底座以下跟底座，往上按到躯干各节的距离分，再叠上肿块（高斯衰减）。
+func _weight_body(poly: Polygon2D, trunk: Dictionary, lumps: Array) -> void:
+	var j: Array = trunk.joints
+	var seg_a: Array[Vector2] = [_v(j[0]), _v(j[1]), _v(j[2])]
+	var seg_b: Array[Vector2] = [_v(j[1]), _v(j[2]), _v(trunk.top)]
+	var trunk_bones: Array[StringName] = [&"trunk_1", &"trunk_2", &"trunk_3"]
+	var verts := poly.polygon
+	var n := verts.size()
+	var names: Array[StringName] = [&"base"]
+	names.append_array(trunk_bones)
+	for i in _lump_bones.size():
+		names.append(StringName(_lump_bones[i].name))
+	var weights: Array[PackedFloat32Array] = []
+	for k in names.size():
+		var ws := PackedFloat32Array()
+		ws.resize(n)
+		weights.append(ws)
+	for vi in n:
+		var p := verts[vi]
+		var base_w := smoothstep(BASE_BLEND_FROM, BASE_BLEND_TO, p.y)
+		var tw: Array[float] = []
+		var tsum := 0.0
+		for k in 3:
+			var w := exp(-pow(_dist_to_segment(p, seg_a[k], seg_b[k]) / TRUNK_SIGMA, 2.0)) + 1e-4
+			tw.append(w)
+			tsum += w
+		var lw: Array[float] = []
+		var lsum := 0.0
+		for i in lumps.size():
+			var r: float = float(lumps[i].radius)
+			var w := exp(-pow(p.distance_to(_v(lumps[i].pos)) / r, 2.0))
+			lw.append(w)
+			lsum += w
+		var lump_share := minf(lsum, 0.85)
+		var rest := 1.0 - lump_share
+		weights[0][vi] = rest * base_w
+		for k in 3:
+			weights[1 + k][vi] = rest * (1.0 - base_w) * tw[k] / tsum
+		for i in lumps.size():
+			weights[4 + i][vi] = lump_share * lw[i] / maxf(lsum, 1e-6)
+	for k in names.size():
+		poly.add_bone(_skeleton.get_path_to(_bones[names[k]]), weights[k])
+
+
+func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+func _apply_scale() -> void:
+	if _rig == null:
+		return
+	_rig.scale = Vector2(display_scale, display_scale)
+	_rig.position = -_ground * display_scale
+
+
+func _apply_eyes() -> void:
+	var states := eye_states_at(_t)
+	for g in 2:
+		var frames: Array = _eye_groups[g]
+		for f in 3:
+			if frames[f] != null:
+				(frames[f] as Polygon2D).visible = f == states[g]
+
+
+## 第 arm 条手臂在时刻 t 往前够的程度：0 = 没在够，1 = 伸到最远。
+## 只有 reach_arms 里的手臂会够；每条按自己的随机间隔出手。
+func get_reach(arm: int, t: float) -> float:
+	if not reach_arms.has(arm) or reach_seconds <= 0.0:
+		return 0.0
+	t = maxf(t, 0.0)
+	_ensure_reach_marks(arm, t)
+	var marks: PackedFloat32Array = _reach_marks[arm]
+	var k := marks.bsearch(t, false) - 1
+	if k < 0:
+		return 0.0
+	var u := (t - marks[k]) / reach_seconds
+	if u >= 1.0:
+		return 0.0
+	# 伸出快（前 30%）→ 停一下 → 收回慢（后 50%）。
+	if u < 0.3:
+		return smoothstep(0.0, 0.3, u)
+	if u < 0.5:
+		return 1.0
+	return 1.0 - smoothstep(0.5, 1.0, u)
+
+
+func _ensure_reach_marks(arm: int, t: float) -> void:
+	if not _reach_rngs.has(arm):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(reach_seed * 1000 + arm)
+		_reach_rngs[arm] = rng
+		# 第一次出手也错开：在一个间隔里随机。
+		_reach_marks[arm] = PackedFloat32Array([rng.randf_range(0.5, reach_interval.y)])
+	var rng: RandomNumberGenerator = _reach_rngs[arm]
+	var marks: PackedFloat32Array = _reach_marks[arm]
+	var lo := maxf(reach_interval.x, reach_seconds + 0.2)
+	while marks[marks.size() - 1] <= t:
+		marks.append(marks[marks.size() - 1] + rng.randf_range(lo, maxf(reach_interval.y, lo)))
+	_reach_marks[arm] = marks
+
+
+func _reset_reach_marks() -> void:
+	_reach_marks.clear()
+	_reach_rngs.clear()
+
+
+## 时刻 t 两组眼睛的帧：0 = 睁，1 = 半睁，2 = 闭；[眼睛1, 眼睛2]。
+## 闭眼先过 eye_close_half_seconds 秒的半睁（慢），睁眼过 eye_open_half_seconds 秒（快）。
+func eye_states_at(t: float) -> Array[int]:
+	if not blink_enabled:
+		var s := 2 if eyes_closed else 0
+		return [s, s]
+	return [_eye_state(0, t), _eye_state(1, t)]
+
+
+func _eye_state(g: int, t: float) -> int:
+	t = maxf(t, 0.0)
+	_ensure_eye_marks(g, t)
+	var marks := _eye_marks[g]
+	var k := marks.bsearch(t, false) - 1
+	var since := t - marks[k]
+	if k % 2 == 1:
+		return 1 if since < eye_close_half_seconds else 2
+	if k > 0 and since < eye_open_half_seconds:
+		return 1
+	return 0
+
+
+## 把第 g 组的切换时刻生成到 t 之后。
+func _ensure_eye_marks(g: int, t: float) -> void:
+	if _eye_rngs.size() < 2:
+		_reset_eye_marks()
+	var marks := _eye_marks[g]
+	var rng := _eye_rngs[g]
+	if marks.is_empty():
+		marks.append(0.0)
+		# 第一段：眼睛2 先睁一小会儿就开始自己的节奏，两组一开始就错开。
+		var first := rng.randf_range(eye_open_range.x, eye_open_range.y)
+		if g == 1:
+			first *= rng.randf_range(0.3, 0.7)
+		marks.append(first)
+	while marks[marks.size() - 1] <= t:
+		var closed_next := marks.size() % 2 == 0 # 下一段是第 size-1 段
+		var r := eye_closed_range if closed_next else eye_open_range
+		var lo := maxf(r.x, (eye_close_half_seconds if closed_next else eye_open_half_seconds) + 0.05)
+		marks.append(marks[marks.size() - 1] + rng.randf_range(lo, maxf(r.y, lo)))
+	_eye_marks[g] = marks
+
+
+func _reset_eye_marks() -> void:
+	_eye_marks = [PackedFloat32Array(), PackedFloat32Array()]
+	_eye_rngs.clear()
+	for g in 2:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(eye_seed * 1000 + g)
+		_eye_rngs.append(rng)
+
+
+## 时刻 t 两组眼睛是否完全闭着：[眼睛1, 眼睛2]。
+func eyes_closed_at(t: float) -> Array[bool]:
+	var st := eye_states_at(t)
+	return [st[0] == 2, st[1] == 2]
+
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("JiadingBoss: 读不到 %s" % path)
+		return {}
+	var data = JSON.parse_string(f.get_as_text())
+	return data if data is Dictionary else {}
+
+
+func _v(a) -> Vector2:
+	return Vector2(float(a[0]), float(a[1]))

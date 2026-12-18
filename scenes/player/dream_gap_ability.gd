@@ -13,8 +13,7 @@ extends Node
 
 signal ability_started
 signal ability_ended
-## Pressed while not READY (energy still recharging). UI listens here to make
-## the "energy must be full" rule visible — a silent no-op reads as a bug.
+## Pressed when activation is unavailable, such as when the energy is empty.
 signal ability_denied
 signal cooldown_started
 signal cooldown_finished
@@ -80,7 +79,7 @@ func is_ability_active() -> bool:
 
 
 func is_ability_ready() -> bool:
-	return WorldTimeManager.is_slow_time_ready()
+	return WorldTimeManager.can_request_slow_time()
 
 
 # --- Internal ---------------------------------------------------------------
@@ -93,7 +92,7 @@ func _is_player_input_locked() -> bool:
 func _on_started() -> void:
 	ability_started.emit()
 	duration_changed.emit(
-		WorldTimeManager.max_slow_duration, WorldTimeManager.max_slow_duration)
+		WorldTimeManager.get_active_time_remaining(), WorldTimeManager.max_slow_duration)
 
 
 func _on_ended() -> void:

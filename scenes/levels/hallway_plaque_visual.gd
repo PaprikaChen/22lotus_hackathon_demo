@@ -3,12 +3,14 @@ extends Node2D
 ## 下面，取代它自带的方块闸门（GateVisual 由关卡隐藏）。画的是美术给的
 ## plaque.png（两根红绳吊着的「家范」匾）。
 ##
-## 只读陷阱的相位来画，不改任何判定：危险相位里匾额始终压在地上。
+## 只读陷阱的相位来画。判定：危险相位里"砸中"看的是本节点自带的 HitArea
+## （匾身轮廓，跟着画面一起落下），不是陷阱的整块 KillZone——画面上没碰到就不会死。
+## 整块匾额（画面和判定）按 PLAQUE_SCALE 缩放；z_index 在人物之前，砸中时盖住人物。
 ## 一个周期（默认 2 秒，安全 0.5、预告 0.25）里的样子（2026-12-17 用户定：
 ## 不碎、不倒带，就是一遍一遍往下砸）：
 ##   [0, 安全-预告)        从地上升起，越升越慢
 ##   [安全-预告, 安全)      挂着抖动 + 偏橙（预告）
-##   [安全, 安全+砸下)      砸下（越落越快），落地扬一下尘土
+##   [安全, 安全+砸下)      砸下：从静止自由落体，越落越快（2026-12-18 用户定：要有重力感）
 ##   其余时间              压在地上
 ## 神之力把相位钉住时，画面也钉住、不抖。家丁死后（is_stopped）匾额落在地上，
 ## 匾身中间那一块就是收尾要捡的发光碎片（2026-12-15 用户定）：
@@ -32,23 +34,29 @@ const BOARD_MID_Y: float = 520.0
 const TEX_OFFSET := Vector2(-183.0, -667.0)
 ## 绳子只到匾身上沿为止（家丁死后匾身分块画时，绳子单独画这一截）。
 const ROPE_BOTTOM: float = 372.0
-## 挂起时离地的高度（只是画面）。陷阱自带的 gate_raise_height（360）会让匾身顶到画面外，看不清预告。
-const HANG_HEIGHT: float = 240.0
+## 整块匾额（画面 + 判定轮廓）的缩放（2026-12-18 用户定 0.85）。
+const PLAQUE_SCALE: float = 0.85
+## 挂起时离地的高度（本地坐标，乘 PLAQUE_SCALE 才是世界像素：350 × 0.85 ≈ 298）。
+## 2026-12-18 用户要求比原来（世界 240）再高一点。
+const HANG_HEIGHT: float = 350.0
+## 画在人物（z 0）之前；陷阱 A 在场景树里排在前景栏杆（z 1）之前，所以仍被栏杆挡住。
+const PLAQUE_Z: int = 1
 
-## 砸下用的秒数（只是画面，判定在相位切到危险的那一刻就生效）。
-const FALL_SECONDS: float = 0.12
-## 落地尘土扬起到散尽的秒数。
-const DUST_SECONDS: float = 0.55
+## 砸下用的秒数：从挂起处静止自由落体落到地面（离地比例 = 1 − u²）。
+const FALL_SECONDS: float = 0.3
+## 判定轮廓比画出来的匾身往里收这么多（本地像素），擦边不算砸中。
+const HIT_INSET: float = 4.0
 ## 旧的倒带时长，只给环境循环 hallway_rewind_ambience 用（目前关卡里隐藏着）。
 const REWIND_TAIL: float = 0.25
 const WARN_TINT := Color(1.0, 0.78, 0.6)
-const DUST := Color(0.82, 0.78, 0.7)
 const TELEGRAPH_JITTER: float = 3.0
-const DUST_PUFFS: int = 9
 ## 收尾碎片的切缝（占匾身宽度的比例）：上沿、中段折点、下沿，像真的断口。
 const GLOW_CUT_LEFT: Array = [0.4, 0.45, 0.38]
 const GLOW_CUT_RIGHT: Array = [0.6, 0.57, 0.63]
 const GLOW_COLOR := Color(0.95, 0.75, 0.3)
+
+## 匾额砸到地面的那一刻（每周期一次）。关卡拿去震屏。
+signal slammed
 
 ## 返回 0..1：发光碎片的亮度。关卡设置。
 var glow_source: Callable
@@ -58,10 +66,64 @@ var _last_t: float = -1.0
 var _jitter: float = 0.0
 ## [其余匾身, 发光碎片]，每块 {polys 本地轮廓列表, uvs 对应贴图坐标列表, center 重心}
 var _parts: Array[Dictionary] = []
+var _hit_area: Area2D = null
+var _was_down: bool = false
 
 
 func _ready() -> void:
 	_trap = get_parent()
+	scale = Vector2.ONE * PLAQUE_SCALE
+	z_index = PLAQUE_Z
+	# 在陷阱推进相位之后再挪判定轮廓：判定最多落后画面一帧，而且是偏高（偏安全）的一边。
+	process_physics_priority = 1
+	_build_hit_area()
+	_trap.hit_area = _hit_area
+	_was_down = is_down()
+
+
+func _physics_process(_delta: float) -> void:
+	_hit_area.position.y = -_lift() * HANG_HEIGHT
+	var down := is_down()
+	if down and not _was_down and not _trap.is_stopped():
+		slammed.emit()
+	_was_down = down
+
+
+## 判定区：匾身轮廓（不含绳子），跟画面同一个本地坐标，所以一起缩放、一起落下。
+func _build_hit_area() -> void:
+	_hit_area = Area2D.new()
+	_hit_area.name = "HitArea"
+	_hit_area.monitorable = false
+	var board := PackedVector2Array()
+	for v: Vector2 in BOARD_OUTLINE:
+		board.append(v + TEX_OFFSET)
+	var shrunk := Geometry2D.offset_polygon(board, -HIT_INSET)
+	var shape := CollisionPolygon2D.new()
+	shape.polygon = shrunk[0] if not shrunk.is_empty() else board
+	_hit_area.add_child(shape)
+	add_child(_hit_area)
+
+
+func get_hit_area() -> Area2D:
+	return _hit_area
+
+
+## 离地比例：0 = 压在地上，1 = 挂在最高处。画面和判定都用它。
+func _lift() -> float:
+	if _trap.is_stopped():
+		return 0.0
+	var safe: float = _trap.safe_duration
+	var tele: float = _trap.telegraph_duration
+	var t: float = _trap.get_cycle_time()
+	if t < safe - tele:
+		var u := 1.0 - t / maxf(safe - tele, 0.001)
+		return 1.0 - u * u
+	if t < safe:
+		return 1.0
+	if t < safe + FALL_SECONDS:
+		var u := (t - safe) / FALL_SECONDS
+		return 1.0 - u * u
+	return 0.0
 
 
 func _process(_delta: float) -> void:
@@ -145,34 +207,9 @@ func _draw() -> void:
 	if _trap.is_stopped():
 		_draw_fallen()
 		return
-	var safe: float = _trap.safe_duration
-	var tele: float = _trap.telegraph_duration
-	var t: float = _trap.get_cycle_time()
-	var lift := 0.0 # 0 = 在地上，1 = 挂在最高处
-	var warn := false
-	if t < safe - tele:
-		var u := 1.0 - t / maxf(safe - tele, 0.001)
-		lift = 1.0 - u * u
-	elif t < safe:
-		lift = 1.0
-		warn = true
-	elif t < safe + FALL_SECONDS:
-		var u := (t - safe) / FALL_SECONDS
-		lift = 1.0 - u * u
-	draw_texture(PLAQUE_TEX, Vector2(_jitter, -lift * HANG_HEIGHT) + TEX_OFFSET,
+	var warn: bool = _trap.is_telegraphing()
+	draw_texture(PLAQUE_TEX, Vector2(_jitter, -_lift() * HANG_HEIGHT) + TEX_OFFSET,
 		WARN_TINT if warn else Color.WHITE)
-
-	var since := t - safe - FALL_SECONDS
-	if since >= 0.0 and since < DUST_SECONDS:
-		var dust := since / DUST_SECONDS # 0 = 刚扬起，1 = 散尽
-		var width := BOARD_X1 - BOARD_X0
-		var radius := 18.0 * (1.0 - 0.5 * dust)
-		var col := Color(DUST, 0.85 * (1.0 - dust))
-		for j in DUST_PUFFS:
-			var a := PI * float(j) / float(DUST_PUFFS - 1)
-			var reach := 0.25 + 0.75 * dust
-			var p := Vector2(cos(a) * (width * 0.5 + 60.0) * reach, -sin(a) * 70.0 * reach - 8.0)
-			draw_circle(p, radius, col)
 
 
 ## 家丁死后：匾额落在地上，发光碎片那一块亮起；捡走后那一块缺掉。

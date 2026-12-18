@@ -38,6 +38,11 @@ signal ghost_passed_safely(ghost: Area2D)
 ## 闸门抬起时离地的高度。
 @export var gate_raise_height: float = 360.0
 
+## 可选：危险相位里判"砸中"用的区域（玩家 / 鬼魂命中都看它）。为空时用 KillZone。
+## 画面上的东西要花时间落下来时（游廊的匾额），由画面节点给一块跟着画面走的
+## 区域，免得"还没碰到就死"。KillZone 仍负责 ghost_passed_safely 的进区检测。
+var hit_area: Area2D = null
+
 var _cycle_t: float = 0.0
 ## stop_fallen() 之后为 true：停用生效前的那几帧也不再动、不再判定。
 var _stopped: bool = false
@@ -81,10 +86,11 @@ func _physics_process(delta: float) -> void:
 	_track_ghosts_in_zone(dangerous)
 	if not dangerous:
 		return
-	for body in _zone.get_overlapping_bodies():
+	var hit_zone := hit_area if hit_area != null else _zone
+	for body in hit_zone.get_overlapping_bodies():
 		if body is Player:
 			player_hit.emit(body)
-	for area in _zone.get_overlapping_areas():
+	for area in hit_zone.get_overlapping_areas():
 		if area.is_in_group(&"chase_ghost"):
 			ghost_hit.emit(area)
 

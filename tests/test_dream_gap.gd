@@ -72,7 +72,16 @@ func _run_self_test() -> void:
 	_check(wtm.current_state == wtm.SlowTimeState.COOLDOWN, "COOLDOWN after duration ends")
 	_check(is_equal_approx(wtm.world_time_scale, 1.0), "world speed restored on end")
 	_check(not _reveal_only.visible, "reveal-only object hidden again after end")
-	_check(not wtm.request_slow_time(), "cannot re-activate during cooldown")
+	_check(not wtm.request_slow_time(), "cannot re-activate with empty energy")
+
+	await get_tree().create_timer(0.3).timeout
+	var partial_duration := wtm.get_energy_ratio() * wtm.max_slow_duration
+	_check(partial_duration > 0.0 and partial_duration < wtm.max_slow_duration,
+		"partial energy is available before full recharge")
+	_check(wtm.request_slow_time() and is_equal_approx(wtm.get_active_time_remaining(), partial_duration),
+		"can re-activate using only the partially recharged duration")
+	if wtm.is_slow_time_active():
+		await wtm.slow_time_ended
 
 	# Cooldown finishes.
 	while wtm.current_state != wtm.SlowTimeState.READY:

@@ -1,0 +1,262 @@
+{
+ "source": "D:/cp33/家丁boss.psd",
+ "canvas": [
+  3085,
+  3345
+ ],
+ "note": "原尺寸导出，每层裁到不透明像素的包围盒。canvas_pos 是贴图左上角在 PSD 画布上的位置（像素）；stack_index 越大越靠上（照 PSD 层序）。同组的睁眼 / 闭眼是两张互换的图。 半睁眼 eye_1_half / eye_2_half 是用睁眼图合成的过渡帧（每只眼切掉上半截、画一条眼皮线），不是 PSD 图层。",
+ "entries": [
+  {
+   "file": "back_tentacle_01.png",
+   "psd_layer": "身体后方触手/1",
+   "stack_index": 0,
+   "canvas_pos": [
+    718,
+    2220
+   ],
+   "size": [
+    905,
+    498
+   ],
+   "visible": true
+  },
+  {
+   "file": "back_tentacle_02.png",
+   "psd_layer": "身体后方触手/2",
+   "stack_index": 1,
+   "canvas_pos": [
+    579,
+    2087
+   ],
+   "size": [
+    935,
+    223
+   ],
+   "visible": true
+  },
+  {
+   "file": "back_tentacle_03.png",
+   "psd_layer": "身体后方触手/3",
+   "stack_index": 2,
+   "canvas_pos": [
+    492,
+    1877
+   ],
+   "size": [
+    998,
+    316
+   ],
+   "visible": true
+  },
+  {
+   "file": "back_tentacle_04.png",
+   "psd_layer": "身体后方触手/4",
+   "stack_index": 3,
+   "canvas_pos": [
+    378,
+    1614
+   ],
+   "size": [
+    833,
+    230
+   ],
+   "visible": true
+  },
+  {
+   "file": "back_tentacle_05.png",
+   "psd_layer": "身体后方触手/5",
+   "stack_index": 4,
+   "canvas_pos": [
+    444,
+    1440
+   ],
+   "size": [
+    901,
+    236
+   ],
+   "visible": true
+  },
+  {
+   "file": "back_tentacle_06.png",
+   "psd_layer": "身体后方触手/6",
+   "stack_index": 5,
+   "canvas_pos": [
+    578,
+    1029
+   ],
+   "size": [
+    770,
+    332
+   ],
+   "visible": true
+  },
+  {
+   "file": "body.png",
+   "psd_layer": "身体",
+   "stack_index": 6,
+   "canvas_pos": [
+    997,
+    592
+   ],
+   "size": [
+    1745,
+    2224
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_2_open.png",
+   "psd_layer": "眼睛2/睁眼",
+   "stack_index": 7,
+   "canvas_pos": [
+    1257,
+    925
+   ],
+   "size": [
+    1083,
+    1047
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_2_closed.png",
+   "psd_layer": "眼睛2/闭眼",
+   "stack_index": 8,
+   "canvas_pos": [
+    1252,
+    949
+   ],
+   "size": [
+    1085,
+    1021
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_1_open.png",
+   "psd_layer": "眼睛1/睁眼",
+   "stack_index": 9,
+   "canvas_pos": [
+    1351,
+    733
+   ],
+   "size": [
+    1021,
+    1421
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_1_closed.png",
+   "psd_layer": "眼睛1/闭眼",
+   "stack_index": 10,
+   "canvas_pos": [
+    1352,
+    756
+   ],
+   "size": [
+    1020,
+    1371
+   ],
+   "visible": true
+  },
+  {
+   "file": "front_hand_01.png",
+   "psd_layer": "身体前方手/1",
+   "stack_index": 11,
+   "canvas_pos": [
+    439,
+    465
+   ],
+   "size": [
+    1751,
+    635
+   ],
+   "visible": true
+  },
+  {
+   "file": "front_hand_02.png",
+   "psd_layer": "身体前方手/2",
+   "stack_index": 12,
+   "canvas_pos": [
+    830,
+    1290
+   ],
+   "size": [
+    1354,
+    220
+   ],
+   "visible": true
+  },
+  {
+   "file": "front_hand_03.png",
+   "psd_layer": "身体前方手/3",
+   "stack_index": 13,
+   "canvas_pos": [
+    844,
+    1639
+   ],
+   "size": [
+    959,
+    507
+   ],
+   "visible": true
+  },
+  {
+   "file": "front_hand_04.png",
+   "psd_layer": "身体前方手/4",
+   "stack_index": 14,
+   "canvas_pos": [
+    481,
+    1887
+   ],
+   "size": [
+    1786,
+    653
+   ],
+   "visible": true
+  },
+  {
+   "file": "hat.png",
+   "psd_layer": "帽子",
+   "stack_index": 15,
+   "canvas_pos": [
+    2032,
+    633
+   ],
+   "size": [
+    414,
+    310
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_1_half.png",
+   "psd_layer": "（合成，不在 PSD 里）眼睛1/半睁眼",
+   "stack_index": 9.5,
+   "canvas_pos": [
+    1351,
+    733
+   ],
+   "size": [
+    1021,
+    1421
+   ],
+   "visible": true
+  },
+  {
+   "file": "eye_2_half.png",
+   "psd_layer": "（合成，不在 PSD 里）眼睛2/半睁眼",
+   "stack_index": 7.5,
+   "canvas_pos": [
+    1257,
+    925
+   ],
+   "size": [
+    1083,
+    1047
+   ],
+   "visible": true
+  }
+ ]
+}

@@ -35,6 +35,21 @@ extends Node2D
 ## 都是侧身待机（2026-12-17 用户定）。
 @export var always_chase_idle: bool = false
 
+@export_group("Ground Tilt")
+## 站在斜面上时，画面绕脚底转到和地面垂直（只转画面，碰撞盒保持竖直，
+## 走跳判定不变）。由关卡打开：游廊追逐关先试（2026-12-18 用户定）。
+@export var ground_tilt_enabled: bool = false
+## 最多歪这么多度，再陡也不继续歪。
+@export_range(0.0, 45.0) var ground_tilt_max_degrees: float = 20.0
+## 角度跟随的快慢（每秒指数逼近）。碰撞按画稿描的，法线一帧一个方向，
+## 不平滑会一直抖。
+@export var ground_tilt_follow: float = 10.0
+## 离地后回正的快慢。
+@export var ground_tilt_air_return: float = 6.0
+## 这些 x 范围（世界坐标，x = 左，y = 右）里不歪、保持直立，进出时平滑过渡。
+## 追逐关用它把牌匾附近排除掉（2026-12-18 用户定）。
+@export var ground_tilt_upright_zones: Array[Vector2] = []
+
 var _player: Player = null
 var _sprite: AnimatedSprite2D = null
 var _graybox: CanvasItem = null
@@ -46,6 +61,8 @@ var _facing: int = 1
 ## 这次离地是起跳（而不是踩空 / 出生下落）→ 落地时播收势。
 var _jumped: bool = false
 var _chase: bool = false
+## 当前画面倾斜（弧度，正 = 顺时针）。
+var _tilt: float = 0.0
 
 
 func _ready() -> void:
@@ -136,6 +153,50 @@ func _animation_for(state: Player.State) -> StringName:
 
 func _idle_anim() -> StringName:
 	return chase_anim_idle if _chase or always_chase_idle else anim_idle
+
+
+## 关卡切换贴地倾斜；关掉时立刻回正。
+func set_ground_tilt(enabled: bool) -> void:
+	ground_tilt_enabled = enabled
+	if not enabled:
+		_tilt = 0.0
+		_apply_tilt()
+
+
+func get_ground_tilt() -> float:
+	return _tilt
+
+
+func _physics_process(delta: float) -> void:
+	if not ground_tilt_enabled or _player == null:
+		return
+	var target := 0.0
+	var rate := ground_tilt_air_return
+	if _player.is_on_floor() and _in_upright_zone(_player.global_position.x):
+		rate = ground_tilt_follow
+	elif _player.is_on_floor():
+		var n := _player.get_floor_normal()
+		var limit := deg_to_rad(ground_tilt_max_degrees)
+		# 法线 (0,-1) 是平地；往右下倾的坡法线偏右 → 顺时针转。
+		target = clampf(atan2(n.x, -n.y), -limit, limit)
+		rate = ground_tilt_follow
+	_tilt = lerpf(_tilt, target, 1.0 - exp(-rate * delta))
+	_apply_tilt()
+
+
+func _in_upright_zone(x: float) -> bool:
+	for zone in ground_tilt_upright_zones:
+		if x >= zone.x and x <= zone.y:
+			return true
+	return false
+
+
+## 绕脚底中心转。碰撞盒是竖直的方块，在斜面上只有上坡那只角着地，
+## 底边中心会悬空 半宽×tan(角)，把画面往下压同样多，脚才贴在坡面上。
+func _apply_tilt() -> void:
+	rotation = _tilt
+	var half_width := 30.5
+	position.y = half_width * absf(tan(_tilt)) if ground_tilt_enabled else 0.0
 
 
 ## 关卡切换“整关侧身待机”；正在待机就立刻换过去。
