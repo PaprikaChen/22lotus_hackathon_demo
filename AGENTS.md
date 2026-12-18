@@ -263,7 +263,7 @@
     `set_opaque` 黑屏 → 亮起 → 左右张望走几步（`WAKE_LOOK_STEPS`，走
     `scripts/narrative/look_around_sequence.gd`）→ 丽娘说"刚刚……是不是做了
     一场梦？"（占位文案）→ 清掉 Flag 再存档。两处 Flag 字符串必须一致。
-    家丁速度 `speed_ratio = 1.2`（场景内覆盖，组件默认仍 1.08）。追逐时
+    家丁速度 `speed_ratio = 1.05`（2026-12-18 换成骨骼 boss 后从 1.2 降下来：碰撞变宽、手伸得远；场景内覆盖，组件默认仍 1.08）。追逐时
     相机只略拉远、始终以玩家为中心——用户明确不要偏向鬼魂（鬼魂落后太多
     时前方陷阱会出画）；`FollowCamera2D.look_offset_x` 钩子保留但本关
     不用。回归：`tests/test_hallway_chase.gd`
@@ -297,7 +297,7 @@
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
   **答案是 Inspector 里的数组顺序，不要写进代码**；正式架子谜题启动后右下角
   显示高亮“跳过谜题”，复用 `_complete()` 写原 Flag、恢复玩家并发 `solved`）。
-- 家丁 boss 骨骼（2026-12-17，第一阶段，**还没接进任何关卡**）：
+- 家丁 boss 骨骼（2026-12-17，第一阶段；2026-12-18 接进 hallway_chase，当 `Ghost/Visual`）：
   `scenes/enemies/jiading_boss/JiadingBoss.tscn` + `jiading_boss.gd`（@tool）。
   读 `assets/art/sprites/jiading_boss/jiading_boss_layout.json`（PSD 原尺寸图层、
   画布坐标）和 `jiading_boss_rig.json`（骨骼点，PSD 画布坐标，从贴图自动算初值、
@@ -313,6 +313,11 @@
   不在 PSD 里：每只眼切掉上半截、画一条眼皮线）；
   参数都是导出项。`display_scale` 0.17 ≈ 400px 高（画布有留白），终值归用户。
   试看房 `tests/boss_rig/boss_rig_room.tscn`，测试 `tests/test_jiading_boss.tscn`。
+  接进关卡的约定：`crawl_enabled = false`（位置归 ChaseGhost）；`get_hand_hit_points()` 给十个掌心的
+  世界坐标、`hand_hit_radius`（14px）定手部圆大小；`get_surge()` 给 ChaseGhost 的 `crawl_sync`
+  让追击一涌一停（平均速度不变）。ChaseGhost 对 Visual 是鸭子类型：有这些方法就自动建手部圆、
+  同步涌动；往右追时 Visual 和身体碰撞一起镜像（原画朝左）。身体碰撞是关卡场景里的
+  `Ghost/BodyShape` 多边形（身体 + 帽子剪影往里收 6px，boss 局部坐标、原点 = 底座贴地点）。
 - 拼贴摆放组件（`scripts/components/`，目前只有测试场景在用）：
   `collage_board.gd`（CollageBoard：一幕的「摆放阶段」——素材栏升起 → 鼠标拖
   `CollagePiece` 到 `CollageSlot` 吸附或在 `free_area` 里自由放下 → 全部摆好 →

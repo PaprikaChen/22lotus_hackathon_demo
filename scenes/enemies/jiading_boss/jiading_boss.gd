@@ -114,6 +114,12 @@ const TRUNK_SIGMA: float = 420.0
 		reach_seed = value
 		_reset_reach_marks()
 
+@export_group("碰撞")
+## 每只手掌的命中半径（世界 px）。只罩住掌心，手指尖留在外面，宁可擦边不算。
+@export var hand_hit_radius: float = 14.0
+## 掌心在最后一节骨头上的位置：0 = 腕关节，1 = 指尖。
+@export_range(0.0, 1.0) var hand_hit_along: float = 0.55
+
 @export_group("肿块")
 @export var lump_amount: float = 0.09
 @export var lump_period: float = 2.3
@@ -125,6 +131,7 @@ var _rest_rot: Dictionary = {} # Bone2D -> float
 var _arm_bones: Array = [] # [[Bone2D, ...] per arm]
 var _arm_elbows: Array = [] # 每条手臂的 elbow 配置（没有就是空字典）
 var _arm_dirs: Array[float] = [] # 每条手臂静止时肩 → 指尖的方向（弧度）
+var _arm_tip_offsets: Array[Vector2] = [] # 每条手臂：指尖相对最后一节骨头（PSD 像素）
 ## 每条“会够”的手臂的出手时刻，按需往后生成；键 = 手臂下标。
 var _reach_marks: Dictionary = {}
 var _reach_rngs: Dictionary = {}
@@ -174,6 +181,16 @@ func get_arm_bend(arm: int, k: int) -> float:
 ## 某条手臂某节骨头的世界坐标（测试用：手臂根部始终连着身体）。
 func get_bone_global(bone_name: String) -> Vector2:
 	return (_bones[bone_name] as Bone2D).global_position
+
+
+## 每只手掌心此刻的世界坐标（跟着骨骼动；追击者用它放手部碰撞）。
+func get_hand_hit_points() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in _arm_bones.size():
+		var chain: Array = _arm_bones[i]
+		var last: Bone2D = chain[chain.size() - 1]
+		out.append(last.global_transform * (_arm_tip_offsets[i] * hand_hit_along))
+	return out
 
 
 func get_skeleton() -> Skeleton2D:
@@ -243,6 +260,7 @@ func _build() -> void:
 	_arm_bones.clear()
 	_arm_elbows.clear()
 	_arm_dirs.clear()
+	_arm_tip_offsets.clear()
 	_lump_bones.clear()
 	_eye_groups = [[null, null, null], [null, null, null]]
 	var layout: Dictionary = _load_json(LAYOUT_PATH)
@@ -290,6 +308,7 @@ func _build() -> void:
 		_arm_bones.append(chain)
 		_arm_elbows.append(arm.get("elbow", {}))
 		_arm_dirs.append((_v(arm.tip) - _v(pts[0])).angle())
+		_arm_tip_offsets.append(_v(arm.tip) - _v(pts[pts.size() - 1]))
 	for b: Bone2D in _rest_rot.keys():
 		b.rest = b.transform
 

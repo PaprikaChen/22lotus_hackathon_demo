@@ -33,7 +33,10 @@ extends CourtyardLevel
 ##
 ## 画面（2026-12-17）：墙、地面、栏杆、桩子换成正式美术（场景 Background/Art，
 ## 清单 assets/art/backgrounds/hallway_chase/hallway_chase_layout.json）。
-## 仍是灰盒的：匾额（代码画）、家丁、倒放环境的色块（先隐藏）、刻痕；无音频。
+## 仍是灰盒的：匾额（代码画）、倒放环境的色块（先隐藏）、刻痕；无音频。
+## 家丁（2026-12-18）：Ghost/Visual 是骨骼 boss（JiadingBoss.tscn，crawl_enabled 关、位置归
+## ChaseGhost），碰撞 = 身体剪影多边形 BodyShape（body.png + hat.png 的 alpha 往里收 6px）
+## + ChaseGhost 按 boss 掌心每帧摆的十个手部圆。
 ## 去向是右墙前的 LevelExit（ToCourtyard04）的 target_scene，捡起碎片前
 ## 它被 FLAG_DREAM_FRAGMENT_TAKEN 挡住；捡起后由关卡在黑屏里直接切过去。
 ##
