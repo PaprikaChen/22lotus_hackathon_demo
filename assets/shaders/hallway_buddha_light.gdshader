@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://assets/shaders/dream_paint.gdshaderinc"
 // 游廊河段远景佛像的立体打光（2026-12-18 第二版）：不再在平面上做浮雕，
 // 而是用 tools/bake_buddha_shading.py 烘出来的光影图（法线 + 凹处遮蔽 + 高度，
 // 和原画同尺寸同位置）当这颗头的立体形体，给它打一盏柔和的斜光：
@@ -84,4 +85,5 @@ void fragment() {
 	art += light_color.rgb * key * reach * pow(light, 1.4) * (0.5 + 0.5 * l0);
 
 	COLOR = vec4(art, src.a) * sprite_tint;
+	COLOR = dream_paint(COLOR, sprite_tint, UV, SCREEN_UV);
 }

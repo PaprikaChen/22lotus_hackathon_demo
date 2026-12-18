@@ -138,7 +138,7 @@ func _animation_for(state: Player.State) -> StringName:
 		Player.State.RUN:
 			return chase_anim_walk if _chase else anim_walk
 		Player.State.INTERACT:
-			return anim_interact
+			return _idle_anim() if always_chase_idle else anim_interact
 		Player.State.IDLE:
 			return _idle_anim()
 		Player.State.JUMP:

@@ -52,6 +52,9 @@ enum State { IDLE, RUN, JUMP, FALL, DISABLED, INTERACT }
 @export var jump_velocity: float = -540.0
 ## 空中横向最高速度 = move_speed × 此值：跳不远，也跳不出地面上跑的速度。
 @export_range(0.0, 1.0, 0.05) var air_speed_scale: float = 0.8
+## 横版跳跃容错，单位为真实秒。默认关闭，由关卡按需配置。
+@export_range(0.0, 0.25, 0.01) var coyote_seconds: float = 0.0
+@export_range(0.0, 0.25, 0.01) var jump_buffer_seconds: float = 0.0
 @export var gravity: float = 1600.0
 @export var max_fall_speed: float = 1400.0
 
@@ -83,12 +86,15 @@ var _input_locks: Dictionary = {}
 var _interacting: bool = false
 ## Cutscene-driven horizontal intent, read only while input is locked.
 var _scripted_dir: float = 0.0
+var _scripted_jump: bool = false
 
 # Rising-edge tracking for "press once" actions. We detect the edge manually
 # from is_action_pressed() (rather than is_action_just_pressed) so the same
 # code path is driven identically by a real keyboard and by injected/debugger
 # input during automated testing.
 var _jump_held: bool = false
+var _coyote_left: float = 0.0
+var _jump_buffer_left: float = 0.0
 
 
 func _ready() -> void:
@@ -103,6 +109,7 @@ func _ready() -> void:
 ## leftover velocity so a fall speed from a platforming level can never leak
 ## into a depth level as backward drift.
 func set_movement_mode(mode: MovementMode.Mode) -> void:
+	_clear_jump_windows()
 	movement_mode = mode
 	# Depth mode is genuine free 2D motion: no floor, no snapping, no
 	# up-direction — that is exactly what FLOATING means to CharacterBody2D.
@@ -157,6 +164,7 @@ func set_spawn_point(p: Vector2) -> void:
 
 
 func respawn() -> void:
+	_clear_jump_windows()
 	global_position = _spawn_point
 	velocity = Vector2.ZERO
 
@@ -164,6 +172,7 @@ func respawn() -> void:
 # --- Input lock --------------------------------------------------------------
 
 func lock_input(source: StringName) -> void:
+	_clear_jump_windows()
 	_input_locks[source] = true
 
 
@@ -182,9 +191,11 @@ func get_input_lock_sources() -> Array:
 ## Safety hatch for load-game / scene transitions so input can never stay
 ## permanently dead after a flow was interrupted mid-lock.
 func clear_input_locks() -> void:
+	_clear_jump_windows()
 	_input_locks.clear()
 	_interacting = false
 	_scripted_dir = 0.0
+	_scripted_jump = false
 
 
 # --- Scripted motion (cutscenes) ---------------------------------------------
@@ -194,6 +205,17 @@ func clear_input_locks() -> void:
 ## otherwise. `dir` in [-1, 1] scales move_speed; 0 stops. Side-scroll only.
 func set_scripted_direction(dir: float) -> void:
 	_scripted_dir = clampf(dir, -1.0, 1.0)
+
+
+## 过场试跳沿用重力、碰撞和状态信号。锁由演出持有，落地后恢复锁定姿态。
+func scripted_jump(strength: float = 1.0) -> bool:
+	if not is_input_locked() or not is_on_floor() or not jump_enabled or _scripted_jump:
+		return false
+	if movement_mode != MovementMode.Mode.SIDE_SCROLL:
+		return false
+	_scripted_jump = true
+	velocity = Vector2(0.0, jump_velocity * clampf(strength, 0.0, 1.0))
+	return true
 
 
 ## Turns the player in place (-1 left, +1 right) without moving.
@@ -209,6 +231,8 @@ func begin_interaction(source: StringName = &"interaction") -> void:
 
 
 func end_interaction(source: StringName = &"interaction") -> void:
+	# 对白可能在两个物理帧之间关闭。记住翻页时按着的空格，松开再按才起跳。
+	_jump_held = Input.is_action_pressed(&"jump")
 	unlock_input(source)
 	if not is_input_locked():
 		_interacting = false
@@ -253,18 +277,33 @@ func _physics_process(delta: float) -> void:
 	_update_state()
 
 
+func _clear_jump_windows() -> void:
+	_coyote_left = 0.0
+	_jump_buffer_left = 0.0
+
+
 ## Classic platforming: y is height, gravity and jump apply.
 func _process_side_scroll(delta: float, input_allowed: bool) -> void:
 	# Gravity (real time — never scaled).
 	if not is_on_floor():
 		velocity.y = minf(velocity.y + gravity * delta, max_fall_speed)
 
-	# Jump (rising edge while grounded). Edge state is tracked even while
-	# locked so holding jump through an unlock cannot fire a stale press.
 	var jump_pressed := Input.is_action_pressed("jump")
-	if input_allowed and jump_enabled and jump_pressed and not _jump_held and is_on_floor():
-		velocity.y = jump_velocity
+	var tapped := jump_pressed and not _jump_held
 	_jump_held = jump_pressed
+	if not input_allowed or not jump_enabled:
+		_clear_jump_windows()
+	else:
+		if is_on_floor():
+			_coyote_left = coyote_seconds
+		else:
+			_coyote_left = maxf(0.0, _coyote_left - delta)
+		_jump_buffer_left = maxf(0.0, _jump_buffer_left - delta)
+		if tapped:
+			_jump_buffer_left = jump_buffer_seconds
+		if (tapped or _jump_buffer_left > 0.0) and (is_on_floor() or _coyote_left > 0.0):
+			velocity.y = jump_velocity
+			_clear_jump_windows()
 
 	# Horizontal movement with acceleration / friction.
 	var dir := Input.get_axis("move_left", "move_right") if input_allowed else _scripted_dir
@@ -320,7 +359,13 @@ func _update_facing(new_facing: int) -> void:
 
 func _update_state() -> void:
 	var new_state: State
-	if is_input_locked() and is_zero_approx(_scripted_dir):
+	if _scripted_jump:
+		if is_on_floor():
+			_scripted_jump = false
+			new_state = State.IDLE
+		else:
+			new_state = State.JUMP if velocity.y < 0.0 else State.FALL
+	elif is_input_locked() and is_zero_approx(_scripted_dir):
 		new_state = State.INTERACT if _interacting else State.DISABLED
 	elif movement_mode == MovementMode.Mode.DEPTH_2_5D:
 		# No floor and no air time in depth mode — only moving or standing.

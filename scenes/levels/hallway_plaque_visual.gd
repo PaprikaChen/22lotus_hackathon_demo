@@ -32,8 +32,9 @@ const BOARD_X1: float = 362.0
 const BOARD_MID_Y: float = 520.0
 ## 贴图在本地坐标里的偏移：匾身横向居中在陷阱中线，最低点（右下角）贴地。
 const TEX_OFFSET := Vector2(-183.0, -667.0)
-## 绳子只到匾身上沿为止（家丁死后匾身分块画时，绳子单独画这一截）。
-const ROPE_BOTTOM: float = 372.0
+## 家丁死后匾身分块画时，绳子单独画：贴图这一行以上、去掉匾身的部分。
+## 匾身上沿是斜的（左 372、右 489），只裁到 372 会把右边那根绳子切掉一截。
+const ROPE_BOTTOM: float = 500.0
 ## 整块匾额（画面 + 判定轮廓）的缩放（2026-12-18 用户定 0.85）。
 const PLAQUE_SCALE: float = 0.85
 ## 挂起时离地的高度（本地坐标，乘 PLAQUE_SCALE 才是世界像素：350 × 0.85 ≈ 298）。
@@ -71,6 +72,12 @@ var _jitter := Vector2.ZERO
 var _parts: Array[Dictionary] = []
 var _hit_area: Area2D = null
 var _was_down: bool = false
+## 绳子（贴图上部去掉匾身）：[{poly, uv}]，按需生成。
+var _rope_parts: Array[Dictionary] = []
+## 演出用：>= 0 时离地比例由关卡直接给（家丁击杀演出），不看陷阱相位；画整块匾、不画碎片。
+var scripted_lift: float = -1.0
+## 演出用：画面抖动幅度（本地像素），关卡每帧改。
+var scripted_jitter: float = 0.0
 
 
 func _ready() -> void:
@@ -113,6 +120,8 @@ func get_hit_area() -> Area2D:
 
 ## 离地比例：0 = 压在地上，1 = 挂在最高处。画面和判定都用它。
 func _lift() -> float:
+	if scripted_lift >= 0.0:
+		return scripted_lift
 	if _trap.is_stopped():
 		return 0.0
 	var safe: float = _trap.safe_duration
@@ -134,7 +143,11 @@ func _process(_delta: float) -> void:
 	var moving := not is_equal_approx(t, _last_t)
 	_last_t = t
 	_jitter = Vector2.ZERO
-	if moving and not _trap.is_stopped():
+	if scripted_lift >= 0.0:
+		if scripted_jitter > 0.0:
+			_jitter = Vector2(randf_range(-scripted_jitter, scripted_jitter),
+				randf_range(-scripted_jitter, scripted_jitter) * 0.5)
+	elif moving and not _trap.is_stopped():
 		if _trap.is_telegraphing():
 			_jitter.x = randf_range(-TELEGRAPH_JITTER, TELEGRAPH_JITTER)
 		else:
@@ -165,6 +178,30 @@ func is_glow_piece_taken() -> bool:
 
 func reset_glow_piece() -> void:
 	_glow_taken = false
+
+
+## 匾身下沿在某个世界 x 处离匾额最低点（右下角）有多高（世界像素）。
+## 击杀演出用它算匾额压到家丁头顶时停在哪。
+func get_bottom_height_at(world_x: float) -> float:
+	var tex_x := to_local(Vector2(world_x, 0.0)).x - TEX_OFFSET.x
+	var chain: Array = BOARD_OUTLINE.slice(10)
+	chain.reverse() # 从左往右
+	var y: float = (chain[0] as Vector2).y
+	if tex_x >= (chain[chain.size() - 1] as Vector2).x:
+		y = (chain[chain.size() - 1] as Vector2).y
+	else:
+		for i in chain.size() - 1:
+			var a: Vector2 = chain[i]
+			var b: Vector2 = chain[i + 1]
+			if tex_x >= a.x and tex_x <= b.x:
+				y = lerpf(a.y, b.y, (tex_x - a.x) / maxf(b.x - a.x, 0.001))
+				break
+	return (-TEX_OFFSET.y - y) * PLAQUE_SCALE
+
+
+## 匾额挂起时最低点离地多高（世界像素）。
+func get_hang_height() -> float:
+	return HANG_HEIGHT * PLAQUE_SCALE
 
 
 ## 匾额压在地上（危险相位里砸下之后，或家丁死后）。
@@ -216,19 +253,20 @@ func _make_part(polys: Array[PackedVector2Array]) -> Dictionary:
 func _draw() -> void:
 	if _parts.is_empty():
 		_build_parts()
-	if _trap.is_stopped():
+	if _trap.is_stopped() and scripted_lift < 0.0:
 		_draw_fallen()
 		return
-	var warn: bool = _trap.is_telegraphing()
+	var warn: bool = scripted_lift < 0.0 and _trap.is_telegraphing()
 	draw_texture(PLAQUE_TEX, _jitter + Vector2(0.0, -_lift() * HANG_HEIGHT) + TEX_OFFSET,
 		WARN_TINT if warn else Color.WHITE)
 
 
 ## 家丁死后：匾额落在地上，发光碎片那一块亮起；捡走后那一块缺掉。
 func _draw_fallen() -> void:
-	var w := PLAQUE_TEX.get_size().x
-	draw_texture_rect_region(PLAQUE_TEX, Rect2(TEX_OFFSET, Vector2(w, ROPE_BOTTOM)),
-		Rect2(0, 0, w, ROPE_BOTTOM))
+	if _rope_parts.is_empty():
+		_build_rope_parts()
+	for rope: Dictionary in _rope_parts:
+		draw_colored_polygon(rope.poly, Color.WHITE, rope.uv, PLAQUE_TEX)
 	_draw_part(_parts[0], 0.0)
 	if _glow_taken:
 		return
@@ -236,6 +274,25 @@ func _draw_fallen() -> void:
 	if glow_source.is_valid():
 		glow = clampf(float(glow_source.call()), 0.0, 1.0)
 	_draw_part(_parts[1], glow)
+
+
+## 贴图上部（到 ROPE_BOTTOM）去掉匾身轮廓剩下的部分 = 两根绳子和吊环。
+func _build_rope_parts() -> void:
+	_rope_parts.clear()
+	var tex_size := PLAQUE_TEX.get_size()
+	var top := PackedVector2Array([Vector2(0, 0), Vector2(tex_size.x, 0),
+		Vector2(tex_size.x, ROPE_BOTTOM), Vector2(0, ROPE_BOTTOM)])
+	var board := PackedVector2Array()
+	for v: Vector2 in BOARD_OUTLINE:
+		board.append(v)
+	# 匾身穿过矩形下沿，不会剪出洞，结果都是实心块。
+	for poly in Geometry2D.clip_polygons(top, board):
+		var local := PackedVector2Array()
+		var uv := PackedVector2Array()
+		for p in poly:
+			local.append(p + TEX_OFFSET)
+			uv.append(p / tex_size)
+		_rope_parts.append({"poly": local, "uv": uv})
 
 
 func _draw_part(part: Dictionary, glow: float) -> void:

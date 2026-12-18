@@ -31,6 +31,7 @@ signal revealed_changed(revealed: bool)
 ## 歇脚石第一次被神之力照见后是否留下。false = 只在神之力下存在
 ## （那样就没有安全的歇脚处，仅供对比试玩）。
 @export var rest_stone_persists: bool = true
+@export var show_carving: bool = true
 ## 墙上刻痕中心的离地高度（px，正数 = 往上）。腰线在地面上方 236，
 ## 刻痕压在腰线下面、贴近石墩，读起来是“标的就是底下这块”。
 @export var carving_height: float = 170.0
@@ -259,14 +260,16 @@ func _apply_state(animate: bool) -> void:
 		_stones[0].modulate.a = stone_alpha
 		_stones[2].modulate.a = stone_alpha
 		_stones[1].modulate.a = rest_alpha
-		_carving.modulate.a = carving_alpha
+		if _carving != null:
+			_carving.modulate.a = carving_alpha
 		return
 	var seconds := REVEAL_FADE_IN if crossable else REVEAL_FADE_OUT
 	_fade_tween = create_tween().set_parallel(true)
 	_fade_tween.tween_property(_stones[0], "modulate:a", stone_alpha, seconds)
 	_fade_tween.tween_property(_stones[2], "modulate:a", stone_alpha, seconds)
 	_fade_tween.tween_property(_stones[1], "modulate:a", rest_alpha, seconds)
-	_fade_tween.tween_property(_carving, "modulate:a", carving_alpha, seconds)
+	if _carving != null:
+		_fade_tween.tween_property(_carving, "modulate:a", carving_alpha, seconds)
 
 
 func _set_post_group_enabled(group: Node2D, enabled: bool) -> void:
@@ -451,6 +454,9 @@ func _guard(node_name: String, x: float) -> StaticBody2D:
 ## 横划。轮廓由一段段带抖动的短划组成（像刻出来的，不是画出来的）；
 ## 抖动用固定种子，每次生成都一样。
 func _build_carving() -> void:
+	if not show_carving:
+		_carving = null
+		return
 	_carving = Node2D.new()
 	_carving.name = "WallCarving"
 	add_child(_carving)

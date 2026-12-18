@@ -43,6 +43,8 @@ const DREAD_FADE_SECONDS: float = 2.5
 @export var haze_paths: Array[NodePath] = []
 ## 打了光的远景（hallway_buddha_light 材质）：光的颜色跟着配色的光晕色走。
 @export var lit_paths: Array[NodePath] = []
+## 只给线稿中的佛泪和河水换色，正常世界沿用原画。
+@export var ink_water_paths: Array[NodePath] = []
 ## 顶上那张黑色压暗图。
 @export var darken_path: NodePath
 
@@ -93,6 +95,12 @@ func get_blend() -> float:
 ## 换配色。seconds <= 0 立刻换。
 func set_mood(mood: int, seconds: float = DREAD_FADE_SECONDS) -> void:
 	_mood = mood
+	for path in ink_water_paths:
+		var water := (get_node(path) as CanvasItem).material as ShaderMaterial
+		water.set_shader_parameter(&"ink_teal_water", mood == MOOD_DREAD)
+		water.set_shader_parameter(&"ink_sky_upper", PALETTES[mood]["color_upper"])
+		water.set_shader_parameter(&"ink_sky_lower", PALETTES[mood]["color_lower"])
+		water.set_shader_parameter(&"ink_sky_horizon", PALETTES[mood]["color_horizon"])
 	var target := float(mood)
 	if _tween != null:
 		_tween.kill()

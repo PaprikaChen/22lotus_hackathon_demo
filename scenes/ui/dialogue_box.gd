@@ -9,6 +9,7 @@ extends CanvasLayer
 ## Any named speaker uses the illustrated dialogue frame. Only Liniang gets a
 ## right-side portrait for now; narration keeps the compact subtitle layout.
 ## Runs while the tree is paused so future paused dialogue flows keep working.
+## `advance_on_click`（默认关）让鼠标左键也能翻页，个别“点击继续”的演出临时打开。
 
 signal line_shown(line: String)
 signal closed
@@ -26,6 +27,10 @@ const SPEAKER_COLOR_LINIANG := Color(0.34, 0.24, 0.40, 1.0)
 const SPEAKER_COLOR_SERVANT := Color(0.23, 0.32, 0.38, 1.0)
 const SPEAKER_COLOR_CHUNXIANG := Color(0.40, 0.27, 0.33, 1.0)
 const SPEAKER_COLOR_MAID := Color(0.36, 0.27, 0.31, 1.0)
+## Boss 对白：对话框原图（白色）乘成近黑，正文白字，人名用浅灰。
+const BOSS_FRAME_TINT := Color(0.05, 0.04, 0.05, 1.0)
+const BOSS_TEXT_COLOR := Color(0.96, 0.95, 0.93, 1.0)
+const BOSS_SPEAKER_COLOR := Color(0.72, 0.70, 0.72, 1.0)
 
 ## Player to lock while the box is open (optional).
 @export var player_path: NodePath
@@ -37,6 +42,12 @@ const SPEAKER_COLOR_MAID := Color(0.36, 0.27, 0.31, 1.0)
 ## 立绘、以后的信纸／物品图。纯字幕（调查点的解释文字）没有展示物，压暗只会
 ## 让玩家以为场景变了，所以默认不压。个别演出想让旁白也压暗时把它打开。
 @export var dim_world_for_narration: bool = false
+## 开着时鼠标左键也能翻页（默认关：只有个别演出要“点击继续”，
+## 别的关卡里点鼠标不该把字翻掉）。
+@export var advance_on_click: bool = false
+## 这些说话人用黑底白字的对话框（Boss 感）。按关卡配置：同名的普通家丁
+## 在别的关卡仍用常规样式，只有追逐关把“家丁”列进来。
+@export var boss_speakers: PackedStringArray = PackedStringArray()
 ## 同关卡里的 FrameBars（默认取同级节点）。只用来问下边框多高——
 ## 旁白字幕要摆在那条黑边里。找不到就走 SUBTITLE_BAND_FALLBACK。
 @export var frame_bars_path: NodePath = ^"../FrameBars"
@@ -69,6 +80,11 @@ var _accept_held: bool = false
 var _up_held: bool = false
 var _down_held: bool = false
 var _cancel_held: bool = false
+var _click_held: bool = false
+
+
+## 行动中短句只占下黑边，不参与翻页、输入锁或 closed 信号。
+var _subtitle_left: float = 0.0
 
 
 func _ready() -> void:
@@ -78,14 +94,21 @@ func _ready() -> void:
 	_player = get_node_or_null(player_path)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if is_subtitle_active() and not get_tree().paused:
+		if _subtitle_left <= delta:
+			clear_subtitle()
+		else:
+			_subtitle_left -= delta
 	# 全部走手动上升沿而不是 is_action_just_pressed：同一段代码要能被真键盘和
 	# 测试注入的输入同样驱动（AGENTS.md 的约定）。
 	var accept := Input.is_action_pressed("ui_accept")
 	var up := Input.is_action_pressed("ui_up") or Input.is_action_pressed("move_up")
 	var down := Input.is_action_pressed("ui_down") or Input.is_action_pressed("move_down")
 	var cancel := Input.is_action_pressed("ui_cancel")
-	if _panel.visible:
+	var click := advance_on_click and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var clicked := click and not _click_held
+	if _panel.visible and not is_subtitle_active():
 		if _choosing:
 			if up and not _up_held:
 				_move_choice(-1)
@@ -97,20 +120,44 @@ func _process(_delta: float) -> void:
 			if cancel and not _cancel_held:
 				_choice_index = maxi(_options.size() - 1, 0)
 				_confirm_choice()
-		elif accept and not _accept_held:
+		elif (accept and not _accept_held) or clicked:
 			advance()
 	_accept_held = accept
 	_up_held = up
 	_down_held = down
 	_cancel_held = cancel
+	_click_held = click
 
 
 # --- Public API -----------------------------------------------------------------
 
+func show_subtitle(text: String, seconds: float) -> void:
+	if _panel.visible or seconds <= 0.0:
+		return
+	_subtitle_left = seconds
+	_apply_presentation(false)
+	_speaker_label.hide()
+	_portrait.hide()
+	_continue_hint.hide()
+	_text_label.text = text
+	_set_dialogue_visible(true)
+
+
+func is_subtitle_active() -> bool:
+	return _subtitle_left > 0.0
+
+
+func clear_subtitle() -> void:
+	if is_subtitle_active():
+		_subtitle_left = 0.0
+		_set_dialogue_visible(false)
+		_continue_hint.show()
+
+
 ## Splits `text` into non-empty lines and shows the first one. A non-empty
 ## `speaker` selects the spoken-dialogue presentation. Calling again while
 ## open replaces the content.
-func show_text(text: String, _portrait_override: Texture2D = null, speaker: String = "") -> void:
+func show_text(text: String, portrait_override: Texture2D = null, speaker: String = "") -> void:
 	var lines := PackedStringArray()
 	for raw_line in text.split("\n"):
 		var line := raw_line.strip_edges()
@@ -118,18 +165,21 @@ func show_text(text: String, _portrait_override: Texture2D = null, speaker: Stri
 			lines.append(line)
 	if lines.is_empty():
 		return
+	clear_subtitle()
 	_exit_choice_mode()
 	_lines = lines
 	_line_index = 0
 	_set_dialogue_visible(true)
 	_apply_presentation(not speaker.is_empty())
+	var portrait := portrait_override if portrait_override != null else liniang_portrait
 	var show_liniang_portrait: bool = (
-		speaker == "丽娘" and liniang_portrait_enabled and liniang_portrait != null)
-	_portrait.texture = liniang_portrait if show_liniang_portrait else null
+		speaker == "丽娘" and liniang_portrait_enabled and portrait != null)
+	_portrait.texture = portrait if show_liniang_portrait else null
 	_portrait.visible = show_liniang_portrait
 	_speaker_label.text = speaker
 	_speaker_label.visible = not speaker.is_empty()
 	_speaker_label.add_theme_color_override(&"font_color", _get_speaker_color(speaker))
+	_apply_boss_style(speaker)
 	_lock_player()
 	_show_current_line()
 
@@ -171,7 +221,7 @@ func select_choice(index: int) -> void:
 
 ## Next line, or close after the last one.
 func advance() -> void:
-	if not _panel.visible:
+	if not _panel.visible or is_subtitle_active():
 		return
 	if _choosing:
 		return
@@ -187,6 +237,7 @@ func advance() -> void:
 
 
 func hide_box() -> void:
+	clear_subtitle()
 	if not _panel.visible:
 		return
 	_set_dialogue_visible(false)
@@ -216,7 +267,7 @@ func _set_dialogue_visible(visible: bool) -> void:
 ## 以后接入物品展示（信纸等）时，把那个判断并进这里，别再各处自己开黑幕。
 func _refresh_world_dimmer() -> void:
 	_world_dimmer.visible = (
-		_panel.visible and (_is_spoken_dialogue or dim_world_for_narration))
+		_panel.visible and not is_subtitle_active() and (_is_spoken_dialogue or dim_world_for_narration))
 
 
 # --- Internal ---------------------------------------------------------------------
@@ -224,10 +275,11 @@ func _refresh_world_dimmer() -> void:
 func _show_current_line() -> void:
 	_text_label.text = _lines[_line_index]
 	var is_last := _line_index >= _lines.size() - 1
+	var key := "点击 / 空格" if advance_on_click else "空格"
 	if is_last:
-		_continue_hint.text = "空格 ▸" if not _options.is_empty() else "空格 关闭"
+		_continue_hint.text = key + (" ▸" if not _options.is_empty() else " 关闭")
 	else:
-		_continue_hint.text = "空格 ▸"
+		_continue_hint.text = key + " ▸"
 	line_shown.emit(_lines[_line_index])
 
 
@@ -276,6 +328,21 @@ func _refresh_choice_labels() -> void:
 		var selected := i == _choice_index
 		label.text = ("▸ %s" if selected else "   %s") % _options[i]
 		label.modulate = Color(1, 1, 1, 1) if selected else Color(1, 1, 1, 0.55)
+
+
+func is_boss_style() -> bool:
+	return _speech_frame.self_modulate == BOSS_FRAME_TINT
+
+
+## 在 _apply_presentation() 定好常规配色之后，按说话人改成黑底白字或复原。
+func _apply_boss_style(speaker: String) -> void:
+	var boss := _is_spoken_dialogue and boss_speakers.has(speaker)
+	_speech_frame.self_modulate = BOSS_FRAME_TINT if boss else Color.WHITE
+	if not boss:
+		return
+	_text_label.add_theme_color_override(&"font_color", BOSS_TEXT_COLOR)
+	_continue_hint.add_theme_color_override(&"font_color", BOSS_TEXT_COLOR)
+	_speaker_label.add_theme_color_override(&"font_color", BOSS_SPEAKER_COLOR)
 
 
 func _get_speaker_color(speaker: String) -> Color:

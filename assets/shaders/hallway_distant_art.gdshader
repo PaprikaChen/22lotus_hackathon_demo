@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://assets/shaders/dream_paint.gdshaderinc"
 // 远景空气透视（2026-12-18 改：不再模糊）。远处的东西不是糊，而是被中间的空气
 // "冲淡"：对比压低、饱和度降低、整体往雾色靠，暗部抬起来。前面再叠雾层出纵深。
 
@@ -26,4 +27,5 @@ void fragment() {
 	art = (art - pivot) * contrast + pivot;
 	art = mix(art, haze_color.rgb, clamp(haze + low_haze * UV.y, 0.0, 1.0));
 	COLOR = vec4(art, src.a) * sprite_tint;
+	COLOR = dream_paint(COLOR, sprite_tint, UV, SCREEN_UV);
 }

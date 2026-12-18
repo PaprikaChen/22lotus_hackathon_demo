@@ -1,42 +1,23 @@
 shader_type canvas_item;
-// 神之力的“线稿世界”：把屏幕去色，按颜色差找出边缘，画成纸上的墨线。
-// amount = 0 原样，1 = 完全线稿。只处理它下面的画布（世界），UI 在更高层不受影响。
+render_mode unshaded;
+#include "res://assets/shaders/dream_wave.gdshaderinc"
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float amount : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 paper : source_color = vec4(0.95, 0.93, 0.88, 1.0);
-uniform vec4 ink : source_color = vec4(0.13, 0.11, 0.10, 1.0);
-// 边缘灵敏度：越大线越多。
-uniform float edge_gain = 3.0;
-// 保留多少明暗（0 = 纯白纸黑线，1 = 灰度照片）。
-uniform float shade = 0.22;
-// 线条粗细（屏幕像素）。
-uniform float line_px = 1.5;
-
-vec3 tap(vec2 uv) {
-	return texture(screen_tex, uv).rgb;
-}
+// 只有波前画在世界上方。内沿洇墨，外沿留一道断续的粉紫细线，收招时偏紫。
+uniform bool returning = false;
 
 void fragment() {
-	vec3 c = tap(SCREEN_UV);
-	if (amount <= 0.0) {
-		COLOR = vec4(c, 1.0);
-	} else {
-		vec2 o = SCREEN_PIXEL_SIZE * line_px;
-		vec3 tl = tap(SCREEN_UV + vec2(-o.x, -o.y));
-		vec3 t  = tap(SCREEN_UV + vec2(0.0, -o.y));
-		vec3 tr = tap(SCREEN_UV + vec2(o.x, -o.y));
-		vec3 l  = tap(SCREEN_UV + vec2(-o.x, 0.0));
-		vec3 r  = tap(SCREEN_UV + vec2(o.x, 0.0));
-		vec3 bl = tap(SCREEN_UV + vec2(-o.x, o.y));
-		vec3 b  = tap(SCREEN_UV + vec2(0.0, o.y));
-		vec3 br = tap(SCREEN_UV + vec2(o.x, o.y));
-		vec3 gx = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
-		vec3 gy = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
-		float edge = clamp(length(vec2(length(gx), length(gy))) * edge_gain - 0.35, 0.0, 1.0);
-		float lum = dot(c, vec3(0.299, 0.587, 0.114));
-		vec3 base = mix(paper.rgb, paper.rgb * (0.55 + 0.45 * lum), shade);
-		vec3 line_art = mix(base, ink.rgb, edge);
-		COLOR = vec4(mix(c, line_art, amount), 1.0);
-	}
+	float d = ink_distance(SCREEN_UV);
+	float r = abs(d);
+	vec2 p = (SCREEN_UV - dream_wave.xy) * vec2(dream_wave.w, 1.0);
+	float grain = ink_hash(floor(p * vec2(460.0, 760.0)));
+	float brush = ink_noise(p * 32.0);
+	float wash = (1.0 - smoothstep(0.0, 0.052, r)) * (0.23 + 0.24 * grain);
+	float edge = 1.0 - smoothstep(0.0007, 0.0048, r);
+	float echo = (1.0 - smoothstep(0.0006, 0.0025, abs(d + 0.023))) * smoothstep(0.37, 0.68, brush);
+	float dust = step(0.953, grain) * (1.0 - smoothstep(0.0, 0.081, r));
+	float light = max(edge, max(echo, dust));
+	vec3 rim = returning ? vec3(0.79, 0.49, 1.0) : vec3(1.0, 0.69, 0.94);
+	vec3 ink = vec3(0.075, 0.046, 0.102);
+	COLOR = vec4(mix(ink, rim, max(light, smoothstep(-0.004, 0.012, d))),
+		min(0.88, wash + 0.78 * light));
 }

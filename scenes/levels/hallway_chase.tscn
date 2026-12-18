@@ -1,5 +1,9 @@
-[gd_scene load_steps=115 format=3]
+[gd_scene load_steps=120 format=3]
 
+[ext_resource type="Script" path="res://scripts/narrative/hallway_window_cutscene.gd" id="hc_entrance"]
+[ext_resource type="Theme" path="res://resources/themes/game_font_theme.tres" id="hc_font_theme"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/jiading_boss/normal.png" id="hc_normal"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_story_director.gd" id="hc_story"]
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/dream_gap_meter.gd" id="hc_dream_gap_meter"]
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase_parallax.gd" id="hc_parallax"]
@@ -101,6 +105,9 @@ size = Vector2(60, 400)
 [sub_resource type="RectangleShape2D" id="ZoneShapeA_1"]
 size = Vector2(300, 150)
 
+[sub_resource type="RectangleShape2D" id="PreceptsShape"]
+size = Vector2(200, 560)
+
 [sub_resource type="RectangleShape2D" id="WindowShape_1"]
 size = Vector2(120, 320)
 
@@ -119,21 +126,25 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="ShaderMaterial" id="TearFlowFar01"]
+resource_local_to_scene = true
 shader = ExtResource("hc_tear_flow")
 shader_parameter/speed = 44.0
 shader_parameter/flow_region = Vector4(0.23, 0.15, 0.73, 0.86)
 
 [sub_resource type="ShaderMaterial" id="TearFlowFar02"]
+resource_local_to_scene = true
 shader = ExtResource("hc_tear_flow")
 shader_parameter/speed = 33.0
 shader_parameter/flow_region = Vector4(0.20, 0.15, 0.65, 0.83)
 
 [sub_resource type="ShaderMaterial" id="TearFlowMidFace"]
+resource_local_to_scene = true
 shader = ExtResource("hc_tear_flow")
 shader_parameter/speed = 88.0
 shader_parameter/flow_region = Vector4(0.133, 0.135, 0.877, 0.711)
 
 [sub_resource type="ShaderMaterial" id="RiverBeamBackMist"]
+resource_local_to_scene = true
 resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.31, 0.37, 0.4, 1)
@@ -155,14 +166,17 @@ shader_parameter/noise_contrast = 2.0
 shader_parameter/stretch = 0.38
 
 [sub_resource type="ShaderMaterial" id="TearFlowMid"]
+resource_local_to_scene = true
 shader = ExtResource("hc_tear_flow")
 shader_parameter/speed = 88.0
 shader_parameter/flow_region = Vector4(0.306, 0.331, 0.818, 0.884)
 
 [sub_resource type="ShaderMaterial" id="WaterFlow"]
+resource_local_to_scene = true
 shader = ExtResource("hc_water_flow")
 
 [sub_resource type="ShaderMaterial" id="DistantRiverArtNear"]
+resource_local_to_scene = true
 shader = ExtResource("hc_distant_art")
 shader_parameter/haze = 0.06
 shader_parameter/desaturate = 0.2
@@ -170,6 +184,7 @@ shader_parameter/contrast = 0.95
 shader_parameter/low_haze = 0.1
 
 [sub_resource type="ShaderMaterial" id="RiverBackMist"]
+resource_local_to_scene = true
 resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.3, 0.37, 0.4, 1)
@@ -192,6 +207,7 @@ shader_parameter/stretch = 0.45
 
 [sub_resource type="ShaderMaterial" id="RiverMidMist"]
 resource_local_to_scene = true
+resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.32, 0.38, 0.41, 1)
 shader_parameter/light_color = Color(0.68, 0.75, 0.75, 1)
@@ -212,6 +228,7 @@ shader_parameter/noise_contrast = 2.4
 shader_parameter/stretch = 0.32
 
 [sub_resource type="ShaderMaterial" id="RiverLowMist"]
+resource_local_to_scene = true
 resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.36, 0.42, 0.44, 1)
@@ -234,6 +251,7 @@ shader_parameter/stretch = 0.3
 
 [sub_resource type="ShaderMaterial" id="RiverLightShafts"]
 resource_local_to_scene = true
+resource_local_to_scene = true
 shader = ExtResource("hc_light_shafts")
 shader_parameter/shaft_color = Color(0.62, 0.7, 0.66, 1)
 shader_parameter/intensity = 0.5
@@ -244,6 +262,7 @@ shader_parameter/parallax = 0.2
 shader_parameter/side_fade = 0.18
 
 [sub_resource type="ShaderMaterial" id="RiverFrontMist"]
+resource_local_to_scene = true
 resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.4, 0.46, 0.48, 1)
@@ -266,6 +285,7 @@ shader_parameter/stretch = 0.3
 
 [sub_resource type="ShaderMaterial" id="RiverSky"]
 resource_local_to_scene = true
+resource_local_to_scene = true
 shader = ExtResource("hc_sky_shader")
 shader_parameter/color_top = Color(0.24, 0.18, 0.3, 1)
 shader_parameter/color_upper = Color(0.48, 0.32, 0.46, 1)
@@ -278,6 +298,7 @@ shader_parameter/cloud_shadow = Color(0.5, 0.36, 0.5, 1)
 shader_parameter/horizon_mist = Color(0.9, 0.8, 0.8, 1)
 
 [sub_resource type="ShaderMaterial" id="WillowGrade"]
+resource_local_to_scene = true
 shader = ExtResource("hc_foreground_grade")
 shader_parameter/shadow_color = Color(0.1, 0.08, 0.14, 1)
 shader_parameter/mid_color = Color(0.3, 0.27, 0.4, 1)
@@ -286,6 +307,7 @@ shader_parameter/strength = 0.75
 shader_parameter/contrast = 1.15
 
 [sub_resource type="ShaderMaterial" id="BuddhaLightLeft"]
+resource_local_to_scene = true
 shader = ExtResource("hc_buddha_light")
 shader_parameter/haze = 0.24
 shader_parameter/desaturate = 0.3
@@ -294,25 +316,27 @@ shader_parameter/low_haze = 0.14
 shader_parameter/shade_map = ExtResource("hc_buddha_shade")
 
 [sub_resource type="ShaderMaterial" id="BuddhaLightRight"]
+resource_local_to_scene = true
 shader = ExtResource("hc_buddha_light")
-shader_parameter/haze = 0.32
-shader_parameter/desaturate = 0.36
-shader_parameter/contrast = 0.72
-shader_parameter/low_haze = 0.16
+shader_parameter/haze = 0.14
+shader_parameter/desaturate = 0.28
+shader_parameter/contrast = 0.88
+shader_parameter/low_haze = 0.1
 shader_parameter/shade_map = ExtResource("hc_buddha_shade")
 
 [sub_resource type="ShaderMaterial" id="BuddhaGapMist"]
 resource_local_to_scene = true
+resource_local_to_scene = true
 shader = ExtResource("hc_volume_mist")
 shader_parameter/shadow_color = Color(0.3, 0.37, 0.4, 1)
 shader_parameter/light_color = Color(0.58, 0.64, 0.66, 1)
-shader_parameter/opacity = 0.32
+shader_parameter/opacity = 0.12
 shader_parameter/scale = 560.0
 shader_parameter/wind = Vector2(-5, 0)
 shader_parameter/parallax = 0.3
 shader_parameter/coverage = 0.55
 shader_parameter/softness = 0.5
-shader_parameter/base_haze = 0.2
+shader_parameter/base_haze = 0.05
 shader_parameter/top_fade = 0.2
 shader_parameter/bottom_fade = 0.05
 shader_parameter/bottom_weight = 0.6
@@ -330,7 +354,6 @@ level_id = &"hallway_chase"
 player_can_jump = true
 player_path = NodePath("Player")
 spawn_point_path = NodePath("SpawnPoint")
-dream_gap_tutorial_enabled = false
 
 [node name="SpawnPoint" type="Marker2D" parent="."]
 
@@ -370,6 +393,7 @@ script = ExtResource("hc_sky_script")
 mist_paths = Array[NodePath]([NodePath("../BuddhaGapMist"), NodePath("../RiverBackMist"), NodePath("../RiverBeamBackMist"), NodePath("../../RiverMidMist"), NodePath("../../RiverLowMist"), NodePath("../../RiverFrontMist")])
 haze_paths = Array[NodePath]([NodePath("../FarBuddhaLeft"), NodePath("../FarBuddhaRight")])
 lit_paths = Array[NodePath]([NodePath("../FarBuddhaLeft"), NodePath("../FarBuddhaRight")])
+ink_water_paths = Array[NodePath]([NodePath("../FarTears01"), NodePath("../FarTears02"), NodePath("../MidTearsFace"), NodePath("../../Beam/MidTearsWood"), NodePath("../../Near/NearWater")])
 darken_path = NodePath("../../Darken/DarkenOverlay")
 
 [node name="FarBuddhaRight" type="Sprite2D" parent="Background/Art/Far"]
@@ -481,6 +505,12 @@ centered = false
 position = Vector2(0, -48)
 texture = ExtResource("hc_mid_wall_01")
 centered = false
+
+[node name="WindowServant" type="Sprite2D" parent="Background/Art/Mid"]
+visible = false
+position = Vector2(6285, 44)
+texture = ExtResource("hc_normal")
+offset = Vector2(0, 158)
 
 [node name="MidWall02" type="Sprite2D" parent="Background/Art/Mid"]
 position = Vector2(5409, -48)
@@ -853,6 +883,7 @@ custom_time_scale = 0.0
 
 [node name="TrapB" type="Node2D" parent="."]
 script = ExtResource("5")
+show_carving = false
 
 [node name="Ghost" type="Area2D" parent="."]
 script = ExtResource("6")
@@ -868,6 +899,14 @@ crawl_enabled = false
 
 [node name="DreamAffected" type="Node" parent="Ghost"]
 script = ExtResource("7")
+
+[node name="PreceptsTrigger" type="Area2D" parent="."]
+position = Vector2(5780, 200)
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PreceptsTrigger"]
+shape = SubResource("PreceptsShape")
 
 [node name="WindowTrigger" type="Area2D" parent="."]
 
@@ -892,6 +931,9 @@ shape = SubResource("ExitShape_1")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
+air_speed_scale = 0.9
+coyote_seconds = 0.11
+jump_buffer_seconds = 0.12
 
 [node name="PlayerVisual" parent="Player" index="1"]
 anim_walk = &"run"
@@ -917,10 +959,30 @@ script = ExtResource("8")
 
 [node name="DialogueBox" parent="." instance=ExtResource("11")]
 player_path = NodePath("../Player")
+boss_speakers = PackedStringArray("家丁")
+
+[node name="Root" parent="DialogueBox" index="1"]
+theme = ExtResource("hc_font_theme")
+
+[node name="ContinueHint" parent="DialogueBox/Root/Panel" index="3"]
+offset_left = 538.0
+offset_top = -80.0
+offset_right = 680.0
+offset_bottom = -54.0
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 2
+
+[node name="WindowEncounter" type="Node" parent="."]
+script = ExtResource("hc_entrance")
+player_path = NodePath("../Player")
+
+[node name="StoryDirector" type="Node" parent="."]
+script = ExtResource("hc_story")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="EnergyPanel" type="Control" parent="UI"]
+theme = ExtResource("hc_font_theme")
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -933,6 +995,7 @@ mouse_filter = 2
 script = ExtResource("hc_dream_gap_meter")
 
 [node name="MsgPanel" type="PanelContainer" parent="UI"]
+theme = ExtResource("hc_font_theme")
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -952,3 +1015,4 @@ layout_mode = 2
 text = " "
 
 [editable path="Player"]
+[editable path="DialogueBox"]

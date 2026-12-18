@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://assets/shaders/dream_paint.gdshaderinc"
 
 uniform float speed : hint_range(0.0, 100.0) = 38.0;
 // Interior patch sampled for the flowing texture. The original alpha stays fixed.
@@ -28,4 +29,5 @@ void fragment() {
 	float flowing_coverage = smoothstep(0.12, 0.46, flowing.a);
 	vec3 color = mix(original.rgb, flowing.rgb, 0.88 * inside * flowing_coverage);
 	COLOR = vec4(color, original.a) * sprite_tint;
+	COLOR = dream_paint(COLOR, sprite_tint, UV, SCREEN_UV);
 }

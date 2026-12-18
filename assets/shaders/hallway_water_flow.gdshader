@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://assets/shaders/dream_paint.gdshaderinc"
 
 const float WAVE_PADDING = 6.0;
 varying vec4 sprite_tint;
@@ -27,4 +28,5 @@ void fragment() {
 	vec4 moving = texture(TEXTURE, (surface + ripple) * TEXTURE_PIXEL_SIZE);
 	float weight = 0.85 * smoothstep(0.25, 0.9, moving.a);
 	COLOR = vec4(mix(contour.rgb, moving.rgb, weight), contour.a) * sprite_tint;
+	COLOR = dream_paint(COLOR, sprite_tint, surface_uv, SCREEN_UV);
 }
