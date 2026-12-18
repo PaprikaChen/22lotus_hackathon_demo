@@ -14,6 +14,12 @@ extends Area2D
 ## 时间接入：子节点 `DreamAffected`（DreamAffectedComponent，TIME_SCALE），
 ## 追击、冒出、硬直的计时都吃 scaled delta——玩家开神之力时鬼魂同步变慢。
 ## 自动加入 group `&"chase_ghost"`，陷阱靠这个 group 识别它。
+##
+## 表现子节点 `Visual` 可选地提供（鸭子类型，家丁 boss 骨骼就有）：
+##  - `get_hand_hit_points()` + `hand_hit_radius`：每帧在这些世界坐标放圆形碰撞，
+##    手部命中跟着骨骼动画走；身体碰撞仍由场景里的 CollisionShape/Polygon 子节点定。
+##  - `get_surge()`（0..1）：`crawl_sync` > 0 时追击速度跟着它一涌一停，平均速度不变。
+## 原画朝左（-x）；往右追时 Visual 和身体碰撞一起水平镜像。
 
 signal emerged ## 冒出前摇结束，进入追击
 signal caught_player(player: Player)
@@ -29,6 +35,11 @@ enum GhostState { DORMANT, EMERGING, CHASING, STUNNED, DEAD }
 ## 被陷阱命中后的硬直秒数（硬直计时也吃减速，实际可被神之力拉长）。
 @export_range(0.2, 5.0, 0.05) var stun_duration: float = 1.2
 @export_range(1, 5) var max_hp: int = 2
+## 追击速度跟 Visual 涌动同步的程度：0 = 匀速，1 = 停顿时完全停住。
+## 速度乘以 lerp(1, 2×surge, crawl_sync)，surge 是余弦起伏，平均速度不变。
+@export_range(0.0, 1.0) var crawl_sync: float = 0.0
+## 掉头的死区（px）：目标在身后这么远以内不转身，免得贴身时来回翻。
+@export var turn_deadzone: float = 40.0
 
 const STUN_TINT := Color(1.0, 0.55, 0.55, 1.0)
 const DEATH_FADE_SECONDS: float = 0.6
@@ -42,6 +53,10 @@ var _fade_tween: Tween = null
 ## 可选：地面高度函数 (x: float) -> float。设了就让鬼魂贴着起伏的地面飘，
 ## 没设就保持原来的固定 y。由关卡下发（地形归关卡，不归鬼魂）。
 var _ground_y: Callable = Callable()
+## 手部碰撞（Visual 提供 get_hand_hit_points 时才有）。
+var _hand_shapes: Array[CollisionShape2D] = []
+## 1 = 原画朝向（朝左），-1 = 镜像朝右。
+var _facing: float = 1.0
 
 @onready var _dream: DreamAffectedComponent = get_node_or_null("DreamAffected")
 ## 表现子节点可选：没有也不影响逻辑（组件保持通用）。
@@ -53,10 +68,12 @@ func _ready() -> void:
 	_home_position = global_position
 	_hp = max_hp
 	visible = false
+	_build_hand_shapes()
 
 
 func _physics_process(delta: float) -> void:
 	var scaled := _dream.get_scaled_delta(delta) if _dream != null else delta
+	_update_hand_shapes()
 	match _state:
 		GhostState.EMERGING:
 			_state_timer -= scaled
@@ -88,7 +105,11 @@ func _chase(scaled_delta: float) -> void:
 	if _player == null:
 		return
 	var dx := _player.global_position.x - global_position.x
+	if absf(dx) > turn_deadzone:
+		_set_facing(-signf(dx))
 	var step := signf(dx) * speed_ratio * _player.move_speed * scaled_delta
+	if crawl_sync > 0.0 and _visual != null and _visual.has_method(&"get_surge"):
+		step *= lerpf(1.0, 2.0 * float(_visual.call(&"get_surge")), crawl_sync)
 	if absf(step) >= absf(dx):
 		global_position.x = _player.global_position.x
 	else:
@@ -163,8 +184,49 @@ func reset_ghost() -> void:
 	_hp = max_hp
 	_state_timer = 0.0
 	modulate.a = 1.0
+	_set_facing(1.0)
 	_restore_visual()
 	visible = false
+
+
+func _build_hand_shapes() -> void:
+	if _visual == null or not _visual.has_method(&"get_hand_hit_points"):
+		return
+	var points: PackedVector2Array = _visual.call(&"get_hand_hit_points")
+	var radius: float = float(_visual.get(&"hand_hit_radius")) if &"hand_hit_radius" in _visual else 14.0
+	for i in points.size():
+		var circle := CircleShape2D.new()
+		circle.radius = radius
+		var shape := CollisionShape2D.new()
+		shape.name = "HandShape%02d" % i
+		shape.shape = circle
+		add_child(shape, false, Node.INTERNAL_MODE_BACK)
+		_hand_shapes.append(shape)
+	_update_hand_shapes()
+
+
+func _update_hand_shapes() -> void:
+	if _hand_shapes.is_empty():
+		return
+	var points: PackedVector2Array = _visual.call(&"get_hand_hit_points")
+	for i in mini(points.size(), _hand_shapes.size()):
+		_hand_shapes[i].global_position = points[i]
+
+
+## 朝向：1 = 原画（朝左），-1 = 镜像。Visual 和身体碰撞一起翻；手部点是世界坐标，自动跟上。
+func _set_facing(dir: float) -> void:
+	if dir == 0.0 or dir == _facing:
+		return
+	_facing = dir
+	if _visual != null:
+		_visual.scale.x = absf(_visual.scale.x) * dir
+	for child in get_children():
+		if child is CollisionPolygon2D or child is CollisionShape2D:
+			(child as Node2D).scale.x = absf((child as Node2D).scale.x) * dir
+
+
+func get_facing() -> float:
+	return _facing
 
 
 func _follow_ground() -> void:

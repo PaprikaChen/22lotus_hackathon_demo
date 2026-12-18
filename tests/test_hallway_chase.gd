@@ -93,6 +93,7 @@ func _run_self_test() -> void:
 	_check(not is_equal_approx(ambience.get_phase(), ph1), "收招后倒放循环继续")
 	trap_a.reset_trap()
 	await _check_plaque_hit_fairness(trap_a)
+	await _check_boss_hitbox(ghost)
 	_check(camera.limit_left == 0 and camera.limit_right == int(_level._length),
 		"相机边界 = 布局全长")
 	_check(absf(trap_a.global_position.x - (_level._a_left + _level._a_right) * 0.5) < 1.0,
@@ -630,6 +631,59 @@ func _check_plaque_hit_fairness(trap_a) -> void:
 	_level._passed_trap_a = false # 上面站到匾额右边时会被算成"过了 A"
 	trap_a.set_physics_process(true)
 	trap_a.reset_trap()
+
+
+## 家丁 boss 换进关卡：骨骼画面 + 身体多边形 + 跟着骨骼动的手部圆；
+## 用玩家自己的碰撞形状做查询，碰到身体 / 手才算，离开轮廓不算。
+func _check_boss_hitbox(ghost) -> void:
+	var visual = ghost.get_node("Visual")
+	_check(visual.has_method("get_hand_hit_points"), "家丁画面换成骨骼 boss")
+	_check(not visual.crawl_enabled, "关卡里 boss 不自己爬，位置由追击逻辑定")
+	var body_shape: CollisionPolygon2D = ghost.get_node("BodyShape")
+	_check(body_shape.polygon.size() > 20, "身体碰撞是按剪影描的多边形")
+	var hands: Array = ghost._hand_shapes
+	_check(hands.size() == 10, "十只手各有一个碰撞圆（%d）" % hands.size())
+	await _wait_physics(2)
+	var points: PackedVector2Array = visual.get_hand_hit_points()
+	var max_err := 0.0
+	for i in hands.size():
+		max_err = maxf(max_err, (hands[i] as Node2D).global_position.distance_to(points[i]))
+	# 骨骼在 _process 里动、碰撞在物理帧里跟，最多差一帧的位移。
+	_check(max_err < 6.0, "手部碰撞跟着掌心走（偏差 %.2f）" % max_err)
+	var player_shape: CollisionShape2D = _body.get_node("CollisionShape2D")
+	var origin: Vector2 = ghost.global_position
+	# 身体中心、最前面那只手 → 命中；身体右后方很远、身体正上方很高 → 不命中。
+	var front := points[0]
+	for p in points:
+		if p.x < front.x:
+			front = p
+	var player_half_h: float = 0.0
+	if player_shape.shape is CapsuleShape2D:
+		player_half_h = (player_shape.shape as CapsuleShape2D).height * 0.5
+	elif player_shape.shape is RectangleShape2D:
+		player_half_h = (player_shape.shape as RectangleShape2D).size.y * 0.5
+	_check(_ghost_overlaps(ghost, player_shape, origin + Vector2(-40, -200)), "碰到身体算抓住")
+	_check(_ghost_overlaps(ghost, player_shape, front), "碰到最前面的手算抓住")
+	_check(not _ghost_overlaps(ghost, player_shape, front + Vector2(-60, 0)), "离最前面的手 60px 不算")
+	_check(not _ghost_overlaps(ghost, player_shape, origin + Vector2(0, -369 - player_half_h - 30)),
+		"在 boss 头顶上方不算")
+	ghost._set_facing(-1.0)
+	_check(visual.scale.x < 0.0 and body_shape.scale.x < 0.0, "往右追时画面和身体碰撞一起镜像")
+	ghost._set_facing(1.0)
+	_check(visual.scale.x > 0.0 and body_shape.scale.x > 0.0, "转回朝左")
+
+
+func _ghost_overlaps(ghost, player_shape: CollisionShape2D, at: Vector2) -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = player_shape.shape
+	q.transform = Transform2D(0.0, at)
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	q.collision_mask = 0xFFFFFFFF
+	for hit in get_world_2d().direct_space_state.intersect_shape(q, 64):
+		if hit.collider == ghost:
+			return true
+	return false
 
 
 func _wait_physics(n: int) -> void:

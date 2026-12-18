@@ -18,6 +18,7 @@
 [ext_resource type="Script" uid="uid://crcswhbbr6st2" path="res://scripts/components/periodic_hazard.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/components/river_crossing.gd" id="5"]
 [ext_resource type="Script" uid="uid://ccdaj2wx2634k" path="res://scripts/components/chase_ghost.gd" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/jiading_boss/JiadingBoss.tscn" id="hc_jiading_boss"]
 [ext_resource type="Script" uid="uid://bkfcts3bdhee5" path="res://scripts/components/dream_affected_component.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/components/screen_shake.gd" id="8"]
 [ext_resource type="Script" uid="uid://djupnfgw52n8a" path="res://scripts/components/follow_camera.gd" id="9"]
@@ -99,9 +100,6 @@ size = Vector2(60, 400)
 
 [sub_resource type="RectangleShape2D" id="ZoneShapeA_1"]
 size = Vector2(300, 150)
-
-[sub_resource type="RectangleShape2D" id="GhostShape_1"]
-size = Vector2(36, 150)
 
 [sub_resource type="RectangleShape2D" id="WindowShape_1"]
 size = Vector2(120, 320)
@@ -858,16 +856,15 @@ script = ExtResource("5")
 
 [node name="Ghost" type="Area2D" parent="."]
 script = ExtResource("6")
-speed_ratio = 1.2
+speed_ratio = 1.05
 emerge_duration = 2.0
+crawl_sync = 0.8
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Ghost"]
-position = Vector2(0, -75)
-shape = SubResource("GhostShape_1")
+[node name="BodyShape" type="CollisionPolygon2D" parent="Ghost"]
+polygon = PackedVector2Array(-59, -369, -51, -366, -30, -351, -12, -350, -8, -358, 12, -362, 23, -358, 31, -361, 37, -352, 42, -346, 49, -327, 47, -320, 52, -313, 56, -300, 56, -289, 48, -277, 46, -266, 52, -257, 68, -246, 72, -235, 64, -213, 68, -200, 73, -190, 74, -183, 73, -176, 69, -166, 61, -156, 56, -142, 42, -133, 39, -117, 42, -104, 39, -94, 33, -88, 26, -83, 19, -83, 0, -92, -20, -118, -32, -121, -37, -111, -38, -98, -33, -86, -24, -70, -11, -57, -4, -54, 3, -54, 9, -41, 21, -35, 29, -36, 40, -25, 47, -22, 58, -23, 66, -29, 74, -29, 84, -13, 97, -10, 89, -6, 48, -8, 24, -5, -1, -7, -10, -4, -21, -4, -55, -7, -68, -4, -76, -6, -85, -5, -75, -10, -73, -17, -78, -26, -65, -23, -57, -20, -50, -20, -44, -26, -43, -36, -54, -46, -57, -53, -55, -71, -57, -82, -64, -90, -73, -93, -82, -90, -96, -83, -106, -85, -114, -88, -127, -100, -140, -105, -144, -111, -142, -132, -144, -140, -160, -150, -160, -168, -175, -180, -182, -191, -185, -200, -185, -208, -180, -219, -168, -222, -154, -218, -145, -218, -141, -225, -141, -233, -150, -241, -150, -249, -149, -258, -158, -271, -161, -288, -158, -297, -148, -306, -127, -314, -123, -320, -120, -329, -105, -334, -99, -350, -88, -361, -76, -368, -62, -369)
 
-[node name="Visual" type="Polygon2D" parent="Ghost"]
-color = Color(0.74, 0.78, 0.88, 0.85)
-polygon = PackedVector2Array(-22, -160, 22, -160, 22, 0, -22, 0)
+[node name="Visual" parent="Ghost" instance=ExtResource("hc_jiading_boss")]
+crawl_enabled = false
 
 [node name="DreamAffected" type="Node" parent="Ghost"]
 script = ExtResource("7")
