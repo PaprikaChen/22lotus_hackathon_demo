@@ -50,6 +50,9 @@ const HIT_INSET: float = 4.0
 const REWIND_TAIL: float = 0.25
 const WARN_TINT := Color(1.0, 0.78, 0.6)
 const TELEGRAPH_JITTER: float = 3.0
+## 砸到地面后匾身震颤：持续秒数、最大幅度（本地像素，横向；竖向减半），越震越弱。
+const SHUDDER_SECONDS: float = 0.35
+const SHUDDER_JITTER: float = 5.0
 ## 收尾碎片的切缝（占匾身宽度的比例）：上沿、中段折点、下沿，像真的断口。
 const GLOW_CUT_LEFT: Array = [0.4, 0.45, 0.38]
 const GLOW_CUT_RIGHT: Array = [0.6, 0.57, 0.63]
@@ -63,7 +66,7 @@ var glow_source: Callable
 var _glow_taken: bool = false
 var _trap: Node = null
 var _last_t: float = -1.0
-var _jitter: float = 0.0
+var _jitter := Vector2.ZERO
 ## [其余匾身, 发光碎片]，每块 {polys 本地轮廓列表, uvs 对应贴图坐标列表, center 重心}
 var _parts: Array[Dictionary] = []
 var _hit_area: Area2D = null
@@ -130,8 +133,17 @@ func _process(_delta: float) -> void:
 	var t: float = _trap.get_cycle_time()
 	var moving := not is_equal_approx(t, _last_t)
 	_last_t = t
-	_jitter = randf_range(-TELEGRAPH_JITTER, TELEGRAPH_JITTER) \
-		if moving and _trap.is_telegraphing() else 0.0
+	_jitter = Vector2.ZERO
+	if moving and not _trap.is_stopped():
+		if _trap.is_telegraphing():
+			_jitter.x = randf_range(-TELEGRAPH_JITTER, TELEGRAPH_JITTER)
+		else:
+			# 落地震颤：只是画面，判定轮廓不跟着抖。神之力钉住时（moving = false）不抖。
+			var since: float = t - _trap.safe_duration - FALL_SECONDS
+			if since >= 0.0 and since < SHUDDER_SECONDS:
+				var k := 1.0 - since / SHUDDER_SECONDS
+				var amp := SHUDDER_JITTER * k * k
+				_jitter = Vector2(randf_range(-amp, amp), randf_range(-amp, amp) * 0.5)
 	queue_redraw()
 
 
@@ -208,7 +220,7 @@ func _draw() -> void:
 		_draw_fallen()
 		return
 	var warn: bool = _trap.is_telegraphing()
-	draw_texture(PLAQUE_TEX, Vector2(_jitter, -_lift() * HANG_HEIGHT) + TEX_OFFSET,
+	draw_texture(PLAQUE_TEX, _jitter + Vector2(0.0, -_lift() * HANG_HEIGHT) + TEX_OFFSET,
 		WARN_TINT if warn else Color.WHITE)
 
 

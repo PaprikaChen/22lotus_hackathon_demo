@@ -82,6 +82,12 @@ const HEAD_POST_SPRITES: Array[Vector2] = [
 	Vector2(3264.0, 504.0), Vector2(3456.0, 501.0), Vector2(3648.0, 501.0)]
 const LOTUS_POST_SPRITES: Array[Vector2] = [
 	Vector2(4251.0, 459.0), Vector2(4443.0, 519.0), Vector2(4641.0, 577.0)]
+## 莲花桩在美术原位上的调整（贴图和碰撞一起挪，2026-12-18 用户定）：
+## 桩与桩的间距放大到 1.1 倍（以 1 号桩为基准），整组再往右挪一点，最后一根抬高一点。
+## 河右岸 _b_right 仍按美术原位（Route）算，不跟着挪。
+const LOTUS_SPACING_SCALE: float = 1.1
+const LOTUS_SHIFT_X: float = 15.0
+const LOTUS_LAST_RAISE: float = 15.0
 ## 地面碰撞带的下缘（世界 y），在画面下缘之外。
 const GROUND_BOTTOM_Y: float = 760.0
 ## 开神之力后匾额、家丁在多少秒内渐渐慢下来（不是一下子定住），线稿世界
@@ -104,6 +110,9 @@ const PLAYER_CLEAR_MARGIN: float = 30.0
 const PLAQUE_UPRIGHT_MARGIN: float = 120.0
 ## 牌匾匾身相对陷阱 A 中心的半宽（hallway_plaque_visual 的 BOARD_X0..X1 + TEX_OFFSET，再乘匾额缩放）。
 const PLAQUE_HALF_WIDTH: float = 179.0 * PlaqueVisualScript.PLAQUE_SCALE
+## 匾额落地震屏（像素, 秒）：玩家附近 / 匾额在画面里但离得远。
+const PLAQUE_SHAKE_NEAR := Vector2(6.0, 0.3)
+const PLAQUE_SHAKE_FAR := Vector2(3.0, 0.25)
 ## 教学段在 B 上失败后，落在 B 前几旅行秒。
 const TRAP_B_CHECKPOINT_LEAD_SECONDS: float = 1.5
 ## 在 B 上（落水）失败几次后给一句提示。
@@ -401,7 +410,7 @@ func _hide_graybox() -> void:
 func _layout_river() -> void:
 	var origin: Vector2 = _trap_b.position
 	var seg1 := _to_local_lines(Route.HEAD_POST_TOPS, origin)
-	var seg2 := _to_local_lines(Route.LOTUS_POST_TOPS, origin)
+	var seg2 := _to_local_lines(get_lotus_post_tops(), origin)
 	var ramp := PackedVector2Array()
 	for p in Route.RAMP:
 		ramp.append(p - origin)
@@ -412,7 +421,28 @@ func _layout_river() -> void:
 			_post_sprite("head_post_%02d.png" % (i + 1), HEAD_POST_SPRITES[i] - origin), i)
 	for i in LOTUS_POST_SPRITES.size():
 		_trap_b.attach_visual(2,
-			_post_sprite("lotus_post_%02d.png" % (i + 1), LOTUS_POST_SPRITES[i] - origin), i)
+			_post_sprite("lotus_post_%02d.png" % (i + 1),
+				LOTUS_POST_SPRITES[i] + _lotus_post_offset(i) - origin), i)
+
+
+## 第 i 根莲花桩相对美术原位的偏移（见 LOTUS_SPACING_SCALE）。
+func _lotus_post_offset(i: int) -> Vector2:
+	var base_x: float = Route.LOTUS_POST_TOPS[0][0].x
+	var dx: float = (Route.LOTUS_POST_TOPS[i][0].x - base_x) * (LOTUS_SPACING_SCALE - 1.0)
+	var dy: float = -LOTUS_LAST_RAISE if i == Route.LOTUS_POST_TOPS.size() - 1 else 0.0
+	return Vector2(dx + LOTUS_SHIFT_X, dy)
+
+
+## 莲花桩上沿（世界坐标），已含间距 / 平移 / 抬高的调整。测试也用它。
+func get_lotus_post_tops() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for i in Route.LOTUS_POST_TOPS.size():
+		var off := _lotus_post_offset(i)
+		var line := PackedVector2Array()
+		for p in Route.LOTUS_POST_TOPS[i]:
+			line.append(p + off)
+		out.append(line)
+	return out
 
 
 func _to_local_lines(lines: Array[PackedVector2Array], origin: Vector2) -> Array[PackedVector2Array]:
@@ -613,11 +643,15 @@ func _on_ability_denied() -> void:
 	_deny_tween.tween_property(_energy_panel, "modulate", Color.WHITE, 0.3)
 
 
-## 落闸只有在玩家附近才震（1.5 旅行秒内）。
+## 匾额砸到地面：玩家附近（1.5 旅行秒内）震得明显些；匾额还在画面里时整个场景
+## 微微一震；离得更远就不震（周期 2 秒一次，满关都震会很吵）。
 func _on_gate_slammed() -> void:
-	if absf(_player.global_position.x - _trap_a.global_position.x) \
-			< _player.move_speed * 1.5:
-		_shake.shake(5.0, 0.2)
+	var dist := absf(_player.global_position.x - _trap_a.global_position.x)
+	var half_view := get_viewport_rect().size.x * 0.5 / maxf(_camera.zoom.x, 0.01)
+	if dist < _player.move_speed * 1.5:
+		_shake.shake(PLAQUE_SHAKE_NEAR.x, PLAQUE_SHAKE_NEAR.y)
+	elif dist < half_view + PLAQUE_HALF_WIDTH:
+		_shake.shake(PLAQUE_SHAKE_FAR.x, PLAQUE_SHAKE_FAR.y)
 
 
 func _on_ghost_passed_safely(_ghost_node) -> void:

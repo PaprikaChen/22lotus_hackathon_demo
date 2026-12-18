@@ -274,7 +274,7 @@ func _run_self_test() -> void:
 	var on_head: bool = _body.is_on_floor()
 	_check(on_head and absf(_body.global_position.y - _top_y(head, head_x, 30.0)) < 3.0
 		and not _level._is_resetting, "神之力下能站在人头桩上")
-	var lotus: PackedVector2Array = _level.Route.LOTUS_POST_TOPS[0]
+	var lotus: PackedVector2Array = _level.get_lotus_post_tops()[0]
 	var lotus_x: float = (lotus[0].x + lotus[lotus.size() - 1].x) * 0.5
 	_place_at(Vector2(lotus_x, _top_y(lotus, lotus_x) - 30.0))
 	# 从 30px 高处落下刚好要 12 帧上下，固定等 12 帧会差一点没落地；等它真正落稳。
