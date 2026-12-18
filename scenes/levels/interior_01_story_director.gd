@@ -78,6 +78,8 @@ const FLAG_LETTER_READ := &"interior_01.letter_read"
 ## 留一口气的时间：紧接着出会显得赶，玩家还没从信里出来。
 @export_range(0.0, 10.0, 0.1, "suffix:s") var screen_cue_delay: float = 2.0
 @export var player_path: NodePath = ^"../Player"
+## 读信用竖排信笺（VerticalLetterView，占位版）；关掉则回到旧的整屏逐段文字（LetterOverlay）。
+@export var use_vertical_letter: bool = true
 
 @export_group("BGM")
 ## 屋内的常规 BGM。回忆片段期间让位给 MemoryBgm，放完再淡回来。
@@ -131,6 +133,8 @@ const FLAG_LETTER_READ := &"interior_01.letter_read"
 var _playing: bool = false
 var _stones_playing: bool = false
 var _medicine_point_playing: bool = false
+## 竖排信笺：代码里建，不进 .tscn（占位阶段方便整体撤换）。
+var _letter_view: VerticalLetterView = null
 
 
 func _connect_actors() -> void:
@@ -144,6 +148,10 @@ func _connect_actors() -> void:
 		_shelf_puzzle.solved.connect(_on_shelf_puzzle_solved)
 	if _letter_point != null:
 		_letter_point.interacted.connect(_on_letter_examined)
+	if use_vertical_letter:
+		_letter_view = VerticalLetterView.new()
+		_letter_view.name = "VerticalLetter"
+		add_child(_letter_view)
 
 
 ## 信件探索点跟着解谜 Flag 走：读档进关和现场解开都经过同一个函数。
@@ -324,17 +332,32 @@ func _apply_screen_passage_availability() -> void:
 	_set_area_enabled(_screen_passage, StoryFlagManager.has_flag(FLAG_LETTER_READ))
 
 
-## 整屏读信：先一句旁白说明这是什么，再逐段放信文，空格推进。
+## 读信：先一句旁白说明这是什么，再逐段放信文，空格推进。
+## 竖排信笺版：段落浮现在信纸上、不消失，最后一句旁白落在信纸下方。
 func _on_letter_examined(_player_node: Node) -> void:
-	if _letter == null or _letter.is_showing():
-		return
-	_lock_player_with(LETTER_LOCK)
-	await _letter.show_line(LETTER_INTRO)
-	await _letter.show_line(LETTER_TEXT)
-	await _letter.show_line(LETTER_CLOSING)
-	await _letter.end_session()
+	if _letter_view != null:
+		if _letter_view.is_showing():
+			return
+		_lock_player_with(LETTER_LOCK)
+		await _letter_view.open()
+		await _letter_view.show_caption(LETTER_INTRO)
+		await _letter_view.show_letter(LETTER_TEXT)
+		await _letter_view.show_caption(LETTER_CLOSING)
+		await _letter_view.close()
+	else:
+		if _letter == null or _letter.is_showing():
+			return
+		_lock_player_with(LETTER_LOCK)
+		await _letter.show_line(LETTER_INTRO)
+		await _letter.show_line(LETTER_TEXT)
+		await _letter.show_line(LETTER_CLOSING)
+		await _letter.end_session()
 	_unlock_player_with(LETTER_LOCK)
 	_on_letter_finished()
+
+
+func get_letter_view() -> VerticalLetterView:
+	return _letter_view
 
 
 ## 信收掉之后：一声提示音 + 一句字幕把玩家指回屏风，并放开那个出口。

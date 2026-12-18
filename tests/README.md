@@ -90,6 +90,7 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
   Flag 重进关卡直接转走、不重演。醒来演出本身在 `test_courtyard_04_wake`。
   机制全量断言在 chase_whitebox，这里不重复。开窗运行 = 直接加载关卡
   当观察房。
+- `test_hallway_return_hops.tscn` — 游廊追逐关返程跳桩：神之力下从右岸一路往左真按键跳回左岸（莲花桩台阶）
 
 - `test_courtyard_04_wake.tscn` — courtyard_04 开场醒来（从游廊追逐吓晕
   过来）：带着交接 Flag 进关第一帧就黑、醒在关卡开头、锁输入期间左右张望
@@ -137,5 +138,12 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
     妈妈右前方（从妈妈带着他变成他带着妈妈）。
   - **其他**：妈妈皮影身下有三根操纵杆（终幕没有）；第 5 幕妈妈和爸爸从中间偏左
     （x=560）开始，字幕在右下空白处（都写在 `ShadowPlayConfig`）。
+
+- `boss_rig/boss_rig_room.tscn` — 家丁 boss 骨骼试看房：boss 从右往左爬、爬出左边
+  回到右边。手动：Shift 神之力（看变慢），E 开关自动睁闭眼，空格暂停。
+- `test_jiading_boss.tscn` — boss 骨骼冒烟：18 层（含合成的半睁眼）都绑上骨骼、权重和为 1、10 条
+  手臂同一帧方向不同、根部连着躯干、一涌一停往左爬、神之力下变慢、顶上胳膊肘部
+  大幅上下弯、几条手臂偶尔往左够、两组眼睛随机
+  时长各自睁闭（四种组合都有、中间过半睁眼）。
 
 Never test these base systems inside real story levels.

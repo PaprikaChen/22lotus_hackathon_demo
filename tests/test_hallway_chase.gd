@@ -70,6 +70,8 @@ func _run_self_test() -> void:
 	_check(fwd > 2.0 * (0.25 + 0.25), "正放比倒带慢一倍以上（正放 %.2f 秒）" % fwd)
 	trap_a.set_cycle_time(1.0)
 	WorldTimeManager.request_slow_time()
+	_check(is_equal_approx(WorldTimeManager.get_active_time_remaining(), 4.0),
+		"神之力满能量可用 4 秒")
 	await _wait_frames(3)
 	var t_early: float = trap_a.get_cycle_time()
 	_check(t_early > 1.02, "刚开神之力匾额还在动，不是一下定住（%.3f）" % t_early)
@@ -90,6 +92,7 @@ func _run_self_test() -> void:
 	_check(not keeper.is_showing(), "收招后彩色副本隐藏")
 	_check(not is_equal_approx(ambience.get_phase(), ph1), "收招后倒放循环继续")
 	trap_a.reset_trap()
+	await _check_plaque_hit_fairness(trap_a)
 	_check(camera.limit_left == 0 and camera.limit_right == int(_level._length),
 		"相机边界 = 布局全长")
 	_check(absf(trap_a.global_position.x - (_level._a_left + _level._a_right) * 0.5) < 1.0,
@@ -115,7 +118,7 @@ func _run_self_test() -> void:
 	var ground: Node = _level.get_node("Geometry/Ground")
 	_check(ground.get_child_count() == _level.Route.GROUND_SEGMENTS.size(), "每段地面一块碰撞")
 	var space: PhysicsDirectSpaceState2D = _level.get_world_2d().direct_space_state
-	var probe := PhysicsPointQueryParameters2D.new()
+	var probe := PhysicsRayQueryParameters2D.new()
 	probe.collision_mask = 1
 	var art_ok := true
 	for seg: PackedVector2Array in _level.Route.GROUND_SEGMENTS:
@@ -124,16 +127,17 @@ func _run_self_test() -> void:
 			if absf(edge.y) > absf(edge.x) * 0.5:
 				continue # 陡边（崖壁、裂缝口）上下探不出上沿
 			var mid: Vector2 = (seg[k - 1] + seg[k]) * 0.5
-			probe.position = mid + Vector2(0.0, 2.0)
-			var below_hit: bool = _hits(space, probe, ground)
-			probe.position = mid + Vector2(0.0, -2.0)
-			var above_hit: bool = _hits(space, probe, ground)
-			if not below_hit or above_hit:
+			probe.from = mid - Vector2(0.0, 2.0)
+			probe.to = mid + Vector2(0.0, 2.0)
+			var hit := space.intersect_ray(probe)
+			if hit.get("collider") != ground or not (hit.position as Vector2).is_equal_approx(mid):
 				art_ok = false
-	_check(art_ok, "碰撞上缘贴着美术地面的上沿")
-	probe.position = Vector2((_level.Route.GROUND_SEGMENTS[0][-1].x
-		+ _level.Route.GROUND_SEGMENTS[1][0].x) * 0.5, 600.0)
-	_check(not _hits(space, probe, ground), "地面裂缝里没有碰撞")
+	_check(art_ok, "实际碰撞与关卡地面曲线吻合")
+	var gap_x: float = (_level.Route.GROUND_SEGMENTS[0][-1].x
+		+ _level.Route.GROUND_SEGMENTS[1][0].x) * 0.5
+	probe.from = Vector2(gap_x, 420.0)
+	probe.to = Vector2(gap_x, 760.0)
+	_check(space.intersect_ray(probe).get("collider") != ground, "地面裂缝里没有碰撞")
 	_check(_level.has_node("FlowerHazard"), "裂缝里有浮游花的判定区")
 	var landed: bool = await _until(_body.is_on_floor, 60)
 	_check(landed and absf(_body.global_position.y
@@ -142,34 +146,51 @@ func _run_self_test() -> void:
 	var idle_anim := String((_body.get_node("PlayerVisual/Sprite") as AnimatedSprite2D).animation)
 	_check(not _body.is_chase_mode() and idle_anim.begins_with("chase_idle"),
 		"教学段也用追逐战的侧身待机（%s）" % idle_anim)
+	# 贴地倾斜：在出生那段地面（陷阱 A 引导区之前）找最陡的一处站上去，画面要朝坡的方向歪、不超过上限。
+	var visual := _body.get_node("PlayerVisual") as PlayerVisual
+	_check(visual.ground_tilt_enabled, "追逐关打开了贴地倾斜")
+	var seg: PackedVector2Array = _level.Route.GROUND_SEGMENTS[0]
+	var steep_x := 0.0
+	var steep_slope := 0.0
+	var sx := seg[0].x + 60.0
+	while sx < minf(seg[-1].x, 580.0) - 60.0:
+		var sl: float = (_level.get_floor_y_at(sx + 25.0) - _level.get_floor_y_at(sx - 25.0)) / 50.0
+		if absf(sl) > absf(steep_slope):
+			steep_slope = sl
+			steep_x = sx
+		sx += 10.0
+	_place(steep_x)
+	await _wait_frames(45)
+	var tilt := visual.get_ground_tilt()
+	_check(_body.is_on_floor() and absf(tilt) > 0.05 and signf(tilt) == signf(steep_slope)
+		and absf(tilt) <= deg_to_rad(visual.ground_tilt_max_degrees) + 0.001,
+		"站在斜坡上画面跟着坡歪（坡 %.2f，歪 %.1f°）" % [steep_slope, rad_to_deg(tilt)])
+	_check(absf(visual.position.y - 30.5 * absf(tan(tilt))) < 0.01,
+		"歪的时候画面往下压到坡面上")
+	_place_at(_body.global_position + Vector2(0.0, -200.0))
+	await _wait_frames(8)
+	_check(absf(visual.get_ground_tilt()) < absf(tilt), "离地后慢慢回正")
+	var upright: Vector2 = visual.ground_tilt_upright_zones[0]
+	_check(upright.x < _level._a_left and upright.y > _level._a_right,
+		"牌匾附近划为直立区（%.0f..%.0f）" % [upright.x, upright.y])
+	_check(not visual._in_upright_zone(steep_x)
+		and visual._in_upright_zone((_level._a_left + _level._a_right) * 0.5),
+		"直立区判断：斜坡那处不在、牌匾正下方在")
+	_place(_level._spawn.position.x)
+	await _wait_frames(30)
 
-	# --- 1b. 神之力教学：A 前讲解 + 常驻提示；B 自己发现 ---
+	# --- 1b. 暂停神之力教学，保留 A/B 检查点 ---
 	var dialogue = _level.get_node("DialogueBox")
 	var hint: Label = _level._tutorial_hint
-	_check(not hint.visible and not dialogue.is_showing(), "开讲前没有教学提示")
 	_place(_level._a_left - 0.5 * _body.move_speed)
-	var intro: bool = await _until(func() -> bool: return dialogue.is_showing())
-	_check(intro and dialogue.get_current_text() == _level.TRAP_A_INTRO.get_slice("\n", 0),
-		"走近陷阱A时讲解神之力")
-	_check(not hint.visible, "讲解期间不叠按键提示")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var adv: Label = _level._advance_hint
-	_check(adv.visible and adv.text.contains("空格") and adv.text.contains("1 / 4"),
-		"对话开着时醒目提示按空格继续（%s）" % adv.text)
-	_check(not _level._msg_panel.visible, "没有消息时不显示空的消息条")
-	dialogue.hide_box()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_check(not adv.visible, "对话关掉后翻页提示隐藏")
-	var hint_shown: bool = await _until(func() -> bool: return hint.visible, 60)
-	_check(hint_shown, "讲解后常驻按键提示")
+	await _wait_frames(3)
+	_check(not hint.visible and not dialogue.is_showing(), "走近匾额没有教学和按键提示")
 	_level._on_trap_player_hit(_body, trap_a)
 	await _level.run_reset
 	await _wait_frames(2)
 	_check(absf(_body.global_position.x - _level._spawn.position.x) < 2.0,
 		"没过A就失败回出生点")
-	_check(not dialogue.is_showing() and hint.visible, "重来不再重讲，提示仍在")
+	_check(not dialogue.is_showing() and not hint.visible, "重来仍没有教学提示")
 	_place(_level._a_right + 60.0)
 	await _wait_frames(2)
 	_check(_level._passed_trap_a and not hint.visible, "穿过A后提示消失")
@@ -184,27 +205,47 @@ func _run_self_test() -> void:
 	await _level.run_reset
 	await _wait_frames(2)
 	_check(absf(_body.global_position.x - checkpoint_x) < 2.0, "再次在B上失败仍回B前")
-	_check(dialogue.is_showing() and dialogue.get_current_text() == _level.TRAP_B_HINT,
-		"在B上失败两次后轻轻提示")
-	dialogue.hide_box()
+	_check(not dialogue.is_showing(), "在B上失败两次也不显示教学提示")
 
-	# --- 1c'. 浮游花：裂缝必须跳过去，掉进去碰到花 = 失败 ---
-	var hz: Rect2 = _level.FLOWER_HAZARD
-	# （站在两侧尖顶上安全由走查验证：这里一站上去就进了 A 的讲解触发距离。）
-	_check(hz.position.y > 445.0 + 4.0, "花的判定区在两侧尖顶以下")
-	_place_at(hz.get_center() + Vector2(0.0, -hz.size.y * 0.5 + 30.0))
-	var flower_hit: bool = await _until(func() -> bool: return _level._is_resetting, 30)
-	_check(flower_hit, "掉进裂缝碰到浮游花 = 失败")
+	# --- 1c'. 浮游花：跑跳能越过花冠，直接跑上去会触发演出 ---
+	_place(540.0)
+	await _until(_body.is_on_floor, 60)
+	Input.action_press(&"move_right")
+	await _until(func() -> bool: return _body.global_position.x >= 585.0, 40)
+	Input.action_press(&"jump")
+	await _wait_frames(2)
+	Input.action_release(&"jump")
+	var cleared_flower: bool = await _until(func() -> bool:
+		return _body.global_position.x > 720.0 and _body.is_on_floor(), 65)
+	Input.action_release(&"move_right")
+	_check(cleared_flower and not _level._is_resetting, "正常跑跳能越过第一处裂隙的花冠")
+	if _level._is_resetting:
+		await _level.run_reset
+
+	var flower: Polygon2D = _level._flower
+	var rest_tip_y: float = flower.polygon[0].y
+	_place(540.0)
+	await _until(_body.is_on_floor, 60)
+	Input.action_press(&"move_right")
+	var flower_hit: bool = await _until(func() -> bool: return _level._is_resetting, 45)
+	Input.action_release(&"move_right")
+	_check(flower_hit, "直接跑进裂隙碰到花会触发失败")
 	if flower_hit:
+		await _wait_frames(10)
+		_check(flower.polygon[0].y < rest_tip_y - 10.0 and _body.is_input_locked(),
+			"碰花后先锁输入并长高")
 		await _level.run_reset
 		await _wait_frames(2)
-	_check(_body.global_position.x > hz.end.x + 100.0, "碰到花后回到检查点（已过 A：B 前）")
+	_check(absf(_body.global_position.x - _level._spawn.position.x) < 2.0
+		and is_equal_approx(flower.polygon[0].y, rest_tip_y), "碰花后回出生点，花恢复原状")
 
 	# --- 1d. 河：挡路不杀人；桩子只在神之力下浮出；倒梁一直能歇；落水回 B 前 ---
 	var v: float = _body.move_speed
 	var rest_range: Vector2 = trap_b.get_rest_range() + Vector2.ONE * trap_b.global_position.x
-	_check(trap_b.get_span() > 3.0 * v, "河宽超过一条能量（一口气过不去）")
-	_check(rest_range.x - _level._b_left < 3.0 * v and _level._b_right - rest_range.y < 3.0 * v,
+	var full_run_distance: float = WorldTimeManager.max_slow_duration * v
+	_check(trap_b.get_span() > full_run_distance, "河宽超过一条能量（一口气过不去）")
+	_check(rest_range.x - _level._b_left < full_run_distance
+		and _level._b_right - rest_range.y < full_run_distance,
 		"每组桩子一条能量过得完")
 	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid()
 		and not trap_b.is_carving_visible(), "平时只看得见水和倒梁：没有桩子、墙上没有记号")
@@ -218,10 +259,8 @@ func _run_self_test() -> void:
 	await _wait_frames(45)
 	_check(_body.global_position.x < _level._b_left and _body.is_on_floor()
 		and not _level._is_resetting, "没开神之力走到岸边被挡住，不会掉下去")
-	var bank_hint: bool = await _until(func() -> bool: return dialogue.is_showing(), 300)
-	_check(bank_hint and dialogue.get_current_text() == _level.TRAP_B_BANK_HINT,
-		"在岸边呆站够久提示一句")
-	dialogue.hide_box()
+	await _wait_frames(ceili(_level.TRAP_B_BANK_HINT_SECONDS * Engine.physics_ticks_per_second))
+	_check(not dialogue.is_showing(), "在岸边等够久也不显示教学提示")
 	_body.set_scripted_direction(0.0)
 	WorldTimeManager.request_slow_time()
 	await _wait_frames(2)
@@ -238,8 +277,10 @@ func _run_self_test() -> void:
 	var lotus: PackedVector2Array = _level.Route.LOTUS_POST_TOPS[0]
 	var lotus_x: float = (lotus[0].x + lotus[lotus.size() - 1].x) * 0.5
 	_place_at(Vector2(lotus_x, _top_y(lotus, lotus_x) - 30.0))
-	await _wait_frames(12)
-	var on_lotus: bool = _body.is_on_floor()
+	# 从 30px 高处落下刚好要 12 帧上下，固定等 12 帧会差一点没落地；等它真正落稳。
+	# 瞬移后头一两帧还带着上一处的 on_floor，先跳过。
+	await _wait_frames(4)
+	var on_lotus: bool = await _until(_body.is_on_floor, 40)
 	_check(on_lotus and absf(_body.global_position.y - _top_y(lotus, lotus_x, 30.0)) < 3.0,
 		"神之力下能站在莲花桩上")
 	var ramp_x: float = rest_mid
@@ -276,6 +317,9 @@ func _run_self_test() -> void:
 	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(),
 		"重来后河恢复原样（桩子沉着，倒梁还在）")
 
+	_check(await _run_ground_section(1380.0, 2640.0), "石像堆可全程贴地跑过")
+	_check(await _run_ground_section(4810.0, 5750.0), "太湖石斜坡可全程贴地跑过")
+
 	# --- 1c. 家丁没死，出口不放行 ---
 	var exit_gate = _level.get_node("ToCourtyard04")
 	var early_left: Array[String] = []
@@ -286,6 +330,9 @@ func _run_self_test() -> void:
 	_check(early_left.is_empty() and _level._phase == 0, "家丁没死走进出口也走不了")
 
 	# --- 2. 窗户触发追逐 ---
+	var sky = _level.get_node("Background/Art/Far/Sky")
+	_check(sky.get_mood() == sky.MOOD_CALM and is_zero_approx(sky.get_blend()),
+		"遇到家丁前天空是胭脂雾（C）")
 	_place(_level._window_x - 10.0)
 	var triggered: bool = await _until(func() -> bool: return _level._phase == 1)
 	_check(triggered, "进窗区切到追逐段")
@@ -293,6 +340,8 @@ func _run_self_test() -> void:
 	_check(not ghost.is_dormant(), "鬼魂被激活")
 	var emerged: bool = await _until(ghost.is_chasing, 300)
 	_check(emerged, "前摇结束进入追击")
+	_check(sky.get_mood() == sky.MOOD_DREAD, "遇到家丁后天空换成青绿梦境（B）")
+	_check(sky.get_blend() > 0.0, "天空开始往 B 渐变")
 	_check(is_zero_approx(camera.look_offset_x), "追逐时镜头不偏向家丁")
 	_check(absf(ghost.global_position.y - _level.get_floor_y_at(ghost.global_position.x)) < 0.5,
 		"家丁贴着起伏的地面飘")
@@ -302,6 +351,9 @@ func _run_self_test() -> void:
 	await _level.run_reset
 	await _wait_frames(2)
 	_check(_level._phase == 0, "复位回教学段")
+	var dread_done: bool = await _until(func() -> bool: return is_equal_approx(sky.get_blend(), 1.0),
+		ceili((sky.DREAD_FADE_SECONDS + 0.5) * Engine.physics_ticks_per_second))
+	_check(sky.get_mood() == sky.MOOD_DREAD and dread_done, "复位后天空仍是 B，不变回 C")
 	_check(not _body.is_chase_mode() and _body.jump_enabled, "复位后关掉追逐模式（整关仍能跳）")
 	_check(ghost.is_dormant() and not ghost.visible, "复位后鬼魂回蛰伏")
 	_check(not door_shape.disabled, "复位后左门重新锁死")
@@ -464,6 +516,19 @@ func _place(x: float) -> void:
 	_body.velocity = Vector2.ZERO
 
 
+func _run_ground_section(start_x: float, end_x: float) -> bool:
+	_place(start_x)
+	# 瞬移后的首帧仍可能带着上一段地面的 on_floor 状态。
+	await _wait_frames(2)
+	if not await _until(_body.is_on_floor, 60):
+		return false
+	Input.action_press(&"move_right")
+	var reached: bool = await _until(func() -> bool:
+		return _body.global_position.x >= end_x or not _body.is_on_floor(), 350)
+	Input.action_release(&"move_right")
+	return reached and _body.global_position.x >= end_x and _body.is_on_floor()
+
+
 func _check(condition: bool, label: String) -> void:
 	if condition:
 		_pass_count += 1
@@ -500,9 +565,73 @@ func _top_y(line: PackedVector2Array, x: float, half_width: float = 0.0) -> floa
 	return best
 
 
-## 点 probe 是否落在 body 的碰撞里（不管别的物体，比如站在那儿的玩家）。
-func _hits(space: PhysicsDirectSpaceState2D, probe: PhysicsPointQueryParameters2D, body: Node) -> bool:
-	for hit: Dictionary in space.intersect_point(probe):
-		if hit.collider == body:
-			return true
-	return false
+## 匾额缩放 / 层级 / 判定：判定轮廓跟着画面落下，画面没碰到就不算砸中（2026-12-18）。
+## 陷阱相位手动钉住（停掉它的物理帧，不推进也不判定），只看匾额 HitArea 和玩家是否重叠。
+func _check_plaque_hit_fairness(trap_a) -> void:
+	var plaque = trap_a.get_node("PlaqueVisual")
+	var hit: Area2D = plaque.get_hit_area()
+	_check(is_equal_approx(plaque.scale.x, 0.85) and is_equal_approx(plaque.scale.y, 0.85),
+		"匾额整体缩放 0.85")
+	_check(trap_a.hit_area == hit and hit.get_parent() == plaque, "砸中判定用匾额自带的轮廓（同样缩放）")
+	_check(plaque.z_index > _body.z_index
+		and trap_a.get_index() < _level.get_node("Background").get_index(),
+		"匾额画在人物之前，前景栏杆仍在匾额之前")
+	var hang_world: float = plaque.HANG_HEIGHT * plaque.scale.y
+	_check(hang_world > 240.0 + 1.0, "匾额最高点比原来（240）更高（%.0f）" % hang_world)
+	var spawn_pos: Vector2 = _body.global_position
+	trap_a.set_physics_process(false)
+	var mid_x: float = trap_a.global_position.x
+	var floor_y: float = trap_a.global_position.y
+	var fall_from: float = trap_a.safe_duration
+	var fall_to: float = trap_a.safe_duration + plaque.FALL_SECONDS
+	# 自由落体：前半段时间落的距离只有全程的 1/4。
+	trap_a.set_cycle_time(fall_from)
+	var y0: float = plaque._lift()
+	trap_a.set_cycle_time(fall_from + plaque.FALL_SECONDS * 0.5)
+	var y_half: float = plaque._lift()
+	_check(is_equal_approx(y0, 1.0) and absf(y_half - 0.75) < 0.01, "砸下由慢到快（半程时间只落了 1/4）")
+	# 站在匾额正下方：刚开始落时（已是危险相位）匾额在头顶，不算砸中；落到底才算。
+	var slams := [0]
+	plaque.slammed.connect(func() -> void: slams[0] += 1)
+	_body.velocity = Vector2.ZERO
+	_body.global_position = Vector2(mid_x, floor_y)
+	trap_a.set_cycle_time(fall_from)
+	await _wait_physics(3)
+	_check(trap_a.is_dangerous() and not hit.overlaps_body(_body), "匾额刚开始落、还在头顶时不算砸中")
+	var first_hit_t := -1.0
+	var steps := 30
+	for i in steps + 1:
+		var t: float = fall_from + (fall_to - fall_from) * float(i) / float(steps)
+		trap_a.set_cycle_time(t)
+		await _wait_physics(2)
+		if hit.overlaps_body(_body):
+			first_hit_t = t
+			break
+	trap_a.set_cycle_time(fall_to + 0.05)
+	await _wait_physics(2)
+	# 匾身最低点（右下角）离地 = lift × 挂起高度；人物高 222，最低点低于头顶才可能碰到。
+	var lowest_at_hit: float = -1.0
+	if first_hit_t >= 0.0:
+		var u: float = (first_hit_t - fall_from) / plaque.FALL_SECONDS
+		lowest_at_hit = (1.0 - u * u) * hang_world
+	_check(first_hit_t >= 0.0 and lowest_at_hit < 222.0,
+		"匾身落到人物头顶以下才算砸中（首次命中时匾底离地 %.0f）" % lowest_at_hit)
+	_check(slams[0] == 1, "匾额落地那一刻发一次 slammed（震屏）")
+	# 压在地上：匾身左右边缘以外不算，边缘以内（包括左端翘起的那头）算。
+	var half: float = 179.0 * 0.85
+	for case in [[-half - 45.0, false], [half + 45.0, false], [-half + 20.0, true],
+			[half - 20.0, true], [0.0, true]]:
+		_body.global_position = Vector2(mid_x + float(case[0]), floor_y)
+		await _wait_physics(3)
+		_check(hit.overlaps_body(_body) == bool(case[1]),
+			"匾额落地时离中线 %.0f：%s" % [case[0], "砸中" if case[1] else "没碰到"])
+	_body.global_position = spawn_pos
+	await _wait_physics(3)
+	_level._passed_trap_a = false # 上面站到匾额右边时会被算成"过了 A"
+	trap_a.set_physics_process(true)
+	trap_a.reset_trap()
+
+
+func _wait_physics(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame

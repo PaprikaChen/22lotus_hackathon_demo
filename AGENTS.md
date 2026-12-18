@@ -297,6 +297,22 @@
   `sequence_puzzle.gd` + `sequence_puzzle_item.gd`（按顺序点物品，
   **答案是 Inspector 里的数组顺序，不要写进代码**；正式架子谜题启动后右下角
   显示高亮“跳过谜题”，复用 `_complete()` 写原 Flag、恢复玩家并发 `solved`）。
+- 家丁 boss 骨骼（2026-12-17，第一阶段，**还没接进任何关卡**）：
+  `scenes/enemies/jiading_boss/JiadingBoss.tscn` + `jiading_boss.gd`（@tool）。
+  读 `assets/art/sprites/jiading_boss/jiading_boss_layout.json`（PSD 原尺寸图层、
+  画布坐标）和 `jiading_boss_rig.json`（骨骼点，PSD 画布坐标，从贴图自动算初值、
+  可手调），运行时生成 Skeleton2D / Bone2D 和每层一个贴图网格 Polygon2D
+  （格子网格、权重按到骨头距离算；内部子节点，不存进场景）。躯干 3 节 + 底座 +
+  帽子、14 个肿块骨（眼睛和身体同一组权重，跟着鼓）、10 条手臂各 5 节。
+  动作全程序驱动、走 WorldTimeManager 缩放时间：一涌一停往左爬（上身前倾、
+  底座压扁）、手臂正弦摆（肩→腕相位滞后、各条按黄金角错开；rig json 的 `elbow`
+  让最上面那条胳膊的肘部额外大幅上下弯；`reach_arms` 里的几条按随机间隔偶尔
+  往左够：转平一些、从肩拉长、手掌不变形）、肿块小幅胀缩；两组眼睛各自按随机
+  时长睁闭（`eye_open_range` / `eye_closed_range`，种子固定），四种组合不规则交替，闭眼先过
+  `eye_close_half_seconds`（0.2s，慢）、睁眼过 `eye_open_half_seconds`（0.05s，快）的半睁眼（`eye_1_half` / `eye_2_half` 是用睁眼图合成的，
+  不在 PSD 里：每只眼切掉上半截、画一条眼皮线）；
+  参数都是导出项。`display_scale` 0.17 ≈ 400px 高（画布有留白），终值归用户。
+  试看房 `tests/boss_rig/boss_rig_room.tscn`，测试 `tests/test_jiading_boss.tscn`。
 - 拼贴摆放组件（`scripts/components/`，目前只有测试场景在用）：
   `collage_board.gd`（CollageBoard：一幕的「摆放阶段」——素材栏升起 → 鼠标拖
   `CollagePiece` 到 `CollageSlot` 吸附或在 `free_area` 里自由放下 → 全部摆好 →

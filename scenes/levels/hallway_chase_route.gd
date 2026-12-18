@@ -1,16 +1,72 @@
 extends RefCounted
-## 游廊追逐关的地面碰撞（世界坐标，x 递增），由 gen 脚本从美术图层的不透明像素
-## 量出来（2026-12-17，用户给的“地面碰撞示意图”里的图层）：每段是那一段地面的上沿，
-## 每像素列取最上面的不透明点，再按 1px 误差抽稀。图上没画的地方没有碰撞。
-## 改地形就重新跑生成脚本，不要手改。
+## 游廊追逐关的地面上沿（世界坐标，x 递增）。
+## 普通地面按不透明像素上沿生成。石像堆和太湖石区使用按美术标注描出的通行线。
 
 ## 常驻的地面（主体-地面 1/2/4、佛像坑、近景-假山路），每段一个上沿折线。
 const GROUND_0: PackedVector2Array = [
 	Vector2(0, 515), Vector2(393.5, 515), Vector2(416.5, 510), Vector2(425.5, 503), Vector2(451.5, 498), Vector2(465.5, 491), Vector2(471.5, 491), Vector2(491.5, 485), Vector2(511.5, 475), Vector2(514.5, 475), Vector2(522.5, 470), Vector2(553.5, 460), Vector2(567.5, 453), Vector2(580.5, 450), Vector2(590.5, 445), Vector2(602.5, 443), Vector2(609.5, 440), Vector2(615.5, 440), Vector2(620.5, 444), Vector2(626, 445)]
 const GROUND_1: PackedVector2Array = [
-	Vector2(641, 539), Vector2(657.5, 532), Vector2(674.5, 521), Vector2(678.5, 497), Vector2(682.5, 491), Vector2(683.5, 473), Vector2(697.5, 443), Vector2(701.5, 442), Vector2(709.5, 448), Vector2(712.5, 448), Vector2(765.5, 475), Vector2(780.5, 480), Vector2(791.5, 487), Vector2(812.5, 497), Vector2(815.5, 500), Vector2(827.5, 505), Vector2(834.5, 507), Vector2(844.5, 505), Vector2(878.5, 505), Vector2(884.5, 509), Vector2(905.5, 515), Vector2(918.5, 523), Vector2(928.5, 527), Vector2(934.5, 532), Vector2(943.5, 535), Vector2(1352.5, 535), Vector2(1354.5, 533), Vector2(1372.5, 533), Vector2(1390.5, 524), Vector2(1402.5, 521), Vector2(1413.5, 515), Vector2(1424.5, 505), Vector2(1430.5, 502), Vector2(1435.5, 502), Vector2(1442.5, 516), Vector2(1447.5, 521), Vector2(1456.5, 512), Vector2(1462.5, 509), Vector2(1479.5, 505), Vector2(1503.5, 506), Vector2(1527.5, 512), Vector2(1555.5, 525), Vector2(1569.5, 537), Vector2(1578.5, 551), Vector2(1581.5, 553), Vector2(1584.5, 548), Vector2(1592.5, 541), Vector2(1603.5, 537), Vector2(1635.5, 535), Vector2(1642.5, 538), Vector2(1647.5, 538), Vector2(1688.5, 517), Vector2(1712.5, 509), Vector2(1727.5, 507), Vector2(1745.5, 508), Vector2(1754.5, 512), Vector2(1758.5, 512), Vector2(1773.5, 519), Vector2(1778.5, 510), Vector2(1794.5, 493), Vector2(1814.5, 480), Vector2(1819.5, 478), Vector2(1820.5, 479), Vector2(1828.5, 474), Vector2(1843.5, 469), Vector2(1863.5, 469), Vector2(1877.5, 473), Vector2(1888.5, 481), Vector2(1898.5, 471), Vector2(1909.5, 466), Vector2(1918.5, 464), Vector2(1925.5, 451), Vector2(1939.5, 435), Vector2(1953.5, 428), Vector2(1965.5, 425), Vector2(1982.5, 425), Vector2(1986.5, 427), Vector2(1988.5, 426), Vector2(1991.5, 428), Vector2(1999.5, 429), Vector2(2022.5, 443), Vector2(2029.5, 452), Vector2(2032.5, 460), Vector2(2040.5, 460), Vector2(2046.5, 466), Vector2(2049.5, 474), Vector2(2051.5, 515), Vector2(2057.5, 518), Vector2(2069.5, 533), Vector2(2078.5, 537), Vector2(2087.5, 535), Vector2(2092.5, 538), Vector2(2102.5, 531), Vector2(2112.5, 527), Vector2(2113.5, 514), Vector2(2118.5, 511), Vector2(2122.5, 487), Vector2(2128.5, 470), Vector2(2135.5, 459), Vector2(2140.5, 455), Vector2(2144.5, 449), Vector2(2148.5, 449), Vector2(2152.5, 446), Vector2(2159.5, 445), Vector2(2164.5, 442), Vector2(2171.5, 442), Vector2(2174.5, 440), Vector2(2183.5, 439), Vector2(2206.5, 445), Vector2(2215.5, 451), Vector2(2229.5, 467), Vector2(2237.5, 486), Vector2(2242.5, 485), Vector2(2247.5, 489), Vector2(2249.5, 504), Vector2(2264.5, 503), Vector2(2278.5, 508), Vector2(2289.5, 513), Vector2(2303.5, 527), Vector2(2319.5, 527), Vector2(2345.5, 539), Vector2(2348.5, 527), Vector2(2357.5, 508), Vector2(2364.5, 505), Vector2(2369.5, 509), Vector2(2387.5, 495), Vector2(2398.5, 490), Vector2(2415.5, 490), Vector2(2424.5, 492), Vector2(2430.5, 496), Vector2(2437.5, 498), Vector2(2445.5, 504), Vector2(2452.5, 512), Vector2(2457.5, 523), Vector2(2460.5, 537), Vector2(2461.5, 552), Vector2(2475.5, 554), Vector2(2477.5, 552), Vector2(2479.5, 553), Vector2(2482.5, 551), Vector2(2511.5, 551), Vector2(2513.5, 553), Vector2(2516.5, 553), Vector2(2527.5, 558), Vector2(2532.5, 564), Vector2(2560.5, 556), Vector2(2575.5, 556), Vector2(2589.5, 560), Vector2(2594.5, 560), Vector2(2607.5, 565), Vector2(2613.5, 570), Vector2(2617.5, 560), Vector2(2628.5, 549), Vector2(2632.5, 548), Vector2(2634.5, 550), Vector2(2639.5, 550), Vector2(2643.5, 553), Vector2(2646.5, 553), Vector2(2654.5, 557), Vector2(2669.5, 559), Vector2(2673.5, 561), Vector2(2674.5, 560), Vector2(2676.5, 562), Vector2(2683.5, 562), Vector2(2704.5, 567), Vector2(2706.5, 566), Vector2(2745.5, 575), Vector2(2799.5, 584), Vector2(2802.5, 586), Vector2(2808.5, 586), Vector2(2813.5, 588), Vector2(2814.5, 587), Vector2(2829.5, 591), Vector2(2836.5, 591), Vector2(2846.5, 587), Vector2(2858.5, 586), Vector2(2860.5, 584), Vector2(2866.5, 584), Vector2(2869.5, 582), Vector2(2883.5, 580), Vector2(2890.5, 577), Vector2(2892.5, 578), Vector2(2964.5, 560), Vector2(3010.5, 551), Vector2(3015.5, 548), Vector2(3027.5, 547), Vector2(3030.5, 545), Vector2(3044.5, 543), Vector2(3108.5, 527), Vector2(3132.5, 523), Vector2(3135.5, 521), Vector2(3171.5, 514), Vector2(3175.5, 512), Vector2(3185.5, 511), Vector2(3188.5, 509), Vector2(3193.5, 509), Vector2(3194.5, 511), Vector2(3201, 539)]
+	Vector2(641, 539), Vector2(657.5, 532), Vector2(674.5, 521), Vector2(678.5, 497),
+	Vector2(682.5, 491), Vector2(683.5, 473), Vector2(697.5, 443), Vector2(701.5, 442),
+	Vector2(709.5, 448), Vector2(712.5, 448), Vector2(765.5, 475), Vector2(780.5, 480),
+	Vector2(791.5, 487), Vector2(812.5, 497), Vector2(815.5, 500), Vector2(827.5, 505),
+	Vector2(834.5, 507), Vector2(844.5, 505), Vector2(878.5, 505), Vector2(884.5, 509),
+	Vector2(905.5, 515), Vector2(918.5, 523), Vector2(928.5, 527), Vector2(934.5, 532),
+	Vector2(943.5, 535),
+	## 石像堆后的连续通道，按标注红线走三处圆缓起伏。
+	Vector2(1352.5, 535), Vector2(1369.7, 535), Vector2(1386.9, 535), Vector2(1404.1, 535),
+	Vector2(1421.2, 535), Vector2(1438.4, 535), Vector2(1455.6, 535), Vector2(1472.8, 535),
+	Vector2(1490, 535), Vector2(1506, 535.1), Vector2(1522, 535.4), Vector2(1538, 535.6),
+	Vector2(1554, 535.9), Vector2(1570, 536), Vector2(1586.7, 535.5), Vector2(1603.3, 534.3),
+	Vector2(1620, 533), Vector2(1633.8, 531.9), Vector2(1647.5, 530.6), Vector2(1661.2, 529),
+	Vector2(1675, 527), Vector2(1690, 523.5), Vector2(1705, 518.3), Vector2(1720, 512.5),
+	Vector2(1735, 506.7), Vector2(1750, 502), Vector2(1767.5, 497.9), Vector2(1785, 494.3),
+	Vector2(1802.5, 491.1), Vector2(1820, 487.9), Vector2(1837.5, 484.3), Vector2(1855, 480),
+	Vector2(1871.3, 475.2), Vector2(1887.7, 469.6), Vector2(1904, 463), Vector2(1918, 454.4),
+	Vector2(1932, 444.3), Vector2(1946, 438), Vector2(1958, 435.9), Vector2(1970, 435),
+	Vector2(1983.5, 439.5), Vector2(1997, 448), Vector2(2013, 459.8), Vector2(2029, 474),
+	Vector2(2045, 487), Vector2(2063, 501.2), Vector2(2081, 514.2), Vector2(2099, 520),
+	Vector2(2115.5, 517.1), Vector2(2132, 512), Vector2(2146.5, 507.2), Vector2(2161, 501.5),
+	Vector2(2175.5, 496.4), Vector2(2190, 493), Vector2(2205.5, 491), Vector2(2221, 490),
+	Vector2(2239, 493.3), Vector2(2257, 500.1), Vector2(2275, 506), Vector2(2291, 509.7),
+	Vector2(2307, 513.3), Vector2(2323, 515.9), Vector2(2339, 517), Vector2(2351.3, 516),
+	Vector2(2363.7, 513.4), Vector2(2376, 510), Vector2(2388, 504.1), Vector2(2400, 498),
+	Vector2(2418, 494), Vector2(2432, 500.7), Vector2(2446, 512), Vector2(2459, 521.8),
+	Vector2(2472, 531.6), Vector2(2485, 538), Vector2(2500, 541.3), Vector2(2515, 543),
+	Vector2(2531.7, 543.4), Vector2(2548.3, 543.6), Vector2(2565, 544), Vector2(2582.5, 547.2),
+	Vector2(2600, 550), Vector2(2616.2, 549), Vector2(2632.5, 548),
+	Vector2(2634.5, 550), Vector2(2639.5, 550), Vector2(2643.5, 553), Vector2(2646.5, 553),
+	Vector2(2654.5, 557), Vector2(2669.5, 559), Vector2(2673.5, 561), Vector2(2674.5, 560),
+	Vector2(2676.5, 562), Vector2(2683.5, 562), Vector2(2704.5, 567), Vector2(2706.5, 566),
+	Vector2(2745.5, 575), Vector2(2799.5, 584), Vector2(2802.5, 586), Vector2(2808.5, 586),
+	Vector2(2813.5, 588), Vector2(2814.5, 587), Vector2(2829.5, 591), Vector2(2836.5, 591),
+	Vector2(2846.5, 587), Vector2(2858.5, 586), Vector2(2860.5, 584), Vector2(2866.5, 584),
+	Vector2(2869.5, 582), Vector2(2883.5, 580), Vector2(2890.5, 577), Vector2(2892.5, 578),
+	Vector2(2964.5, 560), Vector2(3010.5, 551), Vector2(3015.5, 548), Vector2(3027.5, 547),
+	Vector2(3030.5, 545), Vector2(3044.5, 543), Vector2(3108.5, 527), Vector2(3132.5, 523),
+	Vector2(3135.5, 521), Vector2(3171.5, 514), Vector2(3175.5, 512), Vector2(3185.5, 511),
+	Vector2(3188.5, 509), Vector2(3193.5, 509), Vector2(3194.5, 511), Vector2(3201, 539),
+]
 const GROUND_2: PackedVector2Array = [
-	Vector2(4768, 689), Vector2(4773.5, 684), Vector2(4780.5, 673), Vector2(4781.5, 651), Vector2(4792.5, 637), Vector2(4793.5, 633), Vector2(4806.5, 624), Vector2(4813.5, 624), Vector2(4817.5, 622), Vector2(4830.5, 622), Vector2(4849.5, 625), Vector2(4858.5, 622), Vector2(4859.5, 619), Vector2(4864.5, 617), Vector2(4868.5, 613), Vector2(4872.5, 606), Vector2(4878.5, 594), Vector2(4881.5, 575), Vector2(4884.5, 572), Vector2(4901.5, 572), Vector2(4914.5, 564), Vector2(4928.5, 562), Vector2(4939.5, 557), Vector2(4952.5, 555), Vector2(4963.5, 564), Vector2(4975.5, 571), Vector2(4982.5, 573), Vector2(4995.5, 582), Vector2(4997.5, 568), Vector2(5019.5, 551), Vector2(5024.5, 538), Vector2(5035.5, 526), Vector2(5047.5, 521), Vector2(5065.5, 518), Vector2(5068.5, 516), Vector2(5088.5, 520), Vector2(5098.5, 525), Vector2(5105.5, 526), Vector2(5109.5, 522), Vector2(5113.5, 521), Vector2(5123.5, 510), Vector2(5126.5, 499), Vector2(5131.5, 493), Vector2(5138.5, 489), Vector2(5147.5, 487), Vector2(5156.5, 481), Vector2(5180.5, 488), Vector2(5193.5, 491), Vector2(5201.5, 491), Vector2(5221.5, 496), Vector2(5229.5, 501), Vector2(5233.5, 506), Vector2(5234.5, 487), Vector2(5249.5, 453), Vector2(5252.5, 450), Vector2(5272.5, 445), Vector2(5286.5, 434), Vector2(5287.5, 401), Vector2(5289.5, 389), Vector2(5301.5, 372), Vector2(5305.5, 354), Vector2(5307.5, 349), Vector2(5311.5, 345), Vector2(5320.5, 344), Vector2(5342.5, 334), Vector2(5350.5, 332), Vector2(5363.5, 351), Vector2(5369.5, 357), Vector2(5375.5, 360), Vector2(5386.5, 372), Vector2(5392.5, 375), Vector2(5399.5, 389), Vector2(5410.5, 403), Vector2(5415.5, 407), Vector2(5419.5, 400), Vector2(5422.5, 389), Vector2(5427.5, 382), Vector2(5440.5, 381), Vector2(5451.5, 385), Vector2(5465.5, 383), Vector2(5482.5, 375), Vector2(5492.5, 364), Vector2(5502.5, 358), Vector2(5516.5, 342), Vector2(5522.5, 332), Vector2(5533.5, 305), Vector2(5538.5, 297), Vector2(5547.5, 293), Vector2(5550.5, 294), Vector2(5556.5, 300), Vector2(5572.5, 301), Vector2(5607.5, 309), Vector2(5612.5, 316), Vector2(5625.5, 346), Vector2(5636.5, 354), Vector2(5648.5, 367), Vector2(5659.5, 385), Vector2(5661.5, 386), Vector2(5664.5, 396), Vector2(5673.5, 412), Vector2(5684.5, 424), Vector2(5692.5, 427), Vector2(5733.5, 425), Vector2(6531.5, 425), Vector2(6534.5, 427), Vector2(6546, 427)]
+	## 河岸后的太湖石通道。沿红线从低处上坡，坡顶顺接右侧地面。
+	Vector2(4768, 689), Vector2(4779, 687), Vector2(4790, 683), Vector2(4806.7, 674.8),
+	Vector2(4823.3, 664.1), Vector2(4840, 654), Vector2(4855, 646.2), Vector2(4870, 638.8),
+	Vector2(4885, 631.7), Vector2(4900, 625), Vector2(4913.3, 619.3), Vector2(4926.7, 614),
+	Vector2(4940, 609), Vector2(4955.7, 603.5), Vector2(4971.4, 598.3), Vector2(4987.1, 593.3),
+	Vector2(5002.9, 588.5), Vector2(5018.6, 583.7), Vector2(5034.3, 578.9), Vector2(5050, 574),
+	Vector2(5065.7, 569), Vector2(5081.4, 564), Vector2(5097.1, 559.1), Vector2(5112.9, 554.1),
+	Vector2(5128.6, 549.1), Vector2(5144.3, 544.1), Vector2(5160, 539), Vector2(5175.7, 533.9),
+	Vector2(5191.4, 528.8), Vector2(5207.1, 523.6), Vector2(5222.9, 518.5), Vector2(5238.6, 513.3),
+	Vector2(5254.3, 508.2), Vector2(5270, 503), Vector2(5285.7, 497.8), Vector2(5301.4, 492.7),
+	Vector2(5317.1, 487.5), Vector2(5332.9, 482.3), Vector2(5348.6, 477.2), Vector2(5364.3, 472.1),
+	Vector2(5380, 467), Vector2(5397, 461.4), Vector2(5414, 455.6), Vector2(5431, 449.8),
+	Vector2(5448, 444.3), Vector2(5465, 439.3), Vector2(5482, 435), Vector2(5498.5, 431),
+	Vector2(5515, 427.1), Vector2(5531.5, 424.2), Vector2(5548, 423), Vector2(5566, 423.2),
+	Vector2(5584, 423.8), Vector2(5602, 424.4), Vector2(5620, 425), Vector2(5634.5, 425.5),
+	Vector2(5649, 426), Vector2(5663.5, 426.5), Vector2(5678, 426.9), Vector2(5692.5, 427),
+	Vector2(5706.2, 426.5), Vector2(5719.8, 425.5), Vector2(5733.5, 425),
+	Vector2(6531.5, 425), Vector2(6534.5, 427), Vector2(6546, 427),
+]
 const GROUND_SEGMENTS: Array[PackedVector2Array] = [GROUND_0, GROUND_1, GROUND_2]
 
 ## 河中间那根倒下的梁（主体-地面 3，歇脚处）露出水面那段的上沿：从左下到右上。
@@ -25,10 +81,12 @@ const HEAD_POST_2: PackedVector2Array = [
 const HEAD_POST_3: PackedVector2Array = [
 	Vector2(3650, 566), Vector2(3653.5, 553), Vector2(3656.5, 550), Vector2(3659.5, 551), Vector2(3662.5, 527), Vector2(3665.5, 520), Vector2(3673.5, 510), Vector2(3678.5, 506), Vector2(3686.5, 503), Vector2(3715.5, 503), Vector2(3718.5, 501), Vector2(3724.5, 501), Vector2(3726.5, 503), Vector2(3756.5, 503), Vector2(3760.5, 506), Vector2(3765.5, 507), Vector2(3778.5, 523), Vector2(3781.5, 535), Vector2(3782.5, 551), Vector2(3787.5, 551), Vector2(3792, 563)]
 const HEAD_POST_TOPS: Array[PackedVector2Array] = [HEAD_POST_1, HEAD_POST_2, HEAD_POST_3]
+## 莲花桩从左到右一级比一级低（2、3 号各下移 60 / 118px），返程从右岸低处
+## 也能一级级跳上去（2026-12-18 用户定）。重新生成本文件时要保留这个下移。
 const LOTUS_POST_1: PackedVector2Array = [
 	Vector2(4254, 474), Vector2(4258.5, 465), Vector2(4264.5, 463), Vector2(4277.5, 467), Vector2(4279.5, 461), Vector2(4351.5, 461), Vector2(4353.5, 467), Vector2(4366.5, 463), Vector2(4370.5, 464), Vector2(4375.5, 472), Vector2(4377, 481)]
 const LOTUS_POST_2: PackedVector2Array = [
-	Vector2(4445, 484), Vector2(4446.5, 473), Vector2(4451.5, 463), Vector2(4456.5, 462), Vector2(4469.5, 466), Vector2(4471.5, 460), Vector2(4543.5, 460), Vector2(4545.5, 465), Vector2(4560.5, 462), Vector2(4564.5, 465), Vector2(4567.5, 471), Vector2(4569, 480)]
+	Vector2(4445, 544), Vector2(4446.5, 533), Vector2(4451.5, 523), Vector2(4456.5, 522), Vector2(4469.5, 526), Vector2(4471.5, 520), Vector2(4543.5, 520), Vector2(4545.5, 525), Vector2(4560.5, 522), Vector2(4564.5, 525), Vector2(4567.5, 531), Vector2(4569, 540)]
 const LOTUS_POST_3: PackedVector2Array = [
-	Vector2(4642, 481), Vector2(4643.5, 472), Vector2(4648.5, 463), Vector2(4657.5, 463), Vector2(4666.5, 466), Vector2(4668.5, 460), Vector2(4690.5, 462), Vector2(4739.5, 460), Vector2(4741.5, 466), Vector2(4750.5, 463), Vector2(4752.5, 464), Vector2(4755.5, 462), Vector2(4761.5, 465), Vector2(4766, 481)]
+	Vector2(4642, 599), Vector2(4643.5, 590), Vector2(4648.5, 581), Vector2(4657.5, 581), Vector2(4666.5, 584), Vector2(4668.5, 578), Vector2(4690.5, 580), Vector2(4739.5, 578), Vector2(4741.5, 584), Vector2(4750.5, 581), Vector2(4752.5, 582), Vector2(4755.5, 580), Vector2(4761.5, 583), Vector2(4766, 599)]
 const LOTUS_POST_TOPS: Array[PackedVector2Array] = [LOTUS_POST_1, LOTUS_POST_2, LOTUS_POST_3]

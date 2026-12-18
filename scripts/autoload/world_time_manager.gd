@@ -18,9 +18,8 @@ signal slow_time_energy_changed(active_remaining: float, cooldown_remaining: flo
 enum SlowTimeState { READY, ACTIVE, COOLDOWN }
 
 @export var slow_time_scale: float = 0.25
-@export var max_slow_duration: float = 3.0
-## 能量条从空回充到满所需的真实秒数。能量必须**回满**（READY）才能再次
-## 激活；提前收招省下的能量按比例缩短回充时间。
+@export var max_slow_duration: float = 4.0
+## 能量条从空回充到满所需的真实秒数。可以提前用掉已充回的能量。
 @export var cooldown_duration: float = 4.0
 
 ## 能量 0..1：ACTIVE 按 max_slow_duration 放电，COOLDOWN 按 cooldown_duration
@@ -52,12 +51,12 @@ func _process(delta: float) -> void:
 
 # --- Public API -------------------------------------------------------------
 
-## Start the ability. Returns false if not currently READY (e.g. recharging),
-## which makes repeated key presses safe — they simply no-op.
+## Start the ability with the energy currently available.
 func request_slow_time() -> bool:
-	if current_state != SlowTimeState.READY:
+	if not can_request_slow_time():
 		return false
 	remaining_active_time = energy * max_slow_duration
+	remaining_cooldown_time = 0.0
 	world_time_scale = slow_time_scale
 	_set_state(SlowTimeState.ACTIVE)
 	slow_time_started.emit()
@@ -76,6 +75,11 @@ func is_slow_time_active() -> bool:
 	return current_state == SlowTimeState.ACTIVE
 
 
+func can_request_slow_time() -> bool:
+	return current_state != SlowTimeState.ACTIVE and energy > 0.0
+
+
+## Whether the energy bar has fully recharged.
 func is_slow_time_ready() -> bool:
 	return current_state == SlowTimeState.READY
 

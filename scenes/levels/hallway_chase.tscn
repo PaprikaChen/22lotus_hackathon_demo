@@ -1,6 +1,15 @@
-[gd_scene load_steps=80 format=3]
+[gd_scene load_steps=109 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/dream_gap_meter.gd" id="hc_dream_gap_meter"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_parallax.gd" id="hc_parallax"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_mist.gd" id="hc_river_mist"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_distant_art.gdshader" id="hc_distant_art"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_river_mist.gdshader" id="hc_mist_shader"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_volume_mist.gdshader" id="hc_volume_mist"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_light_shafts.gdshader" id="hc_light_shafts"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_sky.gdshader" id="hc_sky_shader"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_sky.gd" id="hc_sky_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="3"]
 [ext_resource type="Script" uid="uid://crcswhbbr6st2" path="res://scripts/components/periodic_hazard.gd" id="4"]
@@ -14,6 +23,11 @@
 [ext_resource type="Texture2D" uid="uid://cs7km0shav0st" path="res://assets/art/backgrounds/front/hallway2.png" id="12"]
 [ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="13"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="14"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_flower.gd" id="hc_flower_script"]
+[ext_resource type="Script" path="res://scripts/components/floating_visual.gd" id="hc_lantern_float"]
+[ext_resource type="Script" path="res://scenes/levels/hallway_chase_scrolling_text.gd" id="hc_text_scroll"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_tear_flow.gdshader" id="hc_tear_flow"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_water_flow.gdshader" id="hc_water_flow"]
 [ext_resource type="Texture2D" uid="uid://bw4bntjschway" path="res://assets/art/backgrounds/hallway_chase/far_base.png" id="hc_far_base"]
 [ext_resource type="Texture2D" uid="uid://nl5wtgdqaq18" path="res://assets/art/backgrounds/hallway_chase/far_buddha_head.png" id="hc_far_buddha_head"]
 [ext_resource type="Texture2D" uid="uid://cj4q6uxswnqd3" path="res://assets/art/backgrounds/hallway_chase/far_willow.png" id="hc_far_willow"]
@@ -23,7 +37,8 @@
 [ext_resource type="Texture2D" uid="uid://d05ksiau36s7g" path="res://assets/art/backgrounds/hallway_chase/mid_rocks_2_02.png" id="hc_mid_rocks_2_02"]
 [ext_resource type="Texture2D" uid="uid://b0b8n57a83y4q" path="res://assets/art/backgrounds/hallway_chase/mid_rock.png" id="hc_mid_rock"]
 [ext_resource type="Texture2D" uid="uid://bj6n7wr8jycag" path="res://assets/art/backgrounds/hallway_chase/mid_fallen_pillar.png" id="hc_mid_fallen_pillar"]
-[ext_resource type="Texture2D" uid="uid://dwjxmejldom3s" path="res://assets/art/backgrounds/hallway_chase/mid_tears.png" id="hc_mid_tears"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/hallway_chase/mid_tears_face.png" id="hc_mid_tears_face"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/hallway_chase/mid_tears_wood.png" id="hc_mid_tears_wood"]
 [ext_resource type="Texture2D" uid="uid://c07ht6vthu5gl" path="res://assets/art/backgrounds/hallway_chase/mid_wall_01.png" id="hc_mid_wall_01"]
 [ext_resource type="Texture2D" uid="uid://tvoi04cisynv" path="res://assets/art/backgrounds/hallway_chase/mid_wall_02.png" id="hc_mid_wall_02"]
 [ext_resource type="Texture2D" uid="uid://c3g6mmwvd44ug" path="res://assets/art/backgrounds/hallway_chase/mid_broken_wood_01.png" id="hc_mid_broken_wood_01"]
@@ -102,6 +117,171 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="ShaderMaterial" id="TearFlowFar01"]
+shader = ExtResource("hc_tear_flow")
+shader_parameter/speed = 44.0
+shader_parameter/flow_region = Vector4(0.23, 0.15, 0.73, 0.86)
+
+[sub_resource type="ShaderMaterial" id="TearFlowFar02"]
+shader = ExtResource("hc_tear_flow")
+shader_parameter/speed = 33.0
+shader_parameter/flow_region = Vector4(0.20, 0.15, 0.65, 0.83)
+
+[sub_resource type="ShaderMaterial" id="TearFlowMidFace"]
+shader = ExtResource("hc_tear_flow")
+shader_parameter/speed = 88.0
+shader_parameter/flow_region = Vector4(0.133, 0.135, 0.877, 0.711)
+
+[sub_resource type="ShaderMaterial" id="RiverBeamBackMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.31, 0.37, 0.4, 1)
+shader_parameter/light_color = Color(0.62, 0.7, 0.7, 1)
+shader_parameter/opacity = 0.42
+shader_parameter/scale = 520.0
+shader_parameter/wind = Vector2(-9, 0)
+shader_parameter/parallax = 0.2
+shader_parameter/coverage = 0.45
+shader_parameter/softness = 0.4
+shader_parameter/base_haze = 0.12
+shader_parameter/top_fade = 0.55
+shader_parameter/bottom_fade = 0.06
+shader_parameter/bottom_weight = 1.4
+shader_parameter/side_fade = 0.12
+shader_parameter/shading = 1.2
+shader_parameter/seed = 31.0
+shader_parameter/noise_contrast = 2.0
+shader_parameter/stretch = 0.38
+
+[sub_resource type="ShaderMaterial" id="TearFlowMid"]
+shader = ExtResource("hc_tear_flow")
+shader_parameter/speed = 88.0
+shader_parameter/flow_region = Vector4(0.306, 0.331, 0.818, 0.884)
+
+[sub_resource type="ShaderMaterial" id="WaterFlow"]
+shader = ExtResource("hc_water_flow")
+
+[sub_resource type="ShaderMaterial" id="DistantRiverArt"]
+shader = ExtResource("hc_distant_art")
+shader_parameter/haze = 0.3
+shader_parameter/contrast = 0.75
+shader_parameter/low_haze = 0.15
+
+[sub_resource type="ShaderMaterial" id="DistantRiverArtNear"]
+shader = ExtResource("hc_distant_art")
+shader_parameter/haze = 0.06
+shader_parameter/desaturate = 0.2
+shader_parameter/contrast = 0.95
+shader_parameter/low_haze = 0.1
+
+[sub_resource type="ShaderMaterial" id="RiverBackMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.3, 0.37, 0.4, 1)
+shader_parameter/light_color = Color(0.56, 0.64, 0.65, 1)
+shader_parameter/opacity = 0.42
+shader_parameter/scale = 620.0
+shader_parameter/wind = Vector2(-6, 0)
+shader_parameter/parallax = 0.28
+shader_parameter/coverage = 0.5
+shader_parameter/softness = 0.45
+shader_parameter/base_haze = 0.12
+shader_parameter/top_fade = 0.7
+shader_parameter/bottom_fade = 0.05
+shader_parameter/bottom_weight = 1.0
+shader_parameter/side_fade = 0.14
+shader_parameter/shading = 0.9
+shader_parameter/seed = 1.0
+shader_parameter/noise_contrast = 1.8
+shader_parameter/stretch = 0.45
+
+[sub_resource type="ShaderMaterial" id="RiverMidMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.32, 0.38, 0.41, 1)
+shader_parameter/light_color = Color(0.68, 0.75, 0.75, 1)
+shader_parameter/opacity = 0.45
+shader_parameter/scale = 420.0
+shader_parameter/wind = Vector2(-12, 0)
+shader_parameter/parallax = 0.12
+shader_parameter/coverage = 0.38
+shader_parameter/softness = 0.3
+shader_parameter/base_haze = 0.0
+shader_parameter/top_fade = 0.5
+shader_parameter/bottom_fade = 0.08
+shader_parameter/bottom_weight = 1.6
+shader_parameter/side_fade = 0.12
+shader_parameter/shading = 1.6
+shader_parameter/seed = 7.0
+shader_parameter/noise_contrast = 2.4
+shader_parameter/stretch = 0.32
+
+[sub_resource type="ShaderMaterial" id="RiverLowMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.36, 0.42, 0.44, 1)
+shader_parameter/light_color = Color(0.78, 0.84, 0.82, 1)
+shader_parameter/opacity = 0.6
+shader_parameter/scale = 300.0
+shader_parameter/wind = Vector2(-22, 0)
+shader_parameter/parallax = 0.0
+shader_parameter/coverage = 0.45
+shader_parameter/softness = 0.3
+shader_parameter/base_haze = 0.0
+shader_parameter/top_fade = 0.6
+shader_parameter/bottom_fade = 0.1
+shader_parameter/bottom_weight = 2.0
+shader_parameter/side_fade = 0.1
+shader_parameter/shading = 2.0
+shader_parameter/seed = 13.0
+shader_parameter/noise_contrast = 2.4
+shader_parameter/stretch = 0.3
+
+[sub_resource type="ShaderMaterial" id="RiverLightShafts"]
+resource_local_to_scene = true
+shader = ExtResource("hc_light_shafts")
+shader_parameter/shaft_color = Color(0.62, 0.7, 0.66, 1)
+shader_parameter/intensity = 0.5
+shader_parameter/slant = 0.35
+shader_parameter/band_scale = 150.0
+shader_parameter/morph_speed = 0.06
+shader_parameter/parallax = 0.2
+shader_parameter/side_fade = 0.18
+
+[sub_resource type="ShaderMaterial" id="RiverFrontMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.4, 0.46, 0.48, 1)
+shader_parameter/light_color = Color(0.8, 0.85, 0.84, 1)
+shader_parameter/opacity = 0.28
+shader_parameter/scale = 520.0
+shader_parameter/wind = Vector2(-30, 0)
+shader_parameter/parallax = -0.3
+shader_parameter/coverage = 0.32
+shader_parameter/softness = 0.3
+shader_parameter/base_haze = 0.0
+shader_parameter/top_fade = 0.55
+shader_parameter/bottom_fade = 0.05
+shader_parameter/bottom_weight = 2.0
+shader_parameter/side_fade = 0.12
+shader_parameter/shading = 1.6
+shader_parameter/seed = 21.0
+shader_parameter/noise_contrast = 2.6
+shader_parameter/stretch = 0.3
+
+[sub_resource type="ShaderMaterial" id="RiverSky"]
+resource_local_to_scene = true
+shader = ExtResource("hc_sky_shader")
+shader_parameter/color_top = Color(0.24, 0.18, 0.3, 1)
+shader_parameter/color_upper = Color(0.48, 0.32, 0.46, 1)
+shader_parameter/color_lower = Color(0.8, 0.56, 0.6, 1)
+shader_parameter/color_horizon = Color(0.96, 0.82, 0.76, 1)
+shader_parameter/glow_color = Color(1, 0.8, 0.76, 1)
+shader_parameter/glow_strength = 0.35
+shader_parameter/cloud_light = Color(0.98, 0.86, 0.86, 1)
+shader_parameter/cloud_shadow = Color(0.5, 0.36, 0.5, 1)
+shader_parameter/horizon_mist = Color(0.9, 0.8, 0.8, 1)
+
 [node name="HallwayChase" type="Node2D"]
 script = ExtResource("1")
 dialogue_box_path = NodePath("DialogueBox")
@@ -110,6 +290,7 @@ level_id = &"hallway_chase"
 player_can_jump = true
 player_path = NodePath("Player")
 spawn_point_path = NodePath("SpawnPoint")
+dream_gap_tutorial_enabled = false
 
 [node name="SpawnPoint" type="Marker2D" parent="."]
 
@@ -129,6 +310,7 @@ centered = false
 script = ExtResource("13")
 
 [node name="Art" type="Node2D" parent="Background"]
+script = ExtResource("hc_parallax")
 
 [node name="Far" type="Node2D" parent="Background/Art"]
 z_index = -4
@@ -138,24 +320,89 @@ position = Vector2(0, -48)
 texture = ExtResource("hc_far_base")
 centered = false
 
+[node name="Sky" type="ColorRect" parent="Background/Art/Far"]
+material = SubResource("RiverSky")
+offset_top = -48.0
+offset_right = 6549.0
+offset_bottom = 524.0
+mouse_filter = 2
+script = ExtResource("hc_sky_script")
+mist_paths = Array[NodePath]([NodePath("../RiverBackMist"), NodePath("../RiverBeamBackMist"), NodePath("../../RiverMidMist"), NodePath("../../RiverLowMist"), NodePath("../../RiverFrontMist")])
+haze_paths = Array[NodePath]([NodePath("../FarBuddhaHead"), NodePath("../FarWillow")])
+darken_path = NodePath("../../Darken/DarkenOverlay")
+
 [node name="FarBuddhaHead" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("DistantRiverArt")
 position = Vector2(2892, -48)
 texture = ExtResource("hc_far_buddha_head")
 centered = false
 
-[node name="FarWillow" type="Sprite2D" parent="Background/Art/Far"]
-position = Vector2(3993, -48)
-texture = ExtResource("hc_far_willow")
-centered = false
-
 [node name="FarTears01" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("TearFlowFar01")
 position = Vector2(3141, 81)
 texture = ExtResource("hc_far_tears_01")
 centered = false
 
 [node name="FarTears02" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("TearFlowFar02")
 position = Vector2(4686, 207)
 texture = ExtResource("hc_far_tears_02")
+centered = false
+
+[node name="MidTearsFace" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("TearFlowMidFace")
+position = Vector2(3641.5, 164)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("hc_mid_tears_face")
+centered = false
+
+[node name="RiverBackMist" type="ColorRect" parent="Background/Art/Far"]
+material = SubResource("RiverBackMist")
+offset_left = 2650.0
+offset_top = -48.0
+offset_right = 5200.0
+offset_bottom = 640.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
+
+[node name="RiverLightShafts" type="ColorRect" parent="Background/Art/Far"]
+material = SubResource("RiverLightShafts")
+offset_left = 2750.0
+offset_top = -48.0
+offset_right = 5100.0
+offset_bottom = 620.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
+
+[node name="FarWillow" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("DistantRiverArtNear")
+position = Vector2(3993, -48)
+texture = ExtResource("hc_far_willow")
+centered = false
+
+[node name="RiverBeamBackMist" type="ColorRect" parent="Background/Art/Far"]
+material = SubResource("RiverBeamBackMist")
+offset_left = 2750.0
+offset_top = 120.0
+offset_right = 5050.0
+offset_bottom = 640.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
+
+[node name="Beam" type="Node2D" parent="Background/Art"]
+z_index = -3
+
+[node name="MidFallenPillar" type="Sprite2D" parent="Background/Art/Beam"]
+material = SubResource("DistantRiverArtNear")
+position = Vector2(3015, 285)
+texture = ExtResource("hc_mid_fallen_pillar")
+centered = false
+
+[node name="MidTearsWood" type="Sprite2D" parent="Background/Art/Beam"]
+material = SubResource("TearFlowMid")
+position = Vector2(3652, 328.5)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("hc_mid_tears_wood")
 centered = false
 
 [node name="Mid" type="Node2D" parent="Background/Art"]
@@ -174,16 +421,6 @@ centered = false
 [node name="MidRock" type="Sprite2D" parent="Background/Art/Mid"]
 position = Vector2(5292, 126)
 texture = ExtResource("hc_mid_rock")
-centered = false
-
-[node name="MidFallenPillar" type="Sprite2D" parent="Background/Art/Mid"]
-position = Vector2(3015, 285)
-texture = ExtResource("hc_mid_fallen_pillar")
-centered = false
-
-[node name="MidTears" type="Sprite2D" parent="Background/Art/Mid"]
-position = Vector2(3639, 162)
-texture = ExtResource("hc_mid_tears")
 centered = false
 
 [node name="MidWall01" type="Sprite2D" parent="Background/Art/Mid"]
@@ -206,56 +443,98 @@ position = Vector2(2586, 228)
 texture = ExtResource("hc_mid_broken_wood_02")
 centered = false
 
+[node name="RiverMidMist" type="ColorRect" parent="Background/Art"]
+z_index = -3
+material = SubResource("RiverMidMist")
+offset_left = 2750.0
+offset_top = 230.0
+offset_right = 5050.0
+offset_bottom = 650.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
+
 [node name="Lanterns" type="Node2D" parent="Background/Art"]
 z_index = -3
 
 [node name="Lantern01" type="Sprite2D" parent="Background/Art/Lanterns"]
+z_index = 4
 position = Vector2(1479, 198)
 texture = ExtResource("hc_lantern_01")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 8.0
+cycle_seconds = 4.2
+phase = 0.2
 
 [node name="Lantern02" type="Sprite2D" parent="Background/Art/Lanterns"]
+z_index = 4
 position = Vector2(2016, 141)
 texture = ExtResource("hc_lantern_02")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 11.0
+cycle_seconds = 5.4
+phase = 1.8
 
 [node name="Lantern03" type="Sprite2D" parent="Background/Art/Lanterns"]
 position = Vector2(1875, -45)
 texture = ExtResource("hc_lantern_03")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 9.0
+cycle_seconds = 4.7
+phase = 3.4
 
 [node name="Lantern04" type="Sprite2D" parent="Background/Art/Lanterns"]
 position = Vector2(1728, 75)
 texture = ExtResource("hc_lantern_04")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 13.0
+cycle_seconds = 5.8
+phase = 4.9
 
 [node name="Lantern05" type="Sprite2D" parent="Background/Art/Lanterns"]
 position = Vector2(2223, -39)
 texture = ExtResource("hc_lantern_05")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 7.0
+cycle_seconds = 4.0
+phase = 2.8
 
 [node name="Lantern06" type="Sprite2D" parent="Background/Art/Lanterns"]
 position = Vector2(2298, 72)
 texture = ExtResource("hc_lantern_06")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 10.0
+cycle_seconds = 5.1
+phase = 5.7
 
 [node name="Lantern07" type="Sprite2D" parent="Background/Art/Lanterns"]
 position = Vector2(2205, 225)
 texture = ExtResource("hc_lantern_07")
 centered = false
+script = ExtResource("hc_lantern_float")
+amplitude = 12.0
+cycle_seconds = 6.2
+phase = 0.9
 
 [node name="Main" type="Node2D" parent="Background/Art"]
 z_index = -2
 
 [node name="MainBuddhaPit" type="Sprite2D" parent="Background/Art/Main"]
+z_index = 3
 position = Vector2(1446, 423)
 texture = ExtResource("hc_main_buddha_pit")
 centered = false
 
-[node name="FloatingFlower" type="Sprite2D" parent="Background/Art/Main"]
-position = Vector2(603, 294)
+[node name="FloatingFlower" type="Polygon2D" parent="Background/Art/Main"]
+position = Vector2(633, 695)
+antialiased = true
 texture = ExtResource("hc_floating_flower")
-centered = false
+script = ExtResource("hc_flower_script")
 
 [node name="MainGround01" type="Sprite2D" parent="Background/Art/Main"]
 position = Vector2(0, 438)
@@ -276,6 +555,15 @@ centered = false
 position = Vector2(5502, 423)
 texture = ExtResource("hc_main_ground_04")
 centered = false
+
+[node name="RiverLowMist" type="ColorRect" parent="Background/Art"]
+material = SubResource("RiverLowMist")
+offset_left = 2980.0
+offset_top = 440.0
+offset_right = 4980.0
+offset_bottom = 700.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
 
 [node name="Near" type="Node2D" parent="Background/Art"]
 z_index = 1
@@ -301,6 +589,7 @@ texture = ExtResource("hc_near_railing_04")
 centered = false
 
 [node name="NearWater" type="Sprite2D" parent="Background/Art/Near"]
+material = SubResource("WaterFlow")
 position = Vector2(3096, 588)
 texture = ExtResource("hc_near_water")
 centered = false
@@ -321,6 +610,7 @@ texture = ExtResource("hc_near_broken_pillar_2_01")
 centered = false
 
 [node name="NearBrokenPillar202" type="Sprite2D" parent="Background/Art/Near"]
+z_index = -1
 position = Vector2(3048, 372)
 texture = ExtResource("hc_near_broken_pillar_2_02")
 centered = false
@@ -395,6 +685,7 @@ centered = false
 
 [node name="FrontText" type="Node2D" parent="Background/Art"]
 z_index = 1
+script = ExtResource("hc_text_scroll")
 
 [node name="Text01" type="Sprite2D" parent="Background/Art/FrontText"]
 position = Vector2(5454, 60)
@@ -435,6 +726,16 @@ centered = false
 position = Vector2(6384, 249)
 texture = ExtResource("hc_text_08")
 centered = false
+
+[node name="RiverFrontMist" type="ColorRect" parent="Background/Art"]
+z_index = 1
+material = SubResource("RiverFrontMist")
+offset_left = 2900.0
+offset_top = 480.0
+offset_right = 5000.0
+offset_bottom = 800.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
 
 [node name="Darken" type="Node2D" parent="Background/Art"]
 z_index = 2
@@ -532,6 +833,16 @@ shape = SubResource("ExitShape_1")
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
 
+[node name="PlayerVisual" parent="Player" index="1"]
+anim_walk = &"run"
+
+[node name="FlowerHazard" type="Area2D" parent="."]
+collision_layer = 0
+monitorable = false
+
+[node name="ContactShape" type="CollisionPolygon2D" parent="FlowerHazard"]
+polygon = PackedVector2Array(656, 400, 669, 400, 681, 418, 677, 437, 658, 470, 650, 510, 639, 536, 639, 695, 630, 695, 628, 537, 632, 509, 639, 466, 640, 421, 648, 407)
+
 [node name="FollowCamera2D" type="Camera2D" parent="."]
 script = ExtResource("9")
 target_path = NodePath("../Player")
@@ -549,33 +860,17 @@ player_path = NodePath("../Player")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="EnergyPanel" type="PanelContainer" parent="UI"]
+[node name="EnergyPanel" type="Control" parent="UI"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -346.0
 offset_top = 102.0
 offset_right = -16.0
-offset_bottom = 144.0
+offset_bottom = 147.0
 grow_horizontal = 0
-theme_override_styles/panel = SubResource("HudStyle_1")
-
-[node name="Rows" type="HBoxContainer" parent="UI/EnergyPanel"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="TagLabel" type="Label" parent="UI/EnergyPanel/Rows"]
-layout_mode = 2
-text = "神之力"
-
-[node name="EnergyBar" type="ProgressBar" parent="UI/EnergyPanel/Rows"]
-custom_minimum_size = Vector2(200, 16)
-layout_mode = 2
-size_flags_vertical = 4
-max_value = 1.0
-step = 0.001
-value = 1.0
-show_percentage = false
+mouse_filter = 2
+script = ExtResource("hc_dream_gap_meter")
 
 [node name="MsgPanel" type="PanelContainer" parent="UI"]
 anchors_preset = 2
@@ -595,3 +890,5 @@ layout_mode = 2
 modulate = Color(1, 0.94, 0.7, 1)
 layout_mode = 2
 text = " "
+
+[editable path="Player"]

@@ -50,6 +50,7 @@ const CUSTOM_KILL_TOP_Y: float = 24.0
 const CUSTOM_GUARD_HEIGHT: float = 640.0
 const REVEAL_FADE_IN: float = 0.12
 const REVEAL_FADE_OUT: float = 0.3
+const POST_FLOAT_AMPLITUDE: float = 2.0
 const STONE_COLOR := Color(0.36, 0.38, 0.42, 1.0)
 const STONE_TOP_COLOR := Color(0.5, 0.52, 0.56, 1.0)
 ## 木头刻痕：比墙面亮的浅木色划痕。
@@ -68,7 +69,9 @@ var _dream: DreamAffectedComponent = null
 var _kill_zone: Area2D = null
 var _ghost_zone: Area2D = null
 ## 0 = 画石一，1 = 歇脚石，2 = 画石二。
-var _stones: Array[StaticBody2D] = []
+var _stones: Array[Node2D] = []
+var _floating_posts: Array[AnimatableBody2D] = []
+var _post_float_time: float = 0.0
 ## 0 = 左岸，1 = 歇脚石左，2 = 歇脚石右，3 = 右岸。
 var _guards: Array[StaticBody2D] = []
 var _carving: Node2D = null
@@ -99,7 +102,11 @@ func _ready() -> void:
 	_apply_state(false)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_post_float_time += delta
+	for i: int in _floating_posts.size():
+		var phase: float = _post_float_time * TAU / (3.4 + 0.31 * i) + 1.7 * i
+		_floating_posts[i].position.y = sin(phase) * POST_FLOAT_AMPLITUDE
 	if _settled:
 		return
 	for body in _kill_zone.get_overlapping_bodies():
@@ -142,8 +149,11 @@ func set_custom_layout(left: float, right: float, seg1: Array[PackedVector2Array
 
 ## 把美术挂到某组桩子上（0 = 第一组，1 = 歇脚处，2 = 第二组），跟着它一起
 ## 浮出 / 沉下（淡入淡出）。
-func attach_visual(group: int, visual: CanvasItem) -> void:
-	_stones[group].add_child(visual)
+func attach_visual(group: int, visual: CanvasItem, post_index: int = -1) -> void:
+	var parent: Node2D = _stones[group]
+	if post_index >= 0:
+		parent = parent.get_child(post_index) as AnimatableBody2D
+	parent.add_child(visual)
 
 
 func get_span() -> float:
@@ -228,8 +238,8 @@ func _on_reveal_changed(revealed: bool) -> void:
 ## 碰撞立刻切换（所见即判定）；视觉做一个很短的淡入/沉下。
 func _apply_state(animate: bool) -> void:
 	var crossable := is_crossable()
-	_set_body_enabled(_stones[0], crossable)
-	_set_body_enabled(_stones[2], crossable)
+	_set_post_group_enabled(_stones[0], crossable)
+	_set_post_group_enabled(_stones[2], crossable)
 	_set_body_enabled(_stones[1], _rest_solid)
 	# 岸边挡板：过不去的时候挡住；歇脚石两侧只在它立着、画石不在时挡。
 	_set_body_enabled(_guards[0], not crossable)
@@ -259,7 +269,16 @@ func _apply_state(animate: bool) -> void:
 	_fade_tween.tween_property(_carving, "modulate:a", carving_alpha, seconds)
 
 
-func _set_body_enabled(body: StaticBody2D, enabled: bool) -> void:
+func _set_post_group_enabled(group: Node2D, enabled: bool) -> void:
+	if not _custom:
+		_set_body_enabled(group, enabled)
+		return
+	for post: Node in group.get_children():
+		if post is AnimatableBody2D:
+			_set_body_enabled(post, enabled)
+
+
+func _set_body_enabled(body: Node2D, enabled: bool) -> void:
 	for child in body.get_children():
 		if child is CollisionShape2D or child is CollisionPolygon2D:
 			child.set_deferred("disabled", not enabled)
@@ -270,6 +289,7 @@ func _build() -> void:
 		if child != _dream:
 			child.free()
 	_stones.clear()
+	_floating_posts.clear()
 	_guards.clear()
 	if _custom:
 		_build_custom()
@@ -326,19 +346,22 @@ func _build_custom() -> void:
 	_build_carving()
 
 
-## 一组桩子：一个 body，每根桩子一块碰撞（上沿 → 水下），之间是空的。
-func _posts(node_name: String, tops: Array[PackedVector2Array]) -> StaticBody2D:
-	var body := StaticBody2D.new()
-	body.name = node_name
+## 一组桩子共用淡入淡出；每根桩子的美术和碰撞一起浮动。
+func _posts(node_name: String, tops: Array[PackedVector2Array]) -> Node2D:
+	var group := Node2D.new()
+	group.name = node_name
 	for top in tops:
+		var body := AnimatableBody2D.new()
 		var shape := CollisionPolygon2D.new()
 		var poly := PackedVector2Array(top)
 		poly.append(Vector2(top[top.size() - 1].x, CUSTOM_KILL_TOP_Y))
 		poly.append(Vector2(top[0].x, CUSTOM_KILL_TOP_Y))
 		shape.polygon = poly
 		body.add_child(shape)
-	add_child(body)
-	return body
+		group.add_child(body)
+		_floating_posts.append(body)
+	add_child(group)
+	return group
 
 
 ## 歇脚的斜梁：沿行走面折线往下一条薄带。
