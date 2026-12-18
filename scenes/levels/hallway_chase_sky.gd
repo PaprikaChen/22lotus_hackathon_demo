@@ -32,6 +32,8 @@ const SKY_KEYS: Array[String] = ["color_top", "color_upper", "color_lower", "col
 const MIST_LIGHT_TINT: float = 0.35
 const MIST_SHADOW_TINT: float = 0.3
 const HAZE_TINT: float = 0.6
+## 佛像打光的颜色往光晕色靠的比例。
+const LIGHT_TINT: float = 0.5
 ## 遇到家丁时变色用的秒数。
 const DREAD_FADE_SECONDS: float = 2.5
 
@@ -39,6 +41,8 @@ const DREAD_FADE_SECONDS: float = 2.5
 @export var mist_paths: Array[NodePath] = []
 ## 远景空气透视（hallway_distant_art 材质的 Sprite2D）。
 @export var haze_paths: Array[NodePath] = []
+## 打了光的远景（hallway_buddha_light 材质）：光的颜色跟着配色的光晕色走。
+@export var lit_paths: Array[NodePath] = []
 ## 顶上那张黑色压暗图。
 @export var darken_path: NodePath
 
@@ -47,6 +51,8 @@ var _mists: Array[ShaderMaterial] = []
 var _mist_base: Array[Array] = [] ## 每层 [亮部, 暗部] 原色
 var _hazes: Array[ShaderMaterial] = []
 var _haze_base: Array[Color] = []
+var _lits: Array[ShaderMaterial] = []
+var _lit_base: Array[Color] = []
 var _darken: CanvasItem
 var _blend: float = 0.0
 var _mood: int = MOOD_CALM
@@ -66,6 +72,11 @@ func _ready() -> void:
 		_hazes.append(m)
 		var base: Variant = m.get_shader_parameter(&"haze_color")
 		_haze_base.append(base if base is Color else Color(0.42, 0.50, 0.53))
+	for path in lit_paths:
+		var m := (get_node(path) as CanvasItem).material as ShaderMaterial
+		_lits.append(m)
+		var base: Variant = m.get_shader_parameter(&"light_color")
+		_lit_base.append(base if base is Color else Color(1.0, 0.86, 0.80))
 	_darken = get_node_or_null(darken_path) as CanvasItem
 	_apply()
 
@@ -117,5 +128,8 @@ func _apply() -> void:
 		_mists[i].set_shader_parameter(&"shadow_color", (_mist_base[i][1] as Color).lerp(lower, MIST_SHADOW_TINT))
 	for i in _hazes.size():
 		_hazes[i].set_shader_parameter(&"haze_color", _haze_base[i].lerp(lower, HAZE_TINT))
+	var glow: Color = _value("glow_color")
+	for i in _lits.size():
+		_lits[i].set_shader_parameter(&"light_color", _lit_base[i].lerp(glow, LIGHT_TINT))
 	if _darken != null:
 		_darken.modulate.a = _value("darken")

@@ -19,7 +19,7 @@ func _ready() -> void:
 	add_child(_level)
 	_body = _level.get_node("Player") as Player
 	await get_tree().create_timer(0.5).timeout
-	var lotus: Array = _level.Route.LOTUS_POST_TOPS
+	var lotus: Array = _level.get_lotus_post_tops()
 	var heads: Array = _level.Route.HEAD_POST_TOPS
 	var seg1: PackedVector2Array = _level.Route.GROUND_SEGMENTS[1]
 	for k in range(1, lotus.size()):

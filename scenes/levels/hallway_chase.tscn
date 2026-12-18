@@ -1,10 +1,13 @@
-[gd_scene load_steps=109 format=3]
+[gd_scene load_steps=115 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/dream_gap_meter.gd" id="hc_dream_gap_meter"]
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase_parallax.gd" id="hc_parallax"]
 [ext_resource type="Script" path="res://scenes/levels/hallway_chase_mist.gd" id="hc_river_mist"]
 [ext_resource type="Shader" path="res://assets/shaders/hallway_distant_art.gdshader" id="hc_distant_art"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_foreground_grade.gdshader" id="hc_foreground_grade"]
+[ext_resource type="Shader" path="res://assets/shaders/hallway_buddha_light.gdshader" id="hc_buddha_light"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/hallway_chase/far_buddha_head_shade.png" id="hc_buddha_shade"]
 [ext_resource type="Shader" path="res://assets/shaders/hallway_river_mist.gdshader" id="hc_mist_shader"]
 [ext_resource type="Shader" path="res://assets/shaders/hallway_volume_mist.gdshader" id="hc_volume_mist"]
 [ext_resource type="Shader" path="res://assets/shaders/hallway_light_shafts.gdshader" id="hc_light_shafts"]
@@ -161,12 +164,6 @@ shader_parameter/flow_region = Vector4(0.306, 0.331, 0.818, 0.884)
 [sub_resource type="ShaderMaterial" id="WaterFlow"]
 shader = ExtResource("hc_water_flow")
 
-[sub_resource type="ShaderMaterial" id="DistantRiverArt"]
-shader = ExtResource("hc_distant_art")
-shader_parameter/haze = 0.3
-shader_parameter/contrast = 0.75
-shader_parameter/low_haze = 0.15
-
 [sub_resource type="ShaderMaterial" id="DistantRiverArtNear"]
 shader = ExtResource("hc_distant_art")
 shader_parameter/haze = 0.06
@@ -282,6 +279,51 @@ shader_parameter/cloud_light = Color(0.98, 0.86, 0.86, 1)
 shader_parameter/cloud_shadow = Color(0.5, 0.36, 0.5, 1)
 shader_parameter/horizon_mist = Color(0.9, 0.8, 0.8, 1)
 
+[sub_resource type="ShaderMaterial" id="WillowGrade"]
+shader = ExtResource("hc_foreground_grade")
+shader_parameter/shadow_color = Color(0.1, 0.08, 0.14, 1)
+shader_parameter/mid_color = Color(0.3, 0.27, 0.4, 1)
+shader_parameter/light_color = Color(0.58, 0.5, 0.6, 1)
+shader_parameter/strength = 0.75
+shader_parameter/contrast = 1.15
+
+[sub_resource type="ShaderMaterial" id="BuddhaLightLeft"]
+shader = ExtResource("hc_buddha_light")
+shader_parameter/haze = 0.24
+shader_parameter/desaturate = 0.3
+shader_parameter/contrast = 0.8
+shader_parameter/low_haze = 0.14
+shader_parameter/shade_map = ExtResource("hc_buddha_shade")
+
+[sub_resource type="ShaderMaterial" id="BuddhaLightRight"]
+shader = ExtResource("hc_buddha_light")
+shader_parameter/haze = 0.32
+shader_parameter/desaturate = 0.36
+shader_parameter/contrast = 0.72
+shader_parameter/low_haze = 0.16
+shader_parameter/shade_map = ExtResource("hc_buddha_shade")
+
+[sub_resource type="ShaderMaterial" id="BuddhaGapMist"]
+resource_local_to_scene = true
+shader = ExtResource("hc_volume_mist")
+shader_parameter/shadow_color = Color(0.3, 0.37, 0.4, 1)
+shader_parameter/light_color = Color(0.58, 0.64, 0.66, 1)
+shader_parameter/opacity = 0.32
+shader_parameter/scale = 560.0
+shader_parameter/wind = Vector2(-5, 0)
+shader_parameter/parallax = 0.3
+shader_parameter/coverage = 0.55
+shader_parameter/softness = 0.5
+shader_parameter/base_haze = 0.2
+shader_parameter/top_fade = 0.2
+shader_parameter/bottom_fade = 0.05
+shader_parameter/bottom_weight = 0.6
+shader_parameter/side_fade = 0.12
+shader_parameter/shading = 0.9
+shader_parameter/seed = 17.0
+shader_parameter/noise_contrast = 1.8
+shader_parameter/stretch = 0.5
+
 [node name="HallwayChase" type="Node2D"]
 script = ExtResource("1")
 dialogue_box_path = NodePath("DialogueBox")
@@ -327,31 +369,51 @@ offset_right = 6549.0
 offset_bottom = 524.0
 mouse_filter = 2
 script = ExtResource("hc_sky_script")
-mist_paths = Array[NodePath]([NodePath("../RiverBackMist"), NodePath("../RiverBeamBackMist"), NodePath("../../RiverMidMist"), NodePath("../../RiverLowMist"), NodePath("../../RiverFrontMist")])
-haze_paths = Array[NodePath]([NodePath("../FarBuddhaHead"), NodePath("../FarWillow")])
+mist_paths = Array[NodePath]([NodePath("../BuddhaGapMist"), NodePath("../RiverBackMist"), NodePath("../RiverBeamBackMist"), NodePath("../../RiverMidMist"), NodePath("../../RiverLowMist"), NodePath("../../RiverFrontMist")])
+haze_paths = Array[NodePath]([NodePath("../FarBuddhaLeft"), NodePath("../FarBuddhaRight")])
+lit_paths = Array[NodePath]([NodePath("../FarBuddhaLeft"), NodePath("../FarBuddhaRight")])
 darken_path = NodePath("../../Darken/DarkenOverlay")
 
-[node name="FarBuddhaHead" type="Sprite2D" parent="Background/Art/Far"]
-material = SubResource("DistantRiverArt")
-position = Vector2(2892, -48)
+[node name="FarBuddhaRight" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("BuddhaLightRight")
+position = Vector2(3992, -48)
 texture = ExtResource("hc_far_buddha_head")
 centered = false
-
-[node name="FarTears01" type="Sprite2D" parent="Background/Art/Far"]
-material = SubResource("TearFlowFar01")
-position = Vector2(3141, 81)
-texture = ExtResource("hc_far_tears_01")
-centered = false
+region_enabled = true
+region_rect = Rect2(1265, 0, 1414, 624)
 
 [node name="FarTears02" type="Sprite2D" parent="Background/Art/Far"]
 material = SubResource("TearFlowFar02")
-position = Vector2(4686, 207)
+position = Vector2(4521, 207)
 texture = ExtResource("hc_far_tears_02")
+centered = false
+
+[node name="BuddhaGapMist" type="ColorRect" parent="Background/Art/Far"]
+material = SubResource("BuddhaGapMist")
+offset_left = 2650.0
+offset_top = -48.0
+offset_right = 5300.0
+offset_bottom = 600.0
+mouse_filter = 2
+script = ExtResource("hc_river_mist")
+
+[node name="FarBuddhaLeft" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("BuddhaLightLeft")
+position = Vector2(2792, -48)
+texture = ExtResource("hc_far_buddha_head")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 1131, 624)
+
+[node name="FarTears01" type="Sprite2D" parent="Background/Art/Far"]
+material = SubResource("TearFlowFar01")
+position = Vector2(3041, 81)
+texture = ExtResource("hc_far_tears_01")
 centered = false
 
 [node name="MidTearsFace" type="Sprite2D" parent="Background/Art/Far"]
 material = SubResource("TearFlowMidFace")
-position = Vector2(3641.5, 164)
+position = Vector2(3541.5, 164)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("hc_mid_tears_face")
 centered = false
@@ -374,12 +436,6 @@ offset_bottom = 620.0
 mouse_filter = 2
 script = ExtResource("hc_river_mist")
 
-[node name="FarWillow" type="Sprite2D" parent="Background/Art/Far"]
-material = SubResource("DistantRiverArtNear")
-position = Vector2(3993, -48)
-texture = ExtResource("hc_far_willow")
-centered = false
-
 [node name="RiverBeamBackMist" type="ColorRect" parent="Background/Art/Far"]
 material = SubResource("RiverBeamBackMist")
 offset_left = 2750.0
@@ -394,13 +450,13 @@ z_index = -3
 
 [node name="MidFallenPillar" type="Sprite2D" parent="Background/Art/Beam"]
 material = SubResource("DistantRiverArtNear")
-position = Vector2(3015, 285)
+position = Vector2(2915, 285)
 texture = ExtResource("hc_mid_fallen_pillar")
 centered = false
 
 [node name="MidTearsWood" type="Sprite2D" parent="Background/Art/Beam"]
 material = SubResource("TearFlowMid")
-position = Vector2(3652, 328.5)
+position = Vector2(3552, 328.5)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("hc_mid_tears_wood")
 centered = false
@@ -554,6 +610,13 @@ centered = false
 [node name="MainGround04" type="Sprite2D" parent="Background/Art/Main"]
 position = Vector2(5502, 423)
 texture = ExtResource("hc_main_ground_04")
+centered = false
+
+[node name="Willow" type="Sprite2D" parent="Background/Art/Main"]
+z_index = 1
+material = SubResource("WillowGrade")
+position = Vector2(3993, -48)
+texture = ExtResource("hc_far_willow")
 centered = false
 
 [node name="RiverLowMist" type="ColorRect" parent="Background/Art"]
