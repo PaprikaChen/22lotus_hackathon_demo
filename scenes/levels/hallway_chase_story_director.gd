@@ -67,15 +67,12 @@ func _on_story_ready() -> void:
 	await _dialogue.closed
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
-	for strength: float in [0.68, 1.0]:
-		if _player.scripted_jump(strength):
+	if _player.scripted_jump(0.8):
+		await get_tree().physics_frame
+		while not _player.is_on_floor() or _player.velocity.y < 0.0:
 			await get_tree().physics_frame
-			while not _player.is_on_floor() or _player.velocity.y < 0.0:
-				await get_tree().physics_frame
-			await get_tree().create_timer(0.22, false).timeout
-	_dialogue.show_text("这段时间身子原本不好，走几步就要歇一歇。\n可为何现在，竟感到这样轻巧？", null, "丽娘")
-	await _dialogue.closed
 	_player.end_interaction(STORY_LOCK)
+	_dialogue.show_subtitle("可为何现在，身子竟这样轻巧？", 2.6)
 
 
 func _on_plaque_approached() -> void:
@@ -101,6 +98,7 @@ func _on_window_reached() -> void:
 	await _encounter.finished
 	StoryFlagManager.set_flag(WINDOW_SEEN)
 	_level.start_window_chase(true)
+	_dialogue.show_subtitle.call_deferred("快逃！", 1.65)
 
 
 ## 惊恐脸沿用默认立绘的裁切区域，和花窗现身那句一致。

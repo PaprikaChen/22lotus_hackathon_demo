@@ -220,7 +220,7 @@
     常驻地面 3 段（裂缝两侧各一段、假山连右侧高台），每段一块
     CollisionPolygon2D（上缘贴图、下缘到 y 760）；河里的桩子、倒梁交给
     RiverCrossing；裂缝里长着浮游花，两侧尖顶以下是 `FlowerHazard`
-    （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
+    （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；家丁死后花 1 秒淡出隐藏（`vanish()`，整轮复位 `restore()`；2026-12-20 用户要求）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
     重开点、鬼魂、测试都问它），河段返回水面高度。右端游廊的八列规训文字由 hallway_chase_scrolling_text.gd 各自循环下滚。
     走上右端游廊一小段（PreceptsTrigger，x 5680–5880，坡顶平台约从 5550 起）时，Director 锁输入、
     让丽娘向左走一步再向右走一步（LookAround），再说“这些文字……”，字列照常下滚；和花窗家丁
@@ -268,12 +268,12 @@
     `Background/DreamExit`（`hallway_chase_dream_exit.gd`，运行时生成）在匾额
     匾身中间那一块（`get_glow_piece_ground_point()`）处让它发光、生成触发区，捡起时那块从匾上缺掉；玩家走回去走到即捡起 → 锁输入、写
     `hallway_chase.dream_fragment_taken`、梦奁【箱子碎片】到阶段 3 →
-    金光照出墙上母亲的影子约 1 秒后淡去（灰盒剪影）→ 停 0.3 秒 → 慢黑 → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
+    金光扫过空墙后淡去 → 慢黑 → 写下交接 Flag `courtyard_04.wake_after_hallway_chase` → 黑着屏直接
     `go_to_next_level()` 去 courtyard_04 的开头（离关存档在写 Flag 之后，读档
     也会醒来）。**醒来演出在 courtyard_04 的 StoryDirector**：进关第一帧
     `set_opaque` 黑屏 → 亮起 → 左右张望走几步（`WAKE_LOOK_STEPS`，走
-    `scripts/narrative/look_around_sequence.gd`）→ 丽娘说"刚刚……是不是做了
-    一场梦？"（占位文案）→ 清掉 Flag 再存档。两处 Flag 字符串必须一致。
+    `scripts/narrative/look_around_sequence.gd`）→ 丽娘说“方才……是母亲的影子么？” →
+    清掉 Flag 再存档。两处 Flag 字符串必须一致。
     家丁速度 `speed_ratio = 1.05`（2026-12-18 换成骨骼 boss 后从 1.2 降下来：碰撞变宽、手伸得远；场景内覆盖，组件默认仍 1.08）。追逐时
     相机只略拉远、始终以玩家为中心——用户明确不要偏向鬼魂（鬼魂落后太多
     时前方陷阱会出画）；`FollowCamera2D.look_offset_x` 钩子保留但本关
@@ -331,15 +331,32 @@
   `Ghost/BodyShape` 多边形（身体 + 帽子剪影往里收 6px，boss 局部坐标、原点 = 底座贴地点）。
   受伤：`play_hurt()` / `end_hurt()` / `is_hurt()`（后仰、压扁、抖、泛红、手臂乱甩回缩、肿块猛胀、
   眼睛紧闭，之后停在 `hurt_hold` 余震；计时走真实时间）。hallway_chase 首击拉远、震屏、环境泛红并播放合成嘶叫；家丁真正落水 / 被砸中时才开始拉远（不提前），0.7s 拉开、1.1s 收回，倍率 0.70，家丁跑出画面时继续拉到能装下它（最低 0.56，2026-12-18 用户要求）。
-  DialogueBox 的 `boss_speakers` 列出的说话人用黑底白字对话框（对话框原图乘近黑，不改原图）；
+  DialogueBox 的 `boss_speakers` 列出的说话人：不画对话框原图，改由 `boss_dialogue_frame.gdshader`
+  从原图轮廓的距离场（`tools/build_boss_dialogue_sdf.py` → `ui/dialogue_frame_sdf.png`）长出一团纯黑，
+  边缘蠕动、鼓包错拍胀缩、开框时涌出；白字，人名偏粉的鲜红（#ED3874，色相约 340°，配合画面紫调；2026-12-20 用户选定）。
   只有 hallway_chase 把“家丁”列进去，courtyard_01/03 的普通家丁照旧（2026-12-18 用户定）。
+  `tremble_current_line()` 让当前句每个字各自颤动（换句 / 关框自动停）；花窗家丁末句用它，不再整框震动。
+  灯笼闪烁：`hallway_lantern_flicker.gd`（关卡子节点 LanternFlicker）。`_start_chase()` 打开，家丁死后
+  0.6 秒内回到常亮，整轮复位立即常亮（2026-12-20 用户要求）。每盏各自随机打颤 / 暗喘 / 近乎熄灭，
+  隔 7–13 秒全体一起抖一下；只写 modulate，self_modulate 被压暗的回头灯笼视为已熄，不参与；走梦隙慢时间。
+  线稿世界的佛泪与河水（Sky 的 `ink_water_paths`）是母亲的血泪：`dream_paint.gdshaderinc` 的 `ink_blood_tear`
+  按线稿明暗换成 `INK_BLOOD_COLOR`（暗朱漆红 #8E2420），泪和水同色，遇到家丁也不变（不再转青绿；2026-12-20 用户选定）。
+  调色用 `tests/helpers/capture_blood_tears.tscn` 开窗截候选。
   字体：project.godot 里写的 `gui/theme/default_font` 不是 Godot 4 的设置项（应为
   `gui/theme/custom_font`），全局并未生效；hallway_chase 用 `resources/themes/game_font_theme.tres`
   （default_font = 汇文明朝体）挂在 DialogueBox/Root、UI/EnergyPanel、UI/MsgPanel 上，测试会检查本关所有文字控件的字体。
   河里首击通知 Director 通过 DialogueBox.show_subtitle() 在下黑边显示 5 秒丽娘独白，
-  不锁输入、不暂停、不遮挡能量条，重试和击杀时清除。匾额击杀走 `_play_plaque_kill()`：暂停世界，隐藏玩家和界面，
-  FrameBars 收拢，直接切到匾下；匾额自由落体，接触后随下降压低家丁，肩颈先弯、底座后摊开，
-  家丁消散后匾额落地，自动还原镜头和界面，发 `ghost_hurt_scene_finished`。
+  不锁输入、不暂停、不遮挡能量条，重试和击杀时清除。墙影由
+  `hallway_mother_shadow.gd` 读取丽娘当前动画帧，裁切在两段墙面内，乘法混合压暗墙面（墙纹保留）。
+  母亲的低髻由 `tools/build_hallway_shadow_art.py` 逐帧烘进 `shadow/*.png`：按每帧拟合颅骨圆，
+  削掉丽娘的发量、补后颈再接髻（正面帧居中），所以发型故意与丽娘不同，脖子不错位。
+  裙摆投到对应坡面的地面上，丽娘跳起时保留离地高度。
+  匾额击杀走 `_play_plaque_kill()`。暂停世界，隐藏真实玩家和界面，固定镜头左侧放丽娘的无碰撞替身。
+  终击时墙影换成 SubViewport 里的五件剪影（`shadow/rig_*.png`，同一脚本切出，静止姿势与替身帧重合）。
+  家丁扣住腰后，关卡按真实时间调 `pose_struggle(t, 掌心)`：被拽开、后仰、反拧伸手够丽娘持烛的手
+  （停在手外，不碰实体），泄力后被拖走；关键帧只写在 `hallway_mother_shadow.gd`。
+  散墨与家丁同一进度，墨丝顺纤维吸向掌心，掌下最后散。改剪影后要重跑脚本并把打印的枢轴抄回脚本常量。
+  匾额落地后自动还原镜头和界面，发 `ghost_hurt_scene_finished`。碎片点亮空墙，影子不再出现。
   复位时 `_reset_kill_presentation()` 还原 crush 和匾额。匾额落地画面的绳子 = 贴图上部（到 500 行）
   去掉匾身轮廓，右绳不再缺一截。
 - 拼贴摆放组件（`scripts/components/`，目前只有测试场景在用）：

@@ -90,7 +90,6 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
   Flag 重进关卡直接转走、不重演。醒来演出本身在 `test_courtyard_04_wake`。
   机制全量断言在 chase_whitebox，这里不重复。开窗运行 = 直接加载关卡
   当观察房。
-- `test_hallway_return_hops.tscn` — 游廊追逐关返程跳桩：神之力下从右岸一路往左真按键跳回左岸（莲花桩台阶）
 
 - `test_courtyard_04_wake.tscn` — courtyard_04 开场醒来（从游廊追逐吓晕
   过来）：带着交接 Flag 进关第一帧就黑、醒在关卡开头、锁输入期间左右张望

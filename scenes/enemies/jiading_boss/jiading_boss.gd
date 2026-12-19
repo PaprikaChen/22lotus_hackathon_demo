@@ -20,6 +20,7 @@ extends Node2D
 const LAYOUT_PATH := "res://assets/art/sprites/jiading_boss/jiading_boss_layout.json"
 const RIG_PATH := "res://scenes/enemies/jiading_boss/jiading_boss_rig.json"
 const TEX_DIR := "res://assets/art/sprites/jiading_boss/"
+const INK_DISSOLVE := preload("res://assets/shaders/jiading_ink_dissolve.gdshader")
 ## 网格格子边长（PSD 像素）：手臂细、要弯得顺，格子小一些。
 const ARM_CELL: int = 36
 const BODY_CELL: int = 56
@@ -106,8 +107,10 @@ const TRUNK_SIGMA: float = 420.0
 	set(value):
 		reach_interval = value
 		_reset_reach_marks()
-## 一次够的全过程秒数（伸出 → 停一下 → 收回）。
+## 一次够的全过程秒数（收肘 → 伸出 → 停一下 → 收回）。
 @export var reach_seconds: float = 1.3
+## 收肘时间，和出手动画共用神之力缩放后的时间。
+@export_range(0.0, 0.4, 0.01) var reach_windup_seconds: float = 0.0
 ## 够的时候整条手臂拉长的比例（手掌不拉长）。
 @export var reach_stretch: float = 0.3
 ## 够的时候手臂朝正左方转过去的比例（0 = 不转，1 = 完全转平）。
@@ -137,11 +140,14 @@ const TRUNK_SIGMA: float = 420.0
 @export var hurt_lump_swell: float = 0.22
 @export var hurt_tint := Color(1.0, 0.42, 0.42)
 ## 被压扁（crush = 1）时竖直方向缩掉的比例、横向胀开的比例。以底座贴地点为中心缩放。
-@export var crush_squash_y: float = 0.37
-@export var crush_bulge_x: float = 0.09
+@export var crush_squash_y: float = 0.23
+@export var crush_bulge_x: float = 0.045
 
 ## 被重物压扁的程度：0 = 原样，1 = 压到 crush_squash_y（允许略超 1 做回弹）。演出直接写。
 var crush: float = 0.0
+## 抬脸看悬挂的匾额。演出用，和日常受伤/出手分开。
+var plaque_notice: float = 0.0
+var _ink_material: ShaderMaterial
 
 @export_group("肿块")
 @export var lump_amount: float = 0.09
@@ -174,6 +180,16 @@ var _t: float = 0.0
 var _hurt_t: float = -1.0
 ## end_hurt() 之后开始淡出的时刻（<0 = 还在保持）。
 var _hurt_release_at: float = -1.0
+var _river_wounded: bool = false
+## 匾额终击只驱动这一条前臂，普通追击仍用原来的程序动作。
+const PLAQUE_ARM := 9
+const PLAQUE_FOLDED_ARM := [-0.76, -0.69, -0.37, 0.18, 0.48]
+var plaque_staged := false
+var _plaque_grip_weight := 0.0
+var _plaque_grip_target := Vector2.ZERO
+var _plaque_hand_curl := 0.0
+var _plaque_arm_vertices := PackedVector2Array()
+var _plaque_arm_ink: ShaderMaterial
 
 
 func _ready() -> void:
@@ -215,6 +231,124 @@ func end_hurt() -> void:
 	if _hurt_t >= 0.0 and _hurt_release_at < 0.0:
 		_hurt_release_at = maxf(_hurt_t, hurt_seconds)
 		_hurt_t = maxf(_hurt_t, hurt_seconds)
+
+
+func set_river_wounded(wounded: bool) -> void:
+	_river_wounded = wounded
+
+
+func set_ink_dissolve(amount: float) -> void:
+	if _ink_material == null:
+		if amount <= 0.0:
+			return
+		_ink_material = ShaderMaterial.new()
+		_ink_material.shader = INK_DISSOLVE
+		for mesh in _rig.get_children():
+			if mesh is Polygon2D:
+				mesh.material = _ink_material
+	_ink_material.set_shader_parameter(&"ground_y", global_position.y)
+	_ink_material.set_shader_parameter(&"dissolve", amount)
+	if _plaque_grip_weight > 0.0 and _arm_meshes.has(PLAQUE_ARM):
+		if _plaque_arm_ink == null:
+			_plaque_arm_ink = _ink_material.duplicate()
+		(_arm_meshes[PLAQUE_ARM] as Polygon2D).material = _plaque_arm_ink
+		_plaque_arm_ink.set_shader_parameter(&"ground_y", global_position.y)
+		_plaque_arm_ink.set_shader_parameter(&"hold_radius", 46.0)
+		_plaque_arm_ink.set_shader_parameter(&"hold_point", get_plaque_grip())
+		_plaque_arm_ink.set_shader_parameter(&"dissolve", amount)
+
+
+func pose_plaque_grip(target: Vector2, weight: float, curl: float) -> void:
+	_plaque_grip_target = target
+	_plaque_grip_weight = weight
+	if not is_equal_approx(_plaque_hand_curl, curl):
+		_plaque_hand_curl = curl
+		_curl_plaque_fingers()
+	_pose(_t)
+
+
+func get_plaque_grip() -> Vector2:
+	var chain: Array = _arm_bones[PLAQUE_ARM]
+	var wrist: Bone2D = chain.back()
+	return wrist.to_global(_arm_tip_offsets[PLAQUE_ARM] * 0.57)
+
+
+func clear_plaque_grip() -> void:
+	plaque_staged = false
+	_plaque_grip_weight = 0.0
+	_plaque_hand_curl = 0.0
+	if _arm_meshes.has(PLAQUE_ARM) and not _plaque_arm_vertices.is_empty():
+		var mesh: Polygon2D = _arm_meshes[PLAQUE_ARM]
+		mesh.polygon = _plaque_arm_vertices
+		mesh.material = _ink_material
+
+
+func _aim_plaque_hand() -> void:
+	var chain: Array = _arm_bones[PLAQUE_ARM]
+	var wrist: Bone2D = chain.back()
+	var rotations := PackedFloat32Array()
+	var positions := PackedVector2Array()
+	for bone: Bone2D in chain:
+		rotations.append(bone.rotation)
+		positions.append(_rig.to_local(bone.global_position))
+	var hand := _arm_tip_offsets[PLAQUE_ARM] * 0.57
+	var direction := Vector2(-1.0, 0.19 + 0.11 * _plaque_hand_curl).normalized()
+	var wrist_goal := _rig.to_local(_plaque_grip_target) - direction * hand.length()
+	var lengths := PackedFloat32Array()
+	var max_reach := 0.0
+	var last := positions.size() - 1
+	for i in last:
+		var length := positions[i].distance_to(positions[i + 1])
+		lengths.append(length)
+		max_reach += length
+	var shoulder := positions[0]
+	var heading := shoulder.direction_to(wrist_goal)
+	wrist_goal = shoulder + heading * minf(shoulder.distance_to(wrist_goal), max_reach - 0.1)
+	# 从受压姿态出发，沿腕点向肩逐节回推，再固定肩位置往外解。
+	for pass_index in 36:
+		positions[last] = wrist_goal
+		for i in range(last - 1, -1, -1):
+			positions[i] = positions[i + 1] + positions[i + 1].direction_to(positions[i]) * lengths[i]
+		positions[0] = shoulder
+		for i in last:
+			positions[i + 1] = positions[i] + positions[i].direction_to(positions[i + 1]) * lengths[i]
+		if positions[last].distance_squared_to(wrist_goal) < 2.25:
+			break
+	for i in last:
+		var joint: Bone2D = chain[i]
+		var next: Bone2D = chain[i + 1]
+		var pivot := _rig.to_local(joint.global_position)
+		var current := _rig.to_local(next.global_position) - pivot
+		joint.rotation += current.angle_to(positions[i + 1] - positions[i])
+	var palm_dir := _rig.to_local(wrist.to_global(hand)) - _rig.to_local(wrist.global_position)
+	wrist.rotation += palm_dir.angle_to(direction)
+	for i in chain.size():
+		var bone: Bone2D = chain[i]
+		bone.rotation = lerp_angle(rotations[i], bone.rotation, _plaque_grip_weight)
+
+
+func _curl_plaque_fingers() -> void:
+	var mesh: Polygon2D = _arm_meshes[PLAQUE_ARM]
+	if _plaque_arm_vertices.is_empty():
+		_plaque_arm_vertices = mesh.polygon
+	var wrist: Bone2D = _arm_bones[PLAQUE_ARM].back()
+	# 网格是 PSD 静止坐标，取每节的静止偏移还原腕点。
+	var origin := Vector2.ZERO
+	var bone: Bone2D = wrist
+	while bone != null:
+		origin += bone.rest.origin
+		bone = bone.get_parent() as Bone2D
+	var axis := _arm_tip_offsets[PLAQUE_ARM].normalized()
+	var across := axis.orthogonal()
+	var vertices := _plaque_arm_vertices.duplicate()
+	for i in vertices.size():
+		var displacement := vertices[i] - origin
+		var lateral := displacement.dot(across)
+		var forward := displacement.dot(axis)
+		var knuckle := lerpf(107.0, 153.0, smoothstep(-75.0, 80.0, lateral))
+		var finger := smoothstep(knuckle, knuckle + 125.0, forward) * _plaque_hand_curl
+		vertices[i] += (axis * -70.0 + across * 92.0) * finger
+	mesh.polygon = vertices
 
 
 ## 被压扁后头顶离地多高的比例（1 = 原高）。
@@ -309,28 +443,42 @@ func _pose(t: float) -> float:
 	var base: Bone2D = _bones[&"base"]
 	var s := base_squash * sin(c) * (1.0 - hurt) + hurt_squash * hurt
 	# 压力先到肩颈，再传到底座。
-	var load_base := smoothstep(0.3, 1.0, crush)
+	var load_base := smoothstep(0.46, 1.0, crush)
+	var load_shoulders := smoothstep(0.0, 0.68, crush)
 	base.scale = Vector2(1.0 + s + load_base * 0.09, 1.0 - s - load_base * 0.07)
-	(_bones[&"trunk_2"] as Bone2D).rotation -= deg_to_rad(12.0) * crush
-	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(16.0) * crush
+	(_bones[&"trunk_2"] as Bone2D).rotation -= deg_to_rad(16.0) * load_shoulders
+	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(22.0) * load_shoulders
+	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(11.0) * plaque_notice
+	_rot(&"hat", deg_to_rad(8.0) * plaque_notice - deg_to_rad(7.0) * load_shoulders)
 	# 肩背卡在窗沿时先蜷缩，挤出以后才挺直。
 	var squeeze := sin(PI * smoothstep(0.25, 0.88, _window_progress)) if _window_progress < 1.0 else 0.0
 	(_bones[&"trunk_1"] as Bone2D).rotation -= 0.24 * squeeze
 	(_bones[&"trunk_2"] as Bone2D).rotation += 0.36 * squeeze
 	# 手臂：波从肩往手腕传，各条错开。
+	var windup_seconds := _reach_windup_duration()
 	for i in _arm_bones.size():
 		var chain: Array = _arm_bones[i]
 		var h := sin(float(i) * 12.9898) # -1..1，每条手臂固定
 		var w := TAU / (arm_period * (1.0 + arm_period_jitter * h))
 		var phase := float(i) * GOLDEN_ANGLE
 		var n := chain.size()
-		var reach := get_reach(i, t)
+		var elapsed := _reach_elapsed(i, t)
+		var reach := _reach_amount(elapsed, windup_seconds) * (1.0 - plaque_notice) * (1.0 - crush)
+		var windup := 0.0
+		if elapsed >= 0.0 and elapsed < windup_seconds and _window_progress >= 1.0:
+			var u := elapsed / windup_seconds
+			windup = smoothstep(0.0, 0.45, u) * (1.0 - 0.72 * smoothstep(0.6, 1.0, u))
+		elif windup_seconds > 0.0 and elapsed >= windup_seconds and _window_progress >= 1.0:
+			# 开始伸手时先松开卷起的手腕，再伸直手臂。
+			windup = 0.28 * (1.0 - smoothstep(0.0, 0.07, elapsed - windup_seconds))
+		windup *= (1.0 - hurt) * (1.0 - crush) * (1.0 - plaque_notice)
 		var unfold := _window_reach(i) if _window_progress < 1.0 else 1.0
 		var pull := unfold * (1.0 - smoothstep(0.53, 0.94, _window_progress))
 		reach = lerpf(reach, 1.0, pull)
 		for k in n:
 			var f := float(k) / float(maxi(n - 1, 1))
-			var amp := deg_to_rad(lerpf(arm_root_degrees, arm_tip_degrees, f)) * (1.0 - 0.6 * reach)
+			var amp := deg_to_rad(lerpf(arm_root_degrees, arm_tip_degrees, f))
+			amp *= (1.0 - 0.6 * reach) * (1.0 - 0.64 * plaque_notice)
 			var a := amp * sin(w * t + phase - float(k) * arm_wave_lag)
 			if k == 0:
 				a -= deg_to_rad(arm_crawl_degrees) * (surge - 0.5)
@@ -342,6 +490,10 @@ func _pose(t: float) -> float:
 			if k == 0 and reach > 0.0:
 				# 往前够：整条手臂朝正左方转过去一些。
 				a += wrapf(PI - _arm_dirs[i], -PI, PI) * reach_aim * reach
+			if k == 2:
+				a += 0.48 * windup
+			if k == n - 1:
+				a += 0.72 * windup
 			if hurt > 0.0:
 				# 受伤：各节快速乱甩（越往手腕越大）。
 				a += deg_to_rad(hurt_flail_degrees) * hurt * (0.35 + 0.65 * f) \
@@ -349,13 +501,18 @@ func _pose(t: float) -> float:
 			# 手腕比肩晚收力，压住后停止主动挥动。
 			var settle := smoothstep(0.45 * f, 1.0, crush)
 			a = lerpf(a, deg_to_rad(-3.0 + 2.0 * h), settle)
+			if plaque_staged and i != PLAQUE_ARM:
+				# 受压的手从前方垂下，肘和腕向躯干回折，留出最后出手的净空。
+				var weighted := maxf(0.58, smoothstep(0.12, 0.82, crush))
+				var lower := 0.76 if i < 3 or i == 8 else 1.0
+				a = lerpf(a, PLAQUE_FOLDED_ARM[k] * lower, weighted)
 			a += (1.0 - unfold) * (0.56 if k < 2 else -0.32)
 			a += pull * 0.12 * sin(phase + f * PI + _window_progress * 17.0)
 			var b: Bone2D = chain[k]
 			b.rotation = float(_rest_rot[b]) + a
 		# 往前够：从肩膀起整条拉长，手掌那节反向缩回去，手不变形。
 		# 受伤时整条手臂往回缩一些。
-		var stretch := (1.0 + reach_stretch * reach) * (1.0 - 0.22 * hurt)
+		var stretch := (1.0 + reach_stretch * reach - 0.19 * windup) * (1.0 - 0.22 * hurt)
 		stretch *= lerpf(0.23, 1.0, unfold) + 0.42 * pull
 		(chain[0] as Bone2D).scale = Vector2(stretch, 1.0)
 		(chain[n - 1] as Bone2D).scale = Vector2(1.0 / stretch, 1.0)
@@ -374,6 +531,8 @@ func _pose(t: float) -> float:
 		_rig.position = -_ground * squash + jitter * display_scale
 		var flash := exp(-ht * 3.0) if hurt > 0.0 else 0.0
 		_rig.modulate = Color.WHITE.lerp(hurt_tint, clampf(flash + 0.25 * hurt, 0.0, 1.0))
+	if _plaque_grip_weight > 0.0:
+		_aim_plaque_hand()
 	return surge
 
 
@@ -387,6 +546,7 @@ func _rot(bone_name: StringName, offset: float) -> void:
 func _build() -> void:
 	if _rig != null:
 		_rig.queue_free()
+		_ink_material = null
 	_bones.clear()
 	_rest_rot.clear()
 	_arm_meshes.clear()
@@ -702,15 +862,31 @@ func _apply_eyes() -> void:
 ## 第 arm 条手臂在时刻 t 往前够的程度：0 = 没在够，1 = 伸到最远。
 ## 只有 reach_arms 里的手臂会够；每条按自己的随机间隔出手。
 func get_reach(arm: int, t: float) -> float:
+	return _reach_amount(_reach_elapsed(arm, t), _reach_windup_duration())
+
+
+func _reach_windup_duration() -> float:
+	return minf(reach_windup_seconds, reach_seconds * 0.4)
+
+
+## -1 表示这条手臂还没开始下一次动作。
+func _reach_elapsed(arm: int, t: float) -> float:
 	if not reach_arms.has(arm) or reach_seconds <= 0.0:
-		return 0.0
+		return -1.0
 	t = maxf(t, 0.0)
 	_ensure_reach_marks(arm, t)
 	var marks: PackedFloat32Array = _reach_marks[arm]
 	var k := marks.bsearch(t, false) - 1
 	if k < 0:
+		return -1.0
+	var elapsed := t - marks[k]
+	return elapsed if elapsed < reach_seconds else -1.0
+
+
+func _reach_amount(elapsed: float, windup_seconds: float) -> float:
+	if elapsed < windup_seconds:
 		return 0.0
-	var u := (t - marks[k]) / reach_seconds
+	var u := (elapsed - windup_seconds) / (reach_seconds - windup_seconds)
 	if u >= 1.0:
 		return 0.0
 	# 伸出快（前 30%）→ 停一下 → 收回慢（后 50%）。
@@ -744,6 +920,8 @@ func _reset_reach_marks() -> void:
 ## 时刻 t 两组眼睛的帧：0 = 睁，1 = 半睁，2 = 闭；[眼睛1, 眼睛2]。
 ## 闭眼先过 eye_close_half_seconds 秒的半睁（慢），睁眼过 eye_open_half_seconds 秒（快）。
 func eye_states_at(t: float) -> Array[int]:
+	if plaque_notice > 0.35 and crush < 0.1:
+		return [0, 0]
 	var hurt := get_hurt_amount()
 	if hurt > 0.0 and _hurt_t < hurt_seconds:
 		# 挨打：两组眼睛一起紧闭，缓过来时先半睁。
@@ -752,7 +930,8 @@ func eye_states_at(t: float) -> Array[int]:
 	if not blink_enabled:
 		var s := 2 if eyes_closed else 0
 		return [s, s]
-	return [_eye_state(0, t), _eye_state(1, t)]
+	# 河水打中后右侧眼群一直半睁，另外一组照常眨动。
+	return [_eye_state(0, t), 1 if _river_wounded else _eye_state(1, t)]
 
 
 func _eye_state(g: int, t: float) -> int:

@@ -74,7 +74,6 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var scaled := _dream.get_scaled_delta(delta) if _dream != null else delta
-	_update_hand_shapes()
 	match _state:
 		GhostState.EMERGING:
 			_state_timer -= scaled
@@ -100,6 +99,8 @@ func _physics_process(delta: float) -> void:
 			_chase(scaled)
 		_:
 			pass
+	# 位移和转向都更新完再读骨骼。转身那一帧手掌不会留在旧的一边。
+	_update_hand_shapes()
 
 
 func _chase(scaled_delta: float) -> void:

@@ -5,9 +5,16 @@ Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070 La
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
 [MCPRuntimeServer] listening on 127.0.0.1:6570
 [MCPRegistry] runtime port 6570 registered for d:/22lotus
-[LEVEL:hallway_chase] 家丁的鬼魂从窗户里冒了出来——快往回跑！
-[LEVEL:hallway_chase] 家丁的鬼魂从窗户里冒了出来——快往回跑！
-[LEVEL:hallway_chase] 被家丁抓住了。
-[LEVEL:hallway_chase] 家丁的鬼魂从窗户里冒了出来——快往回跑！
-[LEVEL:hallway_chase] 被家丁抓住了。
-[LEVEL:hallway_chase] 家丁的鬼魂从窗户里冒了出来——快往回跑！
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+ERROR: Condition "p_elem->_root" is true.
+   at: add (./core/templates/self_list.h:46)
+[LEVEL:hallway_chase] 追逐用时 25.2s，被抓 0 次

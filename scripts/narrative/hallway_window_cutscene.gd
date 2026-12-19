@@ -2,7 +2,7 @@ extends Cutscene
 ## 花窗现身。只演画面与对白；导演收到 finished 后才允许关卡激活追兵。
 
 const SERVANT := "■■，您不是早已逃出府去了么……\n既回来了，便休怪小的。这一回，小的再不能放您走了。\n若再叫您走脱了，主君……主君非活活打死小的不可！"
-const LINIANG := "那是……什么东西……\n此处留不得了……只得往左边逃了。"
+const LINIANG := "那是……什么东西……"
 const SHOCKED := preload("res://assets/art/sprites/liniang/liniang_portrait_scared.png")
 const CHANGE_SECONDS := 3.25
 const CLOSE_ZOOM := 2.35
@@ -25,8 +25,6 @@ var _old_click: bool
 var _old_mode: Node.ProcessMode
 var _old_pause: bool
 var _timer: Tween
-var _tremor: Tween
-var _rest_offset: Vector2
 var _mask: TextureRect
 var _origin: Vector2
 
@@ -52,6 +50,9 @@ func _perform() -> void:
 			item.hide()
 	_shot(CLOSE_ZOOM, CLOSE_Y)
 	_bars.gameplay_height = 576.0
+	await get_tree().create_timer(0.24, true).timeout
+	if not is_playing():
+		return
 	# 不等长的三次局部闪现，间距逐次收紧，最后一次停在窗内。
 	_timer = _timeline()
 	for beat: Vector3 in [Vector3(-16, 0.38, 0.09), Vector3(0, 0, 0.16),
@@ -87,24 +88,15 @@ func _perform() -> void:
 	finish()
 
 
-## 只在家丁末句震动整层，背景、镜头和黑幕保持静止。
+## 只在家丁末句让每个字各自打颤；对话框、背景、镜头和黑幕保持静止。换句或关框时对话框自己停。
 func _on_servant_line(line: String) -> void:
-	if line != SERVANT.get_slice("\n", 2):
-		return
-	_rest_offset = _dialogue.offset
-	_tremor = _timeline().set_loops()
-	for shift: Vector2 in [Vector2(-3, 1), Vector2(2, -2), Vector2(-1, 2),
-			Vector2(3, 0), Vector2(-2, -1), Vector2(1, 1)]:
-		_tremor.tween_property(_dialogue, "offset", _rest_offset + shift, 0.045)
+	if line == SERVANT.get_slice("\n", 2):
+		_dialogue.tremble_current_line()
 
 
 func _stop_tremor() -> void:
 	if _dialogue.line_shown.is_connected(_on_servant_line):
 		_dialogue.line_shown.disconnect(_on_servant_line)
-	if _tremor != null:
-		_tremor.kill()
-		_tremor = null
-		_dialogue.offset = _rest_offset
 
 
 func _timeline() -> Tween:
@@ -202,7 +194,8 @@ func _restore() -> void:
 func skip() -> void:
 	if not is_playing():
 		return
-	_timer.kill()
+	if _timer != null:
+		_timer.kill()
 	_stop_tremor()
 	if is_instance_valid(_mask):
 		_mask.queue_free()

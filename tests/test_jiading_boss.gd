@@ -140,6 +140,25 @@ func _run_self_test() -> void:
 	boss.reach_arms = saved
 	_check(tip_reach.x < tip_plain.x - 15.0, "够的时候手往行进方向（左）伸出去（%.0f px）" % (tip_plain.x - tip_reach.x))
 
+	boss.reach_windup_seconds = 0.2
+	boss._ensure_reach_marks(ra, 0.0)
+	var first_mark: float = boss._reach_marks[ra][0]
+	var warning_t := first_mark + 0.10
+	boss._pose(warning_t)
+	var palm_windup: float = boss.get_hand_hit_points()[ra].x
+	var wrist_curl: float = boss.get_arm_bend(ra, 4)
+	boss.reach_arms = PackedInt32Array()
+	boss._pose(warning_t)
+	var palm_plain: float = boss.get_hand_hit_points()[ra].x
+	var wrist_plain: float = boss.get_arm_bend(ra, 4)
+	boss.reach_arms = saved
+	_check(is_zero_approx(boss.get_reach(ra, first_mark + 0.19))
+		and is_equal_approx(boss.get_reach(ra, first_mark + 0.55), 1.0),
+		"收肘先于伸手，之后才到最大攻击距离")
+	_check(palm_windup > palm_plain and wrist_curl > wrist_plain + 0.3,
+		"预警时掌心向后收，手腕先蜷起")
+	boss.reach_windup_seconds = 0.0
+
 	# 两组眼睛各自随机睁闭：30 秒里四种组合都出现、不按固定顺序；每组只会
 	# 睁 → 半睁 → 闭 → 半睁 → 睁，不会直接跳；闭眼的半睁停得比睁眼久。
 	var combos: Dictionary = {}

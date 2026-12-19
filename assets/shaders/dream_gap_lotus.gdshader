@@ -5,6 +5,7 @@ uniform float eye_open : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 frame_size = vec2(330.0, 45.0);
 uniform vec2 lotus_shake = vec2(0.0);
 uniform float power_seconds = 0.0;
+uniform float warning_pulse : hint_range(0.0, 1.0) = 0.0;
 varying vec4 sprite_tint;
 const float HALO_PADDING = 9.0;
 
@@ -77,6 +78,10 @@ void fragment() {
 	float spread = max(wide.y - narrow.y, 0.0);
 	float halo = (nearby * 0.73 + spread * 0.23) * blossom * eye_open * pulse;
 	vec3 halo_color = mix(vec3(1.0, 0.48, 0.71), vec3(1.0, 0.89, 0.77), nearby);
+	vec3 warm_light = vec3(1.0, 0.68, 0.42);
+	halo_color = mix(halo_color, warm_light, warning_pulse);
+	halo *= 1.0 + 0.4 * warning_pulse;
+	frame.rgb = mix(frame.rgb, warm_light, rim * warning_pulse * 0.65);
 	float behind = halo * (1.0 - frame.a);
 	float alpha = frame.a + behind;
 	COLOR = vec4((frame.rgb * frame.a + halo_color * behind) / max(alpha, 0.001), alpha) * sprite_tint;

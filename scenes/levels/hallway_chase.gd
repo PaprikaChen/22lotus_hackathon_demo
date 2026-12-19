@@ -72,7 +72,11 @@ const DreamExitScript := preload("res://scenes/levels/hallway_chase_dream_exit.g
 const PlaqueVisualScript := preload("res://scenes/levels/hallway_plaque_visual.gd")
 const RewindAmbienceScript := preload("res://scenes/levels/hallway_rewind_ambience.gd")
 const LineArtLayerScript := preload("res://scripts/components/dream_line_art_layer.gd")
+const MotherShadowScript := preload("res://scenes/levels/hallway_mother_shadow.gd")
+const CandleScript := preload("res://scenes/levels/hallway_candle.gd")
+const LanternFlickerScript := preload("res://scenes/levels/hallway_lantern_flicker.gd")
 const InkLayout := preload("res://scenes/levels/hallway_ink_layout.gd")
+const ChaseAudio := preload("res://scenes/levels/hallway_chase_audio.gd")
 const FlowerVisual := preload("res://scenes/levels/hallway_chase_flower.gd")
 const DreamGapMeter := preload("res://scripts/ui/dream_gap_meter.gd")
 const Route := preload("res://scenes/levels/hallway_chase_route.gd")
@@ -106,7 +110,7 @@ const EXIT_INSET: float = 90.0
 const FADE_OUT_SECONDS: float = 0.45
 const FADE_HOLD_SECONDS: float = 0.25
 ## 捡起碎片、影子淡去后：停一拍 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
-const FAINT_DELAY_SECONDS: float = 0.3
+const FAINT_DELAY_SECONDS: float = 0.48
 const FAINT_FADE_OUT_SECONDS: float = 1.2
 
 # --- 首次操作教学 ---
@@ -150,19 +154,27 @@ const STAND_LIFT: float = 28.0
 # --- 表现参数（手感终调归用户）---
 const CAM_CHASE_ZOOM: float = 0.88
 const PRESSURE_RANGE_SECONDS: float = 1.5
-const HIT_ZOOM: float = 0.70
+const HIT_ZOOM: float = 0.78
 const HIT_SECONDS: float = 1.25
 ## 拉远 / 收回各用多少秒（比受击本身慢，让玩家看清）。
 const HIT_ZOOM_IN_SECONDS: float = 0.7
 const HIT_ZOOM_OUT_SECONDS: float = 1.1
-## 跑得远时继续拉远，直到家丁进画面，但不小于这个倍率。
-const HIT_ZOOM_MIN: float = 0.56
+## 优先让丽娘和桩子保持可读。家丁跑出画面时由受击声音和字幕接手。
+const HIT_ZOOM_MIN: float = 0.74
+const POST_INK_SHADER := preload("res://assets/shaders/hallway_river_post.gdshader")
+const POST_WARNING_SECONDS: float = 0.65
+const POST_WARNING_SCATTER: float = 0.62
 ## 家丁离画面左右边缘至少留多少世界像素。
 const HIT_FRAME_MARGIN: float = 150.0
 const HURT_CAMERA_FOCUS := Vector2(-45.0, -190.0)
 const KILL_FRAME_HEIGHT: float = 590.0
-const PLAQUE_KILL_HANG_SECONDS: float = 0.42
-const PLAQUE_KILL_OVERLAP: float = 18.0
+const KILL_ACTOR_OFFSET: float = -339.0
+const KILL_FOCUS := Vector2(-124.0, -249.0)
+const KILL_ZOOM: float = 1.19
+const KILL_REACH_SECONDS: float = 2.05
+const KILL_DISSOLVE_SECONDS: float = 1.24
+const PLAQUE_KILL_HANG_SECONDS: float = 0.60
+const PLAQUE_KILL_OVERLAP: float = 10.0
 ## 家丁头顶最高处相对原点的横向位置（原画朝向；BodyShape 最高点附近）。
 const BOSS_HEAD_X: float = -40.0
 const VIGNETTE_MAX_ALPHA: float = 0.55
@@ -205,11 +217,24 @@ var _hit_left: float = 0.0
 var _hit_reveal: float = 0.0
 var _base_zoom: float = 1.0
 var _hurt_cry := AudioStreamPlayer.new()
+var _chase_audio := ChaseAudio.new()
+var _rope_warning: bool = false
+var _lantern_dark: bool = false
+var _lantern_tween: Tween
+var _river_hit_sound: AudioStreamWAV
+var _plain_hit_sound: AudioStreamWAV
+var _post_materials: Array[ShaderMaterial] = []
+var _post_scatter: float = -1.0
 @onready var _art: Node2D = $Background/Art
 @onready var _art_tint: Color = _art.modulate
 @onready var _bars: FrameBars = $FrameBars
 @onready var _normal_height: float = _bars.gameplay_height
+@onready var _normal_top_bar: float = _bars.get_bar_height()
 var _hurt_scene_active: bool = false
+var _mother_shadow := MotherShadowScript.new()
+var _candle := CandleScript.new()
+var _lantern_flicker := LanternFlickerScript.new()
+var _kill_actor: AnimatedSprite2D
 var _paused_before_kill: bool = false
 ## 最近一次计数的命中来自哪个陷阱：击毙那一下是匾额时走匾额击杀演出。
 var _last_hit_trap: Node = null
@@ -256,7 +281,10 @@ var _length: float = 0.0
 @onready var _right_wall: StaticBody2D = $Geometry/RightWall
 @onready var _exit: Area2D = $ToCourtyard04
 @onready var _window_visual: Polygon2D = $WindowTrigger/Visual
+@onready var _precepts_scroll: Node2D = $Background/Art/FrontText
+@onready var _return_lantern: Sprite2D = $Background/Art/Lanterns/Lantern07
 @onready var _energy_panel: DreamGapMeter = $UI/EnergyPanel
+@onready var _energy_panel_y: float = _energy_panel.position.y
 @onready var _event: Label = $UI/MsgPanel/Rows/EventLabel
 @onready var _msg_panel: Control = $UI/MsgPanel
 @onready var _ui_layer: CanvasLayer = $UI
@@ -284,10 +312,27 @@ func _ready() -> void:
 	_build_tutorial_hint()
 	_msg_panel.visible = false # 没有消息时不留一块空黑条
 	_build_dream_exit()
+	# 先指定受光材质，让线稿层继续为原节点绑定 PSD 裁切与波前。
+	_candle.name = "Candle"
+	_player.add_sibling(_candle)
+	_candle.prepare(_art, $Player/PlayerVisual/Sprite)
+	_setup_wall_depth()
+	_lantern_flicker.name = "LanternFlicker"
+	add_child(_lantern_flicker)
+	_lantern_flicker.setup(_art.get_node("Lanterns"))
 	_build_rewind_presentation()
-	_hurt_cry.stream = _make_hurt_cry()
+	var near_wall: Sprite2D = _art.get_node("Mid/MidWall01")
+	var far_wall: Sprite2D = _art.get_node("Mid/MidWall02")
+	_mother_shadow.name = "MotherWallShadow"
+	far_wall.add_sibling(_mother_shadow)
+	_mother_shadow.setup($Player/PlayerVisual/Sprite, [near_wall, far_wall], get_floor_y_at)
+	_candle.attach_shadows(_mother_shadow, near_wall)
+	_plain_hit_sound = _make_hurt_cry()
+	_river_hit_sound = _make_hurt_cry(true)
 	_hurt_cry.volume_db = -7.0
 	add_child(_hurt_cry)
+	_chase_audio.name = "ChaseAudio"
+	add_child(_chase_audio)
 	_flower_hazard.body_entered.connect(_on_flower_touched)
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
@@ -301,6 +346,7 @@ func _ready() -> void:
 func _leave_finished_hallucination() -> void:
 	_phase = Phase.GHOST_DEAD
 	_sky.set_mood(_sky.MOOD_DREAD, 0.0)
+	_flower.vanish(0.0)
 	_is_resetting = true
 	if _fade != null:
 		_fade.set_opaque(true)
@@ -316,9 +362,48 @@ func _process(delta: float) -> void:
 	_update_tutorial(delta)
 	_energy_panel.visible = not _dialogue.is_showing() or _dialogue.is_subtitle_active()
 	_energy_panel.set_energy(WorldTimeManager.get_energy_ratio(), WorldTimeManager.is_slow_time_active())
+	_update_post_ink()
+	_update_audio(delta)
+	_update_return_lantern()
 
 
 # --- 布局 ---------------------------------------------------------------------
+
+## 墙根与路面共用一行高度图，随建关生成一次。墙上花窗、墙影和河段各自保留原层序。
+func _setup_wall_depth() -> void:
+	var heights: Image = Image.create(ceili(_length), 1, false, Image.FORMAT_RH)
+	# 裂隙只切开前面的石路。背墙跨过坑底，接到右侧第一个坡顶。
+	# 同一条线也让坑内露出的岩壁保持暗面，避免在花茎旁多画一截亮路。
+	var left_lip: Vector2 = Route.GROUND_0[-1]
+	var right_lip: Vector2 = Route.GROUND_1[0]
+	for point: Vector2 in Route.GROUND_1:
+		if point.y > right_lip.y:
+			break
+		right_lip = point
+	for x: int in heights.get_width():
+		var sample_x: float = x + 0.5
+		var depth_y: float = get_floor_y_at(sample_x)
+		if sample_x > left_lip.x and sample_x < right_lip.x:
+			var t: float = inverse_lerp(left_lip.x, right_lip.x, sample_x)
+			depth_y = lerpf(left_lip.y, right_lip.y, t)
+		heights.set_pixel(x, 0, Color(depth_y, 0.0, 0.0))
+	var profile: ImageTexture = ImageTexture.create_from_image(heights)
+	for wall: Sprite2D in [$Background/Art/Mid/MidWall01, $Background/Art/Mid/MidWall02]:
+		var paint: ShaderMaterial = wall.material
+		paint.set_shader_parameter(&"floor_profile", profile)
+		paint.set_shader_parameter(&"wall_wash", true)
+	# 03 是河中歇脚的斜梁。河中两截栏杆也不参与墙边的明暗处理。
+	for index: int in [1, 2, 4]:
+		var ground: Sprite2D = _art.get_node("Main/MainGround%02d" % index)
+		var paint: ShaderMaterial = ground.material
+		paint.set_shader_parameter(&"floor_profile", profile)
+		paint.set_shader_parameter(&"path_surface", true)
+	for rail: Sprite2D in [$Background/Art/Near/NearRailing01, $Background/Art/Near/NearRailing04]:
+		var paint: ShaderMaterial = ShaderMaterial.new()
+		paint.shader = CandleScript.SURFACE
+		paint.set_shader_parameter(&"wall_rail", true)
+		rail.material = paint
+
 
 func _apply_layout() -> void:
 	var body := get_node(player_path) as Player
@@ -500,10 +585,56 @@ func _post_sprite(file: String, local_pos: Vector2) -> Sprite2D:
 	sprite.centered = false
 	sprite.position = local_pos
 	sprite.z_index = -1 # 和中景同层：在人物后面
+	var material := ShaderMaterial.new()
+	material.shader = POST_INK_SHADER
+	sprite.material = material
+	_post_materials.append(material)
 	return sprite
 
 
 # --- 表现层 -------------------------------------------------------------------
+
+func _update_audio(delta: float) -> void:
+	if _is_resetting:
+		return
+	var x := _player.global_position.x
+	var warn: bool = absf(x - _trap_a.global_position.x) < 770.0 and _trap_a.is_telegraphing()
+	if warn and not _rope_warning:
+		_chase_audio.play_rope(_trap_a.global_position)
+	_rope_warning = warn
+	# 规训文字处原有的隔墙低语已删（2026-12-20 用户要求）。
+	_chase_audio.track_steps(_player, delta, x > _b_left and x < _b_right)
+	_chase_audio.track_pursuit(_player, _ghost, delta,
+		_phase == Phase.CHASE and _hit_left == 0.0 and _ghost.is_chasing())
+	_chase_audio.track_energy(_player.global_position, _energy_panel.is_low_energy_warning_active(), delta)
+
+
+func _update_return_lantern() -> void:
+	if _lantern_dark or _phase != Phase.CHASE or _is_resetting:
+		return
+	var ahead := _player.global_position.x - _return_lantern.global_position.x
+	if ahead < 550.0 and ahead > -120.0:
+		_lantern_dark = true
+		_lantern_tween = create_tween()
+		_lantern_tween.tween_property(_return_lantern, "self_modulate", Color(0.62, 0.47, 0.51), 0.08)
+		_lantern_tween.tween_property(_return_lantern, "self_modulate", Color(0.92, 0.77, 0.84), 0.10)
+		_lantern_tween.tween_property(_return_lantern, "self_modulate", Color(0.40, 0.32, 0.39), 0.32)
+
+
+func _update_post_ink() -> void:
+	var scatter := 0.0
+	if not _trap_b.is_settled():
+		if _trap_b.is_revealed():
+			var remaining := WorldTimeManager.get_active_time_remaining()
+			scatter = POST_WARNING_SCATTER * (1.0 - smoothstep(0.0, POST_WARNING_SECONDS, remaining))
+		else:
+			scatter = 1.0 # 已撤掉碰撞的桩，残影随原有的沉没淡出离场。
+	if is_equal_approx(scatter, _post_scatter):
+		return
+	_post_scatter = scatter
+	for material in _post_materials:
+		material.set_shader_parameter(&"scatter", scatter)
+
 
 ## 追逐时相机只略拉远，始终以玩家为中心：不偏向鬼魂，
 ## 否则鬼魂落后太多时前方的陷阱会被挤出画面。
@@ -523,9 +654,9 @@ func _update_camera(delta: float) -> void:
 		var far := clampf(minf(HIT_ZOOM, _zoom_to_frame_ghost()), HIT_ZOOM_MIN, HIT_ZOOM)
 		z = lerpf(_base_zoom, far, smoothstep(0.0, 1.0, _hit_reveal))
 		# 同步收边，避免拉远时露出长卷上下边缘。
-		_bars.gameplay_height = _normal_height * minf(z / CAM_CHASE_ZOOM, 1.0)
+		_set_hit_frame_height(_normal_height * minf(z / CAM_CHASE_ZOOM, 1.0))
 	elif was_revealing:
-		_bars.gameplay_height = _normal_height
+		_set_hit_frame_height(_normal_height)
 	if _hit_left > 0.0:
 		_hit_left = maxf(0.0, _hit_left - delta)
 		var elapsed := HIT_SECONDS - _hit_left
@@ -534,6 +665,11 @@ func _update_camera(delta: float) -> void:
 		if _hit_left == 0.0:
 			_ghost.get_node("Visual").end_hurt()
 	_camera.zoom = Vector2(z, z)
+
+
+func _set_hit_frame_height(height: float) -> void:
+	_bars.gameplay_height = height
+	_energy_panel.position.y = _energy_panel_y + _bars.get_bar_height() - _normal_top_bar
 
 
 ## 以丽娘为中心时，能把家丁装进画面的最大倍率。
@@ -591,6 +727,7 @@ func start_power_lesson() -> void:
 
 
 func _begin_lesson(action: StringName) -> void:
+	_dialogue.clear_subtitle()
 	_lesson_action = action
 	var target := _player.get_global_transform_with_canvas().origin
 	if action == &"slow_time":
@@ -737,8 +874,10 @@ func _on_gate_slammed() -> void:
 	var half_view := get_viewport_rect().size.x * 0.5 / maxf(_camera.zoom.x, 0.01)
 	if dist < _player.move_speed * 1.5:
 		_shake.shake(PLAQUE_SHAKE_NEAR.x, PLAQUE_SHAKE_NEAR.y)
+		_chase_audio.play_impact(_trap_a.global_position, -7.0)
 	elif dist < half_view + PLAQUE_HALF_WIDTH:
 		_shake.shake(PLAQUE_SHAKE_FAR.x, PLAQUE_SHAKE_FAR.y)
+		_chase_audio.play_impact(_trap_a.global_position, -16.0)
 
 
 func _on_ghost_passed_safely(_ghost_node) -> void:
@@ -748,6 +887,7 @@ func _on_ghost_passed_safely(_ghost_node) -> void:
 func _on_window_entered(body: Node2D) -> void:
 	if not (body is Player) or _phase != Phase.TUTORIAL or _is_resetting:
 		return
+	_chase_audio.hush()
 	window_reached.emit()
 
 
@@ -766,9 +906,13 @@ func _start_chase(transformed: bool = false) -> void:
 	_player.velocity = Vector2.ZERO
 	_player.face(-1)
 	_phase = Phase.CHASE
+	_precepts_scroll.reverse = true
 	# 遇到家丁之后整幅画面从胭脂雾渐变成青绿梦境，之后不再变回（2026-12-18 用户定）。
 	if _sky.get_mood() != _sky.MOOD_DREAD:
 		_sky.set_mood(_sky.MOOD_DREAD)
+		_candle.enter_nightmare()
+	# 家丁追来时灯笼开始乱闪（2026-12-20 用户要求）；家丁死了或整轮复位才停。
+	_lantern_flicker.set_active(true)
 	_chase_time = 0.0
 	_ghost.activate(transformed)
 	if _window_tween != null:
@@ -787,6 +931,8 @@ func _on_trap_player_hit(_hit_player: Player, trap) -> void:
 	if _phase == Phase.TUTORIAL and trap == _trap_b:
 		_trap_b_deaths += 1
 	_restart_after_failure()
+	if trap == _trap_b:
+		_chase_audio.play_splash(_player.global_position)
 
 
 func _on_flower_touched(body: Node2D) -> void:
@@ -819,11 +965,17 @@ func _on_trap_ghost_hit(ghost, trap) -> void:
 
 ## 家丁硬直期间仍以丽娘为中心，受击表现用正常游戏时间。
 func _on_ghost_wounded(_remaining_hp: int) -> void:
-	_ghost.get_node("Visual").play_hurt()
+	var boss: Node = _ghost.get_node("Visual")
+	var river_hit: bool = _last_hit_trap == _trap_b
+	boss.play_hurt()
+	if river_hit:
+		boss.set_river_wounded(true)
+	_chase_audio.hush()
 	_hit_left = HIT_SECONDS
 	_shake.shake(5.0, 0.18)
+	_hurt_cry.stream = _river_hit_sound if river_hit else _plain_hit_sound
 	_hurt_cry.play()
-	if _last_hit_trap == _trap_b:
+	if river_hit:
 		ghost_trapped_in_river.emit()
 
 
@@ -833,17 +985,17 @@ func _clear_hit_feedback() -> void:
 	if _hit_left > 0.0:
 		_hit_left = 0.0
 		_art.modulate = _art_tint
-		_bars.gameplay_height = _normal_height
+		_set_hit_frame_height(_normal_height)
 		_camera.zoom = Vector2.ONE * CAM_CHASE_ZOOM
 		_ghost.get_node("Visual").end_hurt()
 	if _hit_reveal > 0.0:
 		_hit_reveal = 0.0
-		_bars.gameplay_height = _normal_height
+		_set_hit_frame_height(_normal_height)
 		_camera.zoom = Vector2.ONE * _base_zoom
 
 
 ## 临时家丁嘶叫：失谐双声、下滑颤音与短回声。进关合成一次。
-func _make_hurt_cry() -> AudioStreamWAV:
+func _make_hurt_cry(river_hit: bool = false) -> AudioStreamWAV:
 	const RATE := 22050
 	var sound := AudioStreamWAV.new()
 	sound.mix_rate = RATE
@@ -854,17 +1006,24 @@ func _make_hurt_cry() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 22
 	var delay := int(RATE * 0.135)
+	var water := 0.0
 	for i in RATE:
 		var t := float(i) / RATE
 		var hz := 95.0 + 230.0 * exp(-3.2 * t) + 12.0 * sin(53.0 * t)
 		phase += TAU * hz / RATE
 		var voice := sin(phase + 1.4 * sin(phase * 2.0)) + 0.65 * sin(phase * 0.49)
 		voice += 0.22 * sin(phase * 4.06) + rng.randf_range(-0.1, 0.1)
-		var amp := smoothstep(0.0, 0.018, t) * (1.0 - smoothstep(0.09, 0.78, t))
+		var voice_t := t - 0.045 if river_hit else t
+		var amp := smoothstep(0.0, 0.018, voice_t) * (1.0 - smoothstep(0.09, 0.78, voice_t))
 		var sample := 0.62 * tanh(voice * 1.5) * amp
 		if i >= delay:
 			sample += 0.28 * pcm.decode_s16((i - delay) * 2) / 32768.0
-		pcm.encode_s16(i * 2, int(sample * 32767.0 * (1.0 - smoothstep(0.92, 1.0, t))))
+		if river_hit and t < 0.38:
+			var noise := rng.randf_range(-1.0, 1.0)
+			water = lerpf(water, noise, 0.14)
+			var splash := smoothstep(0.0, 0.012, t) * exp(-t * 12.0) * (1.0 - smoothstep(0.24, 0.38, t))
+			sample += splash * (0.55 * water + 0.18 * (noise - water) + 0.16 * sin(TAU * (118.0 - 70.0 * t) * t))
+		pcm.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0 * (1.0 - smoothstep(0.92, 1.0, t))))
 	sound.data = pcm
 	return sound
 
@@ -873,18 +1032,23 @@ func _on_ghost_died() -> void:
 	StoryFlagManager.set_flag(FLAG_GHOST_DEFEATED)
 	_phase = Phase.GHOST_DEAD
 	_clear_hit_feedback()
+	_chase_audio.hush()
+	_lantern_flicker.set_active(false)
+	# 家丁死了浮游花就淡出消失（2026-12-20 用户要求）；碰花判定本来就在鬼死阶段失效。
+	_flower.vanish()
 	# 左门不开（决策 28）：左边没有出口，只能往右走回匾额下。
 	_dismiss_traps()
 	_ambience.stop_loop()
-	# 发光碎片就是匾额碎块中的一块（2026-12-15 用户定），放在它落定的地方。
-	var frag: Vector2 = _plaque.get_glow_piece_ground_point()
-	var shadow_x := frag.x + DreamExitScript.SHADOW_OFFSET_X
-	_dream_exit.place.call_deferred(Vector2(frag.x, get_floor_y_at(frag.x)), get_floor_y_at(shadow_x))
 	chase_won.emit()
 	# 用时与被抓次数是调节奏的标尺（目标 20–40s），留在消息里。
 	print("[LEVEL:hallway_chase] 追逐用时 %.1fs，被抓 %d 次" % [_chase_time, _caught_count])
 	if _last_hit_trap == _trap_a:
-		_play_plaque_kill()
+		await _play_plaque_kill()
+	else:
+		_mother_shadow.finish()
+	# 空墙留白结束后才让碎片显出。
+	var frag: Vector2 = _plaque.get_glow_piece_ground_point()
+	_dream_exit.place.call_deferred(Vector2(frag.x, get_floor_y_at(frag.x)))
 
 
 func is_ghost_hurt_scene_active() -> bool:
@@ -903,7 +1067,7 @@ func _play_plaque_kill() -> void:
 	boss.process_mode = Node.PROCESS_MODE_ALWAYS
 	var bars: FrameBars = $FrameBars
 	var old_height := bars.gameplay_height
-	var old_zoom := _camera.zoom
+	var old_facing: float = _ghost.get_facing()
 	var hidden_items: Array[CanvasItem] = []
 	for item: CanvasItem in [_player, $Background/Art/Near/NearVines, $Background/Art/FrontText]:
 		if item.visible:
@@ -914,26 +1078,41 @@ func _play_plaque_kill() -> void:
 		if child is CanvasLayer and child != bars and child.visible:
 			hidden_layers.append(child)
 			child.hide()
+	_ghost._set_facing(1.0)
 	_place_ghost_at(_plaque_kill_target_x())
+	_ghost.show()
+	boss.modulate = Color.WHITE
+	boss.position = Vector2.ZERO
+	boss.plaque_staged = true
+	_stage_kill_actor()
 	_plaque.scripted_lift = 1.0
-	_camera.zoom = Vector2.ONE
-	_camera.force_update_scroll()
-	var focus: Vector2 = _trap_a.global_position - Vector2(0.0, 264.0)
-	_camera.offset = focus - _camera.get_screen_center_position()
-	_camera.force_update_scroll()
+	# 正式跟随镜头继续保留自己的限位与缓动历史。
+	var shot := Camera2D.new()
+	shot.name = "PlaqueKillCamera"
+	shot.process_mode = Node.PROCESS_MODE_ALWAYS
+	shot.zoom = Vector2.ONE * KILL_ZOOM
+	add_child(shot)
+	shot.global_position = _trap_a.global_position + KILL_FOCUS
+	shot.make_current()
+	shot.force_update_scroll()
 	var closing := _real_tween()
 	closing.tween_property(bars, "gameplay_height", KILL_FRAME_HEIGHT, 0.22).set_trans(Tween.TRANS_SINE)
 	var rest_lift := await _plaque_kill_slam(boss)
+	await _plaque_shadow_grab(boss)
+	await _plaque_kill_finish(boss, rest_lift)
 	await tree.create_timer(0.38, true).timeout
-	await _plaque_kill_finish(rest_lift)
 	var reopen := _real_tween()
 	reopen.tween_property(bars, "gameplay_height", old_height, 0.2).set_trans(Tween.TRANS_SINE)
 	await reopen.finished
+	_clear_kill_actor()
+	boss.clear_plaque_grip()
 	boss.call(&"end_hurt")
+	boss.set(&"plaque_notice", 0.0)
 	boss.process_mode = old_mode
-	_camera.offset = Vector2.ZERO
-	_camera.zoom = old_zoom
+	_ghost._set_facing(old_facing)
+	_camera.make_current()
 	_camera.force_update_scroll()
+	shot.queue_free()
 	for item in hidden_items:
 		item.show()
 	for layer in hidden_layers:
@@ -941,6 +1120,57 @@ func _play_plaque_kill() -> void:
 	tree.paused = _paused_before_kill
 	_hurt_scene_active = false
 	ghost_hurt_scene_finished.emit()
+
+
+func _stage_kill_actor() -> void:
+	var source: AnimatedSprite2D = $Player/PlayerVisual/Sprite
+	_kill_actor = AnimatedSprite2D.new()
+	_kill_actor.name = "PlaqueKillLiniang"
+	_kill_actor.sprite_frames = source.sprite_frames
+	_kill_actor.animation = &"chase_idle_right"
+	_kill_actor.scale = source.scale
+	_kill_actor.offset = source.offset
+	_player.add_sibling(_kill_actor)
+	var x: float = _trap_a.global_position.x + KILL_ACTOR_OFFSET
+	_kill_actor.global_position = Vector2(x, get_floor_y_at(x))
+	_mother_shadow.stage(_kill_actor)
+	_candle.follow(_kill_actor)
+
+
+func _clear_kill_actor() -> void:
+	if is_instance_valid(_kill_actor):
+		_candle.follow($Player/PlayerVisual/Sprite)
+		_kill_actor.hide()
+		_kill_actor.queue_free()
+		_kill_actor = null
+
+
+func _plaque_shadow_grab(boss: Node2D) -> void:
+	var waist: Vector2 = _mother_shadow.waist()
+	var resting: Vector2 = boss.get_plaque_grip()
+	var grab := _real_tween().set_parallel()
+	grab.tween_method(_pose_shadow_grab.bind(boss, resting, waist), 0.0,
+		KILL_REACH_SECONDS, KILL_REACH_SECONDS)
+	grab.tween_callback(_chase_audio.play_shadow_sweep.bind(waist)).set_delay(0.34)
+	grab.tween_callback(_chase_audio.play_shadow_grip.bind(waist, false)).set_delay(0.54)
+	grab.tween_callback(_chase_audio.play_shadow_grip.bind(waist, true)).set_delay(0.91)
+	grab.tween_callback(_chase_audio.play_shadow_grip.bind(waist, true)).set_delay(1.37)
+	await grab.finished
+
+
+func _pose_shadow_grab(t: float, boss: Node2D, resting: Vector2, waist: Vector2) -> void:
+	var wrist_ready := smoothstep(0.24, 0.34, t)
+	var extension := smoothstep(0.34, 0.54, t)
+	var curl := smoothstep(0.54, 0.68, t)
+	# 扣住后猛拽一把：影子脚钉在原地、身子被扯斜，和丽娘之间先让出墙白。
+	var pull := 24.0 * smoothstep(0.62, 0.80, t) + 26.0 * smoothstep(1.40, 2.05, t)
+	# 影子反拧那一下把手往回拽了一小段，让人看见阻力。
+	pull -= 6.0 * smoothstep(0.86, 1.00, t) * (1.0 - smoothstep(1.10, 1.28, t))
+	var target := resting.lerp(waist + Vector2(pull, -5.0 * curl), extension)
+	target.y -= 13.0 * wrist_ready * (1.0 - extension)
+	boss.pose_plaque_grip(target, 0.23 * wrist_ready + 0.77 * extension, curl)
+	var grip: Vector2 = waist.lerp(boss.get_plaque_grip(), curl)
+	_mother_shadow.pose_struggle(t, grip)
 
 
 ## 暂停时也走的 tween（演出全程世界是暂停的）。
@@ -959,9 +1189,13 @@ func _place_ghost_at(x: float) -> void:
 
 ## 悬停后加速下落，头顶接触后按匾额的实际位移压低身体。
 func _plaque_kill_slam(boss: Node2D) -> float:
-	var tree := get_tree()
+	_chase_audio.play_rope(_trap_a.global_position, true)
 	_plaque.scripted_jitter = PlaqueVisualScript.TELEGRAPH_JITTER
-	await tree.create_timer(PLAQUE_KILL_HANG_SECONDS, true).timeout
+	var notice := _real_tween()
+	notice.tween_interval(0.11)
+	notice.tween_property(boss, "plaque_notice", 1.0, 0.19).set_trans(Tween.TRANS_SINE)
+	notice.tween_interval(PLAQUE_KILL_HANG_SECONDS - 0.30)
+	await notice.finished
 	_plaque.scripted_jitter = 0.0
 	# 高度都按“离陷阱 A 地面多高”（世界像素）算。
 	var facing: float = _ghost.get_facing()
@@ -977,11 +1211,17 @@ func _plaque_kill_slam(boss: Node2D) -> float:
 	# 自由落体：离地比例 = 1 − u²，u 随时间匀速；落到 rest_lift 时 u = √(1 − rest_lift)。
 	var u_end := sqrt(maxf(1.0 - rest_lift, 0.0))
 	var fall := _real_tween()
+	var hit_played := [false]
 	fall.tween_method(func(u: float) -> void:
 		var lift := 1.0 - u * u
 		_plaque.scripted_lift = lift
 		var h := lift * hang
-		boss.set(&"crush", clampf((h_contact - h) / maxf(h_contact - h_final, 1.0), 0.0, 1.0)),
+		var crush := clampf((h_contact - h) / maxf(h_contact - h_final, 1.0), 0.0, 1.0)
+		boss.set(&"crush", crush)
+		boss.set(&"plaque_notice", 1.0 - smoothstep(0.0, 0.25, crush))
+		if crush > 0.0 and not hit_played[0]:
+			hit_played[0] = true
+			_chase_audio.play_impact(_trap_a.global_position, -5.0, 0.89),
 		0.0, u_end, PlaqueVisualScript.FALL_SECONDS * u_end)
 	await fall.finished
 	# 重物留在原位，仅作短促的衰减震动。
@@ -993,15 +1233,25 @@ func _plaque_kill_slam(boss: Node2D) -> float:
 
 
 ## 家丁淡去后，匾额失去支撑落地。
-func _plaque_kill_finish(rest_lift: float) -> void:
+func _plaque_kill_finish(boss: Node2D, rest_lift: float) -> void:
 	var drop_seconds := PlaqueVisualScript.FALL_SECONDS * sqrt(maxf(rest_lift, 0.0))
 	var fin := _real_tween().set_parallel()
-	fin.tween_property(_ghost, "modulate:a", 0.0, 0.5)
-	fin.tween_property(_plaque, "scripted_lift", 0.0, drop_seconds).set_delay(0.32) \
+	var final_grip: Vector2 = boss.get_plaque_grip()
+	fin.tween_method(func(amount: float) -> void:
+		boss.pose_plaque_grip(final_grip, 1.0, 1.0)
+		_mother_shadow.pose_struggle(KILL_REACH_SECONDS + amount * KILL_DISSOLVE_SECONDS,
+			boss.get_plaque_grip())
+		boss.set_ink_dissolve(amount)
+		_mother_shadow.set_dissolve(amount), 0.0, 1.0, KILL_DISSOLVE_SECONDS)
+	fin.tween_property(_plaque, "scripted_lift", 0.0, drop_seconds) \
+		.set_delay(maxf(KILL_DISSOLVE_SECONDS - drop_seconds, 0.0)) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await fin.finished
 	_plaque.scripted_lift = -1.0
 	_plaque.scripted_jitter = 0.0
+	_ghost.hide()
+	_mother_shadow.finish()
+	_chase_audio.play_impact(_trap_a.global_position, -8.0, 1.06)
 
 
 ## 家丁头顶离原点多高（世界像素），取身体碰撞多边形的最高点。
@@ -1017,9 +1267,14 @@ func _boss_top_height() -> float:
 
 ## 复位时把演出改过的东西还原：家丁不压扁、匾额回到按相位画。
 func _reset_kill_presentation() -> void:
+	_clear_kill_actor()
+	_mother_shadow.reset()
 	var boss: Node2D = _ghost.get_node_or_null("Visual")
 	if boss != null and &"crush" in boss:
 		boss.set(&"crush", 0.0)
+		boss.set(&"plaque_notice", 0.0)
+		boss.set_ink_dissolve(0.0)
+		boss.clear_plaque_grip()
 	if _plaque != null:
 		_plaque.scripted_lift = -1.0
 		_plaque.scripted_jitter = 0.0
@@ -1136,6 +1391,7 @@ func _begin_reset(restart: Restart, flower_hit: bool = false) -> void:
 
 func _do_full_reset(restart: Restart, flower_hit: bool) -> void:
 	var retry_chase := restart == Restart.CHASE_WINDOW
+	_chase_audio.hush()
 	_player.lock_input(LOCK_SOURCE)
 	_player.velocity = Vector2.ZERO
 	if flower_hit:
@@ -1183,12 +1439,21 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_player.velocity = Vector2.ZERO
 	_player.set_spawn_point(_player.global_position)
 	_ghost.reset_ghost()
+	_ghost.get_node("Visual").set_river_wounded(false)
 	_reset_kill_presentation()
 	_trap_a.reset_trap()
 	_trap_b.reset_trap()
 	_counted_hits.clear()
 	_restore_traps()
 	_phase = Phase.TUTORIAL
+	_precepts_scroll.reverse = false
+	_lantern_flicker.set_active(false, true)
+	_flower.restore()
+	_lantern_dark = false
+	_rope_warning = false
+	if _lantern_tween != null:
+		_lantern_tween.kill()
+	_return_lantern.self_modulate = Color.WHITE
 	_chase_time = 0.0
 	_set_door_open(false)
 	if _window_tween != null:

@@ -28,6 +28,10 @@ func setup(player: Node2D, art: Node2D, river: Node2D, plaque: Node2D,
 		if mesh.texture != null:
 			_bind(mesh, mesh.texture, layout)
 	_bind(plaque, plaque_texture, layout)
+	# 匾额画面自己会染色（预告偏橙、收尾碎片金光），线稿世界里只留明暗。
+	var plaque_mat := plaque.material as ShaderMaterial
+	if plaque_mat != null:
+		plaque_mat.set_shader_parameter(&"ink_mono_tint", true)
 	# 彩稿独有的天空、雾与光柱随波前退场，露出 PSD 的实底远景。
 	for effect: ColorRect in art.find_children("*", "ColorRect", true, false):
 		if effect.material is ShaderMaterial:

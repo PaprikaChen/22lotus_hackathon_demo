@@ -20,7 +20,11 @@ const PROFILE: Array[Vector3] = [
 	Vector3(402, -15.2, 0.49),
 ]
 
+## 家丁死后花淡出的秒数（2026-12-20 用户要求家丁死了浮游花就消失）。
+const VANISH_SECONDS: float = 1.0
+
 var _rest_vertices: PackedVector2Array
+var _vanish_tween: Tween
 
 
 func _ready() -> void:
@@ -68,6 +72,33 @@ func play_bloom() -> void:
 
 func reset_bloom() -> void:
 	polygon = _rest_vertices
+
+
+## 淡出后隐藏（线稿世界的花挂在同一个节点上，一起消失）。seconds <= 0 立刻隐藏。
+func vanish(seconds: float = VANISH_SECONDS) -> void:
+	if _vanish_tween != null:
+		_vanish_tween.kill()
+	if seconds <= 0.0:
+		modulate.a = 0.0
+		hide()
+		return
+	_vanish_tween = create_tween()
+	_vanish_tween.tween_property(self, "modulate:a", 0.0, seconds)
+	_vanish_tween.tween_callback(hide)
+
+
+func is_vanished() -> bool:
+	return not visible
+
+
+## 整轮复位时把花放回来。
+func restore() -> void:
+	if _vanish_tween != null:
+		_vanish_tween.kill()
+		_vanish_tween = null
+	modulate.a = 1.0
+	show()
+	reset_bloom()
 
 
 func _apply_bloom(progress: float) -> void:

@@ -36,6 +36,8 @@ const HAZE_TINT: float = 0.6
 const LIGHT_TINT: float = 0.5
 ## 遇到家丁时变色用的秒数。
 const DREAD_FADE_SECONDS: float = 2.5
+## 线稿世界里佛泪和河水是母亲的血泪，同一种暗朱漆红，遇到家丁也不变（2026-12-20 用户选定 B）。
+const INK_BLOOD_COLOR := Color("8e2420")
 
 ## 几层河雾（hallway_volume_mist 材质的 ColorRect）。
 @export var mist_paths: Array[NodePath] = []
@@ -43,7 +45,7 @@ const DREAD_FADE_SECONDS: float = 2.5
 @export var haze_paths: Array[NodePath] = []
 ## 打了光的远景（hallway_buddha_light 材质）：光的颜色跟着配色的光晕色走。
 @export var lit_paths: Array[NodePath] = []
-## 只给线稿中的佛泪和河水换色，正常世界沿用原画。
+## 只给线稿中的佛泪和河水换成血色（INK_BLOOD_COLOR），正常世界沿用原画。
 @export var ink_water_paths: Array[NodePath] = []
 ## 顶上那张黑色压暗图。
 @export var darken_path: NodePath
@@ -80,6 +82,10 @@ func _ready() -> void:
 		var base: Variant = m.get_shader_parameter(&"light_color")
 		_lit_base.append(base if base is Color else Color(1.0, 0.86, 0.80))
 	_darken = get_node_or_null(darken_path) as CanvasItem
+	for path in ink_water_paths:
+		var water := (get_node(path) as CanvasItem).material as ShaderMaterial
+		water.set_shader_parameter(&"ink_blood_tear", true)
+		water.set_shader_parameter(&"ink_blood_color", INK_BLOOD_COLOR)
 	_apply()
 
 
@@ -95,12 +101,7 @@ func get_blend() -> float:
 ## 换配色。seconds <= 0 立刻换。
 func set_mood(mood: int, seconds: float = DREAD_FADE_SECONDS) -> void:
 	_mood = mood
-	for path in ink_water_paths:
-		var water := (get_node(path) as CanvasItem).material as ShaderMaterial
-		water.set_shader_parameter(&"ink_teal_water", mood == MOOD_DREAD)
-		water.set_shader_parameter(&"ink_sky_upper", PALETTES[mood]["color_upper"])
-		water.set_shader_parameter(&"ink_sky_lower", PALETTES[mood]["color_lower"])
-		water.set_shader_parameter(&"ink_sky_horizon", PALETTES[mood]["color_horizon"])
+	# 线稿里的血泪与河水不随配色变（原先遇到家丁后转青绿，2026-12-20 用户改为一直是血色）。
 	var target := float(mood)
 	if _tween != null:
 		_tween.kill()

@@ -49,6 +49,7 @@ func _run_self_test() -> void:
 		and _body.is_input_locked(), "开场丽娘先辨认游廊")
 	await _wait_frames(20)
 	var origin: Vector2 = _body.global_position
+	Input.action_press(&"jump")
 	dialogue.advance()
 	var jumps := 0
 	var airborne := false
@@ -61,18 +62,12 @@ func _run_self_test() -> void:
 			airborne = false
 		if dialogue.is_showing():
 			break
-	_check(jumps == 2 and _body.global_position.distance_to(origin) < 1.0,
-		"丽娘原地试跳两次并落回原位")
-	dialogue.advance()
-	_check(dialogue.get_current_text().contains("这样轻"), "落地后发现身体变轻")
-	# 在对白处理输入前同时按下空格对应的两个动作，让关闭先于下一次物理更新。
-	await get_tree().process_frame
-	Input.action_press(&"jump")
-	Input.action_press(&"ui_accept")
+	_check(jumps == 1 and _body.global_position.distance_to(origin) < 1.0,
+		"丽娘原地试跳一次并落回原位")
+	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().contains("这样轻")
+		and not _body.is_input_locked(), "落地后自动字幕与交还操作同拍")
 	await _wait_frames(5)
-	_check(not dialogue.is_showing() and not _body.is_input_locked(), "空格关闭对白并归还操作")
 	_check(_body.is_on_floor() and is_zero_approx(_body.velocity.y), "按住翻页空格不会额外起跳")
-	Input.action_release(&"ui_accept")
 	Input.action_release(&"jump")
 	await _wait_frames(2)
 	Input.action_press(&"jump")
@@ -80,6 +75,7 @@ func _run_self_test() -> void:
 	Input.action_release(&"jump")
 	_check(_body.velocity.y < 0.0, "松开后再次按空格可以正常跳跃")
 	await _until(_body.is_on_floor, 60)
+	dialogue.clear_subtitle()
 	await _wait_frames(15)
 
 	# --- 1. 初始状态与布局 ---
@@ -128,6 +124,41 @@ func _run_self_test() -> void:
 	await _wait_frames(10)
 	_check(is_equal_approx(ambience.get_phase(), ph1), "神之力下倒放循环暂停")
 	var art := _level.get_node("Background/Art") as Node2D
+	var candle: Node2D = _level.get_node("Candle")
+	var mapped := true
+	_check(is_zero_approx(candle.material.get_shader_parameter(&"nightmare"))
+		and is_zero_approx(sprite.material.get_shader_parameter(&"nightmare")), "初遇前为暖橙烛火")
+	for animation: StringName in sprite.sprite_frames.get_animation_names():
+		if animation == &"idle" or animation == &"walk":
+			continue
+		for i: int in sprite.sprite_frames.get_frame_count(animation):
+			var frame := sprite.sprite_frames.get_frame_texture(animation, i) as AtlasTexture
+			var point: Vector2 = candle.flame_point(frame)
+			mapped = mapped and point.is_finite() and point.x * (
+				-1.0 if animation.ends_with("_left") else 1.0) > 60.0
+	_check(mapped, "持烛动画两侧各帧都能找到火焰")
+	var ink_wave: Vector4 = art.get_node("Mid/MidWall01").material.get_shader_parameter(&"dream_wave")
+	_check(ink_wave.z > 0.99 and candle._source == sprite
+		and sprite.material.get_shader_parameter(&"dream_wave") == ink_wave
+		and candle.material.get_shader_parameter(&"dream_wave") == ink_wave
+		and candle._cast.get_shader_parameter(&"dream_wave") == ink_wave,
+		"线稿中烛火着色、光晕和环境投影随同一波前退场")
+	_check(art.get_node("Mid/MidWall01").material.get_shader_parameter(&"candle")
+		== art.get_node("Mid/MotherWallShadow").material.get_shader_parameter(&"candle"),
+		"墙面和母亲投影共用烛光位置和强度")
+	var profile: Texture2D = art.get_node("Mid/MidWall01").material.get_shader_parameter(&"floor_profile")
+	_check(profile != null and profile.get_width() == ceili(_level._length)
+		and art.get_node("Mid/MidWall02").material.get_shader_parameter(&"floor_profile") == profile
+		and art.get_node("Main/MainGround04").material.get_shader_parameter(&"floor_profile") == profile,
+		"两岸墙根与路面共用整段地形高度图")
+	_check(art.get_node("Near/NearRailing01").material.get_shader_parameter(&"wall_rail") == true
+		and art.get_node("Near/NearRailing04").material.get_shader_parameter(&"wall_rail") == true
+		and art.get_node("Near/NearRailing02").material.shader == line_art.PAINT
+		and art.get_node("Near/NearRailing03").material.shader == line_art.PAINT,
+		"只弱化墙边栏杆，河中栏杆保留原来的双世界材质")
+	_check(art.get_node("Beam/MidFallenPillar").material.get_shader_parameter(&"ink_haze") > 0.0
+		and art.get_node("Main/MainGround03").material.get_shader_parameter(&"floor_profile") == null,
+		"河后横木带薄雾，脚下斜梁保留原受光")
 	var bound := 0
 	for root: Node in [art, trap_b]:
 		for map_sprite: Sprite2D in root.find_children("*", "Sprite2D", true, false):
@@ -145,6 +176,9 @@ func _run_self_test() -> void:
 	WorldTimeManager.reset_state()
 	await _wait_frames(30)
 	_check(line_art.get_amount() == 0.0, "收招后颜色恢复")
+	_check(candle.visible and sprite.material.get_shader_parameter(&"dream_wave").z == 0.0
+		and candle.material.get_shader_parameter(&"dream_wave").z == 0.0
+		and candle._cast.get_shader_parameter(&"dream_wave").z == 0.0, "收招后烛光恢复")
 	_check(_level._plaque.material.get_shader_parameter(&"dream_wave").z == 0.0, "收招后机关也恢复彩稿")
 	_check(not is_equal_approx(ambience.get_phase(), ph1), "收招后倒放循环继续")
 	trap_a.reset_trap()
@@ -373,6 +407,8 @@ func _run_self_test() -> void:
 	WorldTimeManager.request_slow_time()
 	await _wait_frames(2)
 	_check(trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "开神之力后桩子浮出")
+	_check(is_zero_approx(_level._post_scatter) and not _level._energy_panel.is_low_energy_warning_active(),
+		"满能量过河时桩子完整，能量条未告急")
 	_check(not trap_b.is_carving_visible(), "线稿世界不显示河中印记")
 	var head: PackedVector2Array = _level.Route.HEAD_POST_TOPS[1]
 	var head_x: float = (head[0].x + head[head.size() - 1].x) * 0.5
@@ -393,8 +429,15 @@ func _run_self_test() -> void:
 	var ramp_x: float = rest_mid
 	_place_at(Vector2(ramp_x, _ramp_y(ramp_x) - 30.0))
 	await _wait_frames(12)
+	WorldTimeManager.energy = 0.13
+	await _wait_frames(2)
+	_check(_level._post_scatter > 0.0 and _level._post_scatter < 1.0 and trap_b.is_crossable()
+		and _level._energy_panel.is_low_energy_warning_active(),
+		"能量不足时槽沿警示、桩脚散墨，落脚判定仍在")
 	WorldTimeManager.stop_slow_time()
 	await _wait_frames(20)
+	_check(is_equal_approx(_level._post_scatter, 1.0)
+		and not _level._energy_panel.is_low_energy_warning_active(), "收力后桩子散去，能量警示停止")
 	_check(not trap_b.is_crossable() and trap_b.is_rest_stone_solid(), "神之力结束后倒梁还在")
 	_check(not trap_b.is_carving_visible(), "收力后仍无印记")
 	_body.set_scripted_direction(1.0)
@@ -427,6 +470,7 @@ func _run_self_test() -> void:
 	# 让桩常驻，隔离能量耗尽的影响；桩子仍照常浮动。
 	trap_b.settle()
 	await _wait_frames(2)
+	_check(is_zero_approx(_level._post_scatter), "河平静后常驻的桩子不会散墨")
 	await _check_lotus_movement()
 	trap_b.reset_trap()
 	await _wait_frames(2)
@@ -457,10 +501,16 @@ func _run_self_test() -> void:
 	var sky = _level.get_node("Background/Art/Far/Sky")
 	_check(sky.get_mood() == sky.MOOD_CALM and is_zero_approx(sky.get_blend()),
 		"遇到家丁前天空是胭脂雾（C）")
+	for water_path in sky.ink_water_paths:
+		var calm_mat: ShaderMaterial = sky.get_node(water_path).material
+		_check(calm_mat.get_shader_parameter(&"ink_blood_tear") == true
+			and calm_mat.get_shader_parameter(&"ink_blood_color") == sky.INK_BLOOD_COLOR,
+			"线稿里的佛泪和河水是暗朱血色 " + str(water_path))
 	_place(_level._window_x - 10.0)
 	await _check_window_encounter(ghost, dialogue, camera)
 	var triggered: bool = await _until(func() -> bool: return _level._phase == 1)
 	_check(triggered, "进窗区切到追逐段")
+	_check(_level._precepts_scroll.reverse, "跑回游廊时规训文字反向")
 	var first_start_x: float = _body.global_position.x
 	_check(absf(first_start_x - (_level._window_x - 360.0)) < 2.0 and _body.get_facing() == -1,
 		"首次追逐从花窗左侧 360 像素处朝左起跑")
@@ -470,9 +520,16 @@ func _run_self_test() -> void:
 	_check(emerged, "前摇结束进入追击")
 	_check(sky.get_mood() == sky.MOOD_DREAD, "遇到家丁后天空换成青绿梦境（B）")
 	for water_path in sky.ink_water_paths:
-		_check(sky.get_node(water_path).material.get_shader_parameter(&"ink_teal_water") == true,
-			"遇见家丁后线稿水色转为蓝绿 " + str(water_path))
+		var water_mat: ShaderMaterial = sky.get_node(water_path).material
+		_check(water_mat.get_shader_parameter(&"ink_blood_tear") == true
+			and water_mat.get_shader_parameter(&"ink_blood_color") == sky.INK_BLOOD_COLOR
+			and water_mat.get_shader_parameter(&"ink_teal_water") != true,
+			"遇见家丁后线稿泪和水仍是同一种血色 " + str(water_path))
 	_check(sky.get_blend() > 0.0, "天空开始往 B 渐变")
+	var flicker: Node = _level.get_node("LanternFlicker")
+	var lanterns: Array = _level.get_node("Background/Art/Lanterns").get_children()
+	# 这里不能干等灯笼暗下来：站着不动会被家丁抓到。闪烁的画面用 capture_lantern_flicker 看。
+	_check(flicker.is_active() and flicker.is_processing(), "遇到家丁后灯笼开始闪")
 	_check(is_zero_approx(camera.look_offset_x), "追逐时镜头不偏向家丁")
 	_check(absf(ghost.global_position.y - _level.get_floor_y_at(ghost.global_position.x)) < 0.5,
 		"家丁贴着起伏的地面飘")
@@ -485,8 +542,15 @@ func _run_self_test() -> void:
 	var dread_done: bool = await _until(func() -> bool: return is_equal_approx(sky.get_blend(), 1.0),
 		ceili((sky.DREAD_FADE_SECONDS + 0.5) * Engine.physics_ticks_per_second))
 	_check(sky.get_mood() == sky.MOOD_DREAD and dread_done, "复位后天空仍是 B，不变回 C")
+	_check(is_equal_approx(sprite.material.get_shader_parameter(&"nightmare"), 1.0)
+		and is_equal_approx(candle.material.get_shader_parameter(&"nightmare"), 1.0)
+		and candle._receivers.all(func(mat: ShaderMaterial) -> bool:
+			return is_equal_approx(mat.get_shader_parameter(&"nightmare"), 1.0)),
+		"见过家丁后重试，火焰、光晕、场景反光和投影都保持妖粉配色")
 	_check(not _body.is_chase_mode() and _body.jump_enabled, "复位后关掉追逐模式（整关仍能跳）")
 	_check(ghost.is_dormant() and not ghost.visible, "复位后鬼魂回蛰伏")
+	_check(not flicker.is_active() and lanterns.all(func(lantern: Sprite2D) -> bool:
+		return lantern.modulate == Color.WHITE), "复位后灯笼常亮")
 	_check(not door_shape.disabled, "复位后左门重新锁死")
 	_check(trap_a.visible and is_equal_approx(trap_a.modulate.a, 1.0)
 		and trap_a.process_mode == Node.PROCESS_MODE_INHERIT
@@ -502,7 +566,7 @@ func _run_self_test() -> void:
 	_check(triggered, "重新进窗区切到追逐段")
 	_check(absf(_body.global_position.x - first_start_x) < 2.0 and _body.get_facing() == -1,
 		"已看过花窗时跳过对白，起跑位置与首次相同")
-	_level._on_trap_ghost_hit(ghost, trap_a)
+	_level._on_trap_ghost_hit(ghost, trap_b)
 	_check(ghost.get_hp() == 1, "重开前家丁已受伤")
 	_check(not get_tree().paused, "受伤后仍能立即重开")
 	var caught_before: int = _level._caught_count
@@ -519,6 +583,7 @@ func _run_self_test() -> void:
 	_check(_level._phase == 1, "被抓后回到追逐段")
 	_check(not ghost.is_dormant(), "被抓重开后鬼魂重新激活")
 	_check(ghost.get_hp() == ghost.max_hp, "被抓重开后家丁血量恢复")
+	_check(not ghost.get_node("Visual")._river_wounded, "被抓重开后清除家丁的河伤")
 	_check(absf(_body.global_position.x - first_start_x) < 2.0, "被抓后回到首次起跑点")
 	_check(not door_shape.disabled, "重开时左门保持锁死")
 	_check(_level._counted_hits.is_empty(), "重开清空陷阱命中去重")
@@ -568,12 +633,17 @@ func _run_self_test() -> void:
 	for i in 40:
 		await get_tree().physics_frame
 		deepest = minf(deepest, camera.zoom.x)
-	_check(deepest < _level.HIT_ZOOM + 0.01, "首击慢慢拉到更远（约 HIT_ZOOM 或更远）")
+	_check(deepest < _level.HIT_ZOOM + 0.01 and deepest >= 0.74 - 0.001,
+		"首击拉远的最低倍率守住 0.74")
+	_check(_level._energy_panel.position.y > _level._bars.get_bar_height(),
+		"首击黑边收拢时能量条完整留在游戏区")
 	await _wait_frames(int(ghost.stun_duration * 60.0) - 3 - 40)
 	_check(ghost.is_stunned(), "河里的硬直比普通硬直长（%.1fs > %.1fs）"
 		% [trap_b.ghost_stun_seconds, ghost.stun_duration])
 	var recovered: bool = await _until(ghost.is_chasing, 300)
 	_check(recovered, "硬直结束恢复追击")
+	var boss: Node2D = ghost.get_node("Visual")
+	_check(boss.eye_states_at(0.0)[1] == 1, "首击后恢复追击仍留一组半睁的眼睛")
 	# 收回比硬直慢一点：家丁刚起身时镜头还在往回收，没有一下弹回。
 	_check(_level._hit_reveal > 0.0 and _level._hit_reveal < 1.0 and camera.zoom.x > deepest + 0.005
 		and camera.zoom.x < _level.CAM_CHASE_ZOOM, "首击后镜头慢慢收回追逐倍率")
@@ -585,6 +655,7 @@ func _run_self_test() -> void:
 	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
 		"切到鬼死阶段并记下家丁已死")
 	_check(not _body.is_chase_mode() and _body.jump_enabled, "家丁死后关掉追逐模式")
+	_check(not _level.get_node("LanternFlicker").is_active(), "家丁死后灯笼不再闪")
 	await _wait_frames(2) # set_deferred 落地
 	_check(trap_a.process_mode == Node.PROCESS_MODE_DISABLED, "鬼死后闸门停用")
 	_check(trap_b.is_settled() and trap_b.is_crossable() and not trap_b.is_lethal_to_player(),
@@ -597,6 +668,8 @@ func _run_self_test() -> void:
 	await _check_plaque_kill(ghost, trap_a)
 	var faded: bool = await _until(func() -> bool: return not ghost.visible, 120)
 	_check(faded, "受伤演出结束后家丁消散")
+	var flower_gone: bool = await _until(_level._flower.is_vanished, 120)
+	_check(flower_gone and _level._flower.modulate.a < 0.01, "家丁死后浮游花消失")
 	_check(not _level._exit.is_open(), "捡碎片前右端出口不放行")
 	_level._on_trap_player_hit(_body, trap_a)
 	await _wait_frames(2)
@@ -613,7 +686,8 @@ func _run_self_test() -> void:
 		"发光碎片是匾身上的一块，就在匾额落地的地方")
 	_check(plaque.is_down() and not plaque.is_glow_piece_taken(), "匾额落在地上，发光那块还在")
 	var fade = _level.get_node("ScreenFade")
-	var saw_shadow: Array[bool] = [false]
+	var light_frames: Array[int] = [0]
+	var shadow = _level.get_node("Background/Art/Mid/MotherWallShadow")
 	_place(frag_x - 200.0)
 	await _wait_frames(3)
 	_check(not StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), "没走到碎片前不触发")
@@ -624,13 +698,13 @@ func _run_self_test() -> void:
 	_check(plaque.is_glow_piece_taken(), "捡起后那块碎片从匾上缺掉")
 	_check(MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3, "梦奁【箱子碎片】到阶段 3")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE), "捡起后锁输入")
-	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "影子演出前还没交接醒来")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "碎片演出前还没交接醒来")
 	var exited: bool = await _until(func() -> bool:
-		if dream_exit.is_shadow_showing():
-			saw_shadow[0] = true
+		if dream_exit.is_light_showing():
+			light_frames[0] += 1
 		return left.size() == 1, 400)
-	_check(saw_shadow[0], "金光照出了墙上母亲的影子")
-	_check(not dream_exit.is_shadow_showing(), "影子淡去后才离场")
+	_check(light_frames[0] > 0, "拾取碎片照亮空墙")
+	_check(not shadow.visible and shadow._gone, "碎片不起第二道母亲影子")
 	_check(exited and left[0].ends_with("courtyard_04.tscn"), "黑屏后切去 courtyard_04")
 	_check(fade.is_opaque(), "切场景时屏幕是黑的")
 	_check(StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "交接 Flag 已写下，醒来在下一关演")
@@ -708,14 +782,23 @@ func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
 	var text_label: Label = dialogue.get_node("Root/Panel/Margin/HBox/TextColumn/TextLabel")
 	_check(dialogue.is_boss_style() and text_label.get_theme_color(&"font_color").v > 0.9,
 		"家丁对白黑底白字")
+	var speaker_label: Label = dialogue.get_node("Root/Panel/Margin/HBox/TextColumn/SpeakerLabel")
+	var speaker_color := speaker_label.get_theme_color(&"font_color")
+	var flesh: ColorRect = dialogue.get_node("Root/Panel/BossFrame")
+	_check(speaker_color.r > 0.8 and speaker_color.r - maxf(speaker_color.g, speaker_color.b) > 0.4
+		and speaker_color.b > speaker_color.g
+		and flesh.visible and not dialogue.get_node("Root/Panel/SpeechFrame").visible,
+		"家丁名字鲜红偏紫，对话框换成纯黑的蠕动黑团")
 	dialogue.advance()
 	_check(not encounter._mask.visible and dialogue.get_current_text().contains("小的"), "马赛克只在首句")
 	dialogue.advance()
 	_check(dialogue.get_current_text().contains("打死"), "家丁说出畏惧主君")
 	await _wait_frames(6)
-	_check(not dialogue.offset.is_zero_approx(), "家丁末句整框震颤")
+	_check(dialogue.is_line_trembling() and text_label.self_modulate.a == 0.0
+		and dialogue.offset.is_zero_approx(), "家丁末句逐字颤动，对话框本身不动")
 	dialogue.advance()
-	_check(dialogue.offset.is_zero_approx(), "家丁说完立即复位")
+	_check(not dialogue.is_line_trembling() and text_label.self_modulate.a == 1.0
+		and dialogue.offset.is_zero_approx(), "家丁说完立即复位")
 	var hands_first := await _until(func() -> bool: return boss._window_progress > 0.14 and boss._window_progress < 0.2, 90)
 	_check(hands_first and ghost.visible and normal.visible and boss._arm_meshes[6].modulate.a > 0.9
 		and boss._body_meshes[0].modulate.a < 0.05, "手先穿过窗沿，躯干还没出来")
@@ -730,14 +813,14 @@ func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
 	_check(reaction and dialogue.get_current_text().contains("那是") and boss.scale.is_equal_approx(Vector2.ONE)
 		and boss.position.is_zero_approx(), "恢复原有骨骼姿态后丽娘才开口")
 	await _wait_frames(18)
-	dialogue.advance()
-	await _wait_frames(10)
-	_check(portrait.texture.atlas == encounter.SHOCKED and get_tree().paused and ghost.is_dormant() and dialogue.get_current_text().contains("左边"),
-		"丽娘第二句仍等玩家确认")
+	Input.action_press(&"jump")
 	dialogue.advance()
 	await _wait_frames(2)
+	Input.action_release(&"jump")
 	_check(not get_tree().paused and not dialogue.advance_on_click and not _body.is_input_locked()
-		and _body.visible and not encounter.is_playing(), "最后确认才恢复世界和输入")
+		and _body.visible and not encounter.is_playing(), "确认震惊对白立即交还操作")
+	_check(dialogue.is_subtitle_active() and dialogue.get_current_text() == "快逃！"
+		and _body.velocity.y >= 0.0, "快逃字幕自动播，翻页的空格不触发跳跃")
 	_check(camera.offset.is_zero_approx(), "确认后镜头复位")
 	_check(boss.modulate.a > 0.99 and not ghost.is_dormant() and not ghost.is_chasing(),
 		"家丁保持实体并留出起跑时间")
@@ -954,15 +1037,18 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 	var boss = ghost.get_node("Visual")
 	var peak := 0.0
 	var crushed_before_hit := false
+	var noticed_plaque := false
 	var deadline := Time.get_ticks_msec() + 3000 # 演出走真实时间，按毫秒等
 	while Time.get_ticks_msec() < deadline:
 		peak = maxf(peak, plaque.scripted_lift)
+		noticed_plaque = noticed_plaque or (boss.plaque_notice > 0.9 and plaque.scripted_lift > 0.99)
 		if boss.crush > 0.3 and not boss.is_hurt():
 			crushed_before_hit = true
 		if boss.is_hurt():
 			break
 		await get_tree().process_frame
 	_check(is_equal_approx(peak, 1.0), "击毙：匾额从最高处落下（%.2f）" % peak)
+	_check(noticed_plaque, "击毙：家丁先抬脸看见悬挂的匾额")
 	_check(crushed_before_hit, "击毙：匾额往下压的同时家丁被压扁")
 	var body_center_x: float = ghost.global_position.x + _level.HURT_CAMERA_FOCUS.x * ghost.get_facing()
 	_check(absf(body_center_x - trap_a.global_position.x) < 1.0, "击毙：家丁被挪到匾额正下方")
@@ -978,13 +1064,51 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 	var bars = _level.get_node("FrameBars")
 	_check(get_tree().paused and not _body.visible and not _level.get_node("UI").visible
 		and not _level.get_node("LineArtLayer").visible and bars.gameplay_height < 648.0,
-		"击杀时上下收框，隐藏玩家、彩色副本和界面")
+		"击杀时上下收框，隐藏真实玩家和界面")
+	var actor: AnimatedSprite2D = _level._kill_actor
+	_check(is_equal_approx(actor.material.get_shader_parameter(&"nightmare"), 1.0),
+		"匾额镜头中的丽娘保留妖粉烛火")
+	var candle: Node2D = _level.get_node("Candle")
+	_check(candle.visible and candle._source == actor and candle.global_position.distance_to(
+		actor.to_global(actor.offset + Vector2(104, -89))) < 0.01, "终击时烛火切到替身手中")
+	var shadow = _level.get_node("Background/Art/Mid/MotherWallShadow")
+	_check(is_instance_valid(actor) and actor.visible and actor.global_position.x < plaque.global_position.x
+		and not is_equal_approx(actor.global_position.x, _body.global_position.x),
+		"击杀时丽娘替身在左侧独立点位")
+	var shot: Camera2D = get_viewport().get_camera_2d()
+	_check(shot != null and shot.name == &"PlaqueKillCamera" and ghost.is_visible_in_tree(),
+		"固定机位启用，家丁在终击前保持可见")
 	_check(not _level.get_node("DialogueBox").is_showing(), "击杀无字幕")
-	var done := await _until(func() -> bool: return not _level.is_ghost_hurt_scene_active(), 240)
+	_check(not shadow._detached and shadow._stand_in == actor
+		and shadow._bound_frame == actor.sprite_frames.get_frame_texture(actor.animation, actor.frame),
+		"伸手前墙影与丽娘替身使用同一帧")
+	_check(shadow._look.get_shader_parameter(&"use_rig") == true
+		and shadow._rig_view.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+		and is_zero_approx(shadow._torso.rotation) and is_zero_approx(shadow._near_arm.rotation),
+		"终击换成分件剪影，扣住前停在与替身重合的静止姿势")
+	var hem: Vector4 = shadow._look.get_shader_parameter(&"hem")
+	var hem_contact: Vector2 = shadow.to_global(Vector2(0.0, hem.y))
+	_check(absf(hem_contact.y - _level.get_floor_y_at(hem_contact.x) - shadow.GROUND_OVERLAP) < 1.0,
+		"墙影裙摆延伸到投影落点的地面")
+	var grip := await _until(func() -> bool: return shadow._detached, 100)
+	_check(grip and actor.visible, "家丁扣腰后影子脱离跟随，丽娘仍在原处")
+	var reaching := await _until(func() -> bool: return shadow._near_arm.rotation > 1.8, 120)
+	_check(reaching and shadow._torso.rotation < 0.0, "被拽住后影子后仰，手臂反拧向丽娘伸去")
+	var dissolving := await _until(func() -> bool:
+		return float(shadow._look.get_shader_parameter(&"dissolve")) > 0.25, 180)
+	_check(dissolving and boss._ink_material != null and is_equal_approx(
+		float(shadow._look.get_shader_parameter(&"dissolve")),
+		float(boss._ink_material.get_shader_parameter(&"dissolve"))), "家丁和影子用同一进度散去")
+	var done := await _until(func() -> bool: return not _level.is_ghost_hurt_scene_active(), 300)
 	_check(done and not get_tree().paused and _body.visible and _level.get_node("UI").visible
 		and is_equal_approx(bars.gameplay_height, 648.0)
 		and _level.get_node("FollowCamera2D").offset == Vector2.ZERO, "自动恢复画面和游戏")
 	_check(plaque.scripted_lift < 0.0 and plaque.is_down(), "击毙演出后匾额落回地上")
+	_check(not ghost.visible and boss._ink_material.get_shader_parameter(&"dissolve") >= 0.99,
+		"家丁散成墨后才结束击杀演出")
+	_check(not shadow.visible and shadow._gone and _level._kill_actor == null,
+		"家丁和影子一起退场，移除演出替身")
+	_check(candle._source == _body.get_node("PlayerVisual/Sprite"), "影子消散后烛火交还玩家")
 
 
 ## 家丁 boss 换进关卡：骨骼画面 + 身体多边形 + 跟着骨骼动的手部圆；
@@ -1023,6 +1147,12 @@ func _check_boss_hitbox(ghost) -> void:
 		"在 boss 头顶上方不算")
 	ghost._set_facing(-1.0)
 	_check(visual.scale.x < 0.0 and body_shape.scale.x < 0.0, "往右追时画面和身体碰撞一起镜像")
+	await _wait_physics(2)
+	points = visual.get_hand_hit_points()
+	max_err = 0.0
+	for i in hands.size():
+		max_err = maxf(max_err, (hands[i] as Node2D).global_position.distance_to(points[i]))
+	_check(max_err < 6.0, "镜像后手部碰撞仍跟着掌心（偏差 %.2f）" % max_err)
 	ghost._set_facing(1.0)
 	_check(visual.scale.x > 0.0 and body_shape.scale.x > 0.0, "转回朝左")
 

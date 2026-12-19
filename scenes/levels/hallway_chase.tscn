@@ -178,10 +178,11 @@ shader = ExtResource("hc_water_flow")
 [sub_resource type="ShaderMaterial" id="DistantRiverArtNear"]
 resource_local_to_scene = true
 shader = ExtResource("hc_distant_art")
-shader_parameter/haze = 0.06
-shader_parameter/desaturate = 0.2
-shader_parameter/contrast = 0.95
-shader_parameter/low_haze = 0.1
+shader_parameter/haze = 0.14
+shader_parameter/desaturate = 0.24
+shader_parameter/contrast = 0.88
+shader_parameter/low_haze = 0.12
+shader_parameter/ink_haze = 0.32
 
 [sub_resource type="ShaderMaterial" id="RiverBackMist"]
 resource_local_to_scene = true
@@ -352,6 +353,7 @@ dialogue_box_path = NodePath("DialogueBox")
 level_exit_path = NodePath("ToCourtyard04")
 level_id = &"hallway_chase"
 player_can_jump = true
+player_footsteps = false
 player_path = NodePath("Player")
 spawn_point_path = NodePath("SpawnPoint")
 
@@ -541,7 +543,7 @@ script = ExtResource("hc_river_mist")
 z_index = -3
 
 [node name="Lantern01" type="Sprite2D" parent="Background/Art/Lanterns"]
-z_index = 4
+z_index = 2
 position = Vector2(1479, 198)
 texture = ExtResource("hc_lantern_01")
 centered = false
@@ -896,6 +898,7 @@ polygon = PackedVector2Array(-59, -369, -51, -366, -30, -351, -12, -350, -8, -35
 
 [node name="Visual" parent="Ghost" instance=ExtResource("hc_jiading_boss")]
 crawl_enabled = false
+reach_windup_seconds = 0.2
 
 [node name="DreamAffected" type="Node" parent="Ghost"]
 script = ExtResource("7")
@@ -931,7 +934,7 @@ shape = SubResource("ExitShape_1")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
-air_speed_scale = 0.9
+air_speed_scale = 0.81
 coyote_seconds = 0.11
 jump_buffer_seconds = 0.12
 
@@ -993,6 +996,7 @@ offset_bottom = 147.0
 grow_horizontal = 0
 mouse_filter = 2
 script = ExtResource("hc_dream_gap_meter")
+low_energy_warning_ratio = 0.2
 
 [node name="MsgPanel" type="PanelContainer" parent="UI"]
 theme = ExtResource("hc_font_theme")

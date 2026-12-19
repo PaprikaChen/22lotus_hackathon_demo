@@ -13,6 +13,10 @@ const TRACK_HEIGHT: float = 0.24
 const CHARGE_COLOR := Color(0.78, 0.89, 1.0)
 const SPENT_COLOR := Color(1.0, 0.64, 0.74)
 const LOTUS_KICK_SECONDS: float = 0.24
+const WARNING_COLOR := Color(1.0, 0.66, 0.47)
+
+## 神之力激活且低于此比例时，槽内出现暖色脉冲。0 关闭。
+@export_range(0.0, 0.5, 0.01) var low_energy_warning_ratio: float = 0.0
 
 class Shard:
 	var point: Vector2
@@ -34,6 +38,11 @@ var _lotus_emission: float = 0.0
 var _lotus_power_seconds: float = 0.0
 var _emission: float = 0.0
 var _shards: Array[Shard] = []
+var _warning_seconds: float = 0.0
+
+
+func is_low_energy_warning_active() -> bool:
+	return _using_power and _energy > 0.0 and _energy <= low_energy_warning_ratio
 
 
 func _ready() -> void:
@@ -81,6 +90,10 @@ func _process(delta: float) -> void:
 	_eye_open = move_toward(_eye_open, eye_target, delta * 10.0)
 	_lotus_material.set_shader_parameter(&"eye_open", _eye_open)
 	_update_lotus_effects(delta)
+	var warning := is_low_energy_warning_active()
+	_warning_seconds = _warning_seconds + delta if warning else 0.0
+	var pulse := 0.25 + 0.60 * (0.5 + 0.5 * cos(_warning_seconds * TAU * 3.0))
+	_lotus_material.set_shader_parameter(&"warning_pulse", pulse if warning else 0.0)
 
 	for i: int in range(_shards.size() - 1, -1, -1):
 		var shard: Shard = _shards[i]
@@ -108,6 +121,8 @@ func _draw() -> void:
 		var axis := Vector2(0.0, half_height)
 		draw_line(edge - axis, edge + axis, Color(color, _glow * 0.25), 5.0, true)
 		draw_line(edge - axis, edge + axis, Color(color, _glow * 0.85), 1.4, true)
+	if is_low_energy_warning_active():
+		_draw_energy_warning(edge)
 	for shard: Shard in _shards:
 		var alpha: float = shard.remaining / shard.lifetime
 		var radius: float = shard.radius * (0.35 + 0.65 * alpha)
@@ -120,6 +135,18 @@ func _draw() -> void:
 
 func _fill_edge() -> Vector2:
 	return Vector2(size.x * lerpf(TRACK_LEFT, TRACK_RIGHT, _energy), size.y * TRACK_Y)
+
+
+func _draw_energy_warning(edge: Vector2) -> void:
+	var pulse := 0.5 + 0.5 * cos(_warning_seconds * TAU * 3.0)
+	var alpha := 0.25 + 0.48 * pulse
+	var left := size.x * TRACK_LEFT
+	var half_height := size.y * TRACK_HEIGHT * 0.45
+	# 亮起的是槽沿与剩余填充，不拉伸外框，和家丁靠近时的心跳区分。
+	var track := Rect2(left, edge.y - half_height, size.x * (TRACK_RIGHT - TRACK_LEFT), 2.0 * half_height)
+	draw_rect(track, Color(WARNING_COLOR, alpha), false, 1.4)
+	var fill := Rect2(track.position, Vector2(edge.x - left, track.size.y))
+	draw_rect(fill, Color(WARNING_COLOR, alpha * 0.44))
 
 
 func _update_lotus_effects(delta: float) -> void:

@@ -27,10 +27,19 @@ const SPEAKER_COLOR_LINIANG := Color(0.34, 0.24, 0.40, 1.0)
 const SPEAKER_COLOR_SERVANT := Color(0.23, 0.32, 0.38, 1.0)
 const SPEAKER_COLOR_CHUNXIANG := Color(0.40, 0.27, 0.33, 1.0)
 const SPEAKER_COLOR_MAID := Color(0.36, 0.27, 0.31, 1.0)
-## Boss 对白：对话框原图（白色）乘成近黑，正文白字，人名用浅灰。
-const BOSS_FRAME_TINT := Color(0.05, 0.04, 0.05, 1.0)
+## Boss 对白：不画对话框原图，改由着色器从原图轮廓长出一团蠕动、鼓包的纯黑，
+## 正文白字，人名用浅灰。距离场由 tools/build_boss_dialogue_sdf.py 生成：
+## 原图 1/4 分辨率，四周各留 BOSS_FRAME_PAD 纹素给往外胀的瘤。
+const BOSS_SHADER := preload("res://assets/shaders/boss_dialogue_frame.gdshader")
+const BOSS_SDF := preload("res://assets/art/sprites/ui/dialogue_frame_sdf.png")
+const BOSS_SDF_SCALE := 4.0
+const BOSS_FRAME_PAD := 48.0
+## 开框时这团黑从框里涌出来、略胀过头再回落的时长。
+const BOSS_APPEAR_SECONDS := 0.42
 const BOSS_TEXT_COLOR := Color(0.96, 0.95, 0.93, 1.0)
-const BOSS_SPEAKER_COLOR := Color(0.72, 0.70, 0.72, 1.0)
+## 人名是偏粉的鲜红（#ED3874，色相约 340°），跟游廊此刻偏紫的画面合得上（2026-12-20 用户选定）。
+const BOSS_SPEAKER_COLOR := Color(0.93, 0.22, 0.46, 1.0)
+const TREMBLE_EFFECT := preload("res://scripts/ui/text_tremble_effect.gd")
 
 ## Player to lock while the box is open (optional).
 @export var player_path: NodePath
@@ -74,6 +83,12 @@ var _options: PackedStringArray = []
 var _choice_index: int = 0
 var _choosing: bool = false
 var _is_spoken_dialogue: bool = false
+var _boss_style: bool = false
+var _boss_frame: ColorRect
+var _boss_material: ShaderMaterial
+var _boss_tween: Tween
+## 逐字颤动时盖在正文上的富文本；正文 Label 只是透明掉，排版和测量都不变。
+var _tremble_label: RichTextLabel
 
 # Rising-edge tracking (project convention; see AGENTS.md).
 var _accept_held: bool = false
@@ -89,6 +104,7 @@ var _subtitle_left: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_boss_frame()
 	_set_dialogue_visible(false)
 	_choice_list.visible = false
 	_player = get_node_or_null(player_path)
@@ -236,6 +252,40 @@ func advance() -> void:
 		_show_current_line()
 
 
+## 让当前这一句每个字各自颤动，`level` 为像素幅度。换句或关框时自动停。
+func tremble_current_line(level: float = 2.4, rate: float = 14.0) -> void:
+	if not _panel.visible or _text_label.text.is_empty():
+		return
+	if _tremble_label == null:
+		_tremble_label = RichTextLabel.new()
+		_tremble_label.name = "TrembleText"
+		_tremble_label.bbcode_enabled = true
+		_tremble_label.scroll_active = false
+		_tremble_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tremble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tremble_label.install_effect(TREMBLE_EFFECT.new())
+		_text_label.add_child(_tremble_label)
+		_tremble_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_tremble_label.add_theme_font_override(&"normal_font", _text_label.get_theme_font(&"font"))
+	_tremble_label.add_theme_font_size_override(&"normal_font_size", _text_label.get_theme_font_size(&"font_size"))
+	_tremble_label.add_theme_color_override(&"default_color", _text_label.get_theme_color(&"font_color"))
+	_tremble_label.add_theme_constant_override(&"line_separation", _text_label.get_theme_constant(&"line_spacing"))
+	_tremble_label.text = "[center][tremble level=%.2f rate=%.2f]%s[/tremble][/center]" % [
+		level, rate, _text_label.text.replace("[", "[lb]")]
+	_tremble_label.show()
+	_text_label.self_modulate.a = 0.0
+
+
+func is_line_trembling() -> bool:
+	return _tremble_label != null and _tremble_label.visible
+
+
+func _stop_tremble() -> void:
+	_text_label.self_modulate.a = 1.0
+	if _tremble_label != null:
+		_tremble_label.hide()
+
+
 func hide_box() -> void:
 	clear_subtitle()
 	if not _panel.visible:
@@ -260,6 +310,8 @@ func _set_dialogue_visible(visible: bool) -> void:
 	_panel.visible = visible
 	if not visible:
 		_portrait.visible = false
+		_set_boss_frame(false)
+		_stop_tremble()
 	_refresh_world_dimmer()
 
 
@@ -273,6 +325,8 @@ func _refresh_world_dimmer() -> void:
 # --- Internal ---------------------------------------------------------------------
 
 func _show_current_line() -> void:
+	# 先停颤再发 line_shown：监听方可以在回调里给新句子重新开颤。
+	_stop_tremble()
 	_text_label.text = _lines[_line_index]
 	var is_last := _line_index >= _lines.size() - 1
 	var key := "点击 / 空格" if advance_on_click else "空格"
@@ -331,18 +385,68 @@ func _refresh_choice_labels() -> void:
 
 
 func is_boss_style() -> bool:
-	return _speech_frame.self_modulate == BOSS_FRAME_TINT
+	return _boss_style
 
 
 ## 在 _apply_presentation() 定好常规配色之后，按说话人改成黑底白字或复原。
 func _apply_boss_style(speaker: String) -> void:
 	var boss := _is_spoken_dialogue and boss_speakers.has(speaker)
-	_speech_frame.self_modulate = BOSS_FRAME_TINT if boss else Color.WHITE
+	_set_boss_frame(boss)
 	if not boss:
 		return
 	_text_label.add_theme_color_override(&"font_color", BOSS_TEXT_COLOR)
 	_continue_hint.add_theme_color_override(&"font_color", BOSS_TEXT_COLOR)
 	_speaker_label.add_theme_color_override(&"font_color", BOSS_SPEAKER_COLOR)
+
+
+## 黑团是 Panel 下、正文之前的一块 ColorRect，比对话框原图大出一圈留给鼓包。
+func _build_boss_frame() -> void:
+	_boss_material = ShaderMaterial.new()
+	_boss_material.shader = BOSS_SHADER
+	_boss_material.set_shader_parameter(&"shape_sdf", BOSS_SDF)
+	_boss_frame = ColorRect.new()
+	_boss_frame.name = "BossFrame"
+	_boss_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_frame.material = _boss_material
+	_boss_frame.visible = false
+	_panel.add_child(_boss_frame)
+	_panel.move_child(_boss_frame, _speech_frame.get_index() + 1)
+	_panel.resized.connect(_fit_boss_frame)
+
+
+## 换上或撤下黑团。同一段对白里换句不重新涌出，只有刚换上时才涌。
+func _set_boss_frame(boss: bool) -> void:
+	if boss:
+		_speech_frame.visible = false
+	if boss == _boss_style:
+		return
+	_boss_style = boss
+	_boss_frame.visible = boss
+	if _boss_tween != null:
+		_boss_tween.kill()
+		_boss_tween = null
+	if not boss:
+		return
+	_fit_boss_frame()
+	_boss_material.set_shader_parameter(&"appear", 0.0)
+	_boss_tween = create_tween()
+	_boss_tween.tween_method(_set_boss_appear, 0.0, 1.0, BOSS_APPEAR_SECONDS) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _set_boss_appear(amount: float) -> void:
+	_boss_material.set_shader_parameter(&"appear", amount)
+
+
+## 对齐 SpeechFrame 画原图的位置（KEEP_ASPECT_CENTERED），再按距离场的留边往外扩。
+func _fit_boss_frame() -> void:
+	if not _boss_style:
+		return
+	var frame_size := _speech_frame.texture.get_size()
+	var fit := minf(_panel.size.x / frame_size.x, _panel.size.y / frame_size.y)
+	var origin := (_panel.size - frame_size * fit) * 0.5
+	_boss_frame.position = origin - Vector2.ONE * BOSS_FRAME_PAD * BOSS_SDF_SCALE * fit
+	_boss_frame.size = BOSS_SDF.get_size() * BOSS_SDF_SCALE * fit
 
 
 func _get_speaker_color(speaker: String) -> Color:
