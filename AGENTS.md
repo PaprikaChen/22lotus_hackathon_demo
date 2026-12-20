@@ -340,7 +340,7 @@
   0.6 秒内回到常亮，整轮复位立即常亮（2026-12-20 用户要求）。每盏各自随机打颤 / 暗喘 / 近乎熄灭，
   隔 7–13 秒全体一起抖一下；只写 modulate，self_modulate 被压暗的回头灯笼视为已熄，不参与；走梦隙慢时间。
   线稿世界的佛泪与河水（Sky 的 `ink_water_paths`）是母亲的血泪：`dream_paint.gdshaderinc` 的 `ink_blood_tear`
-  按线稿明暗换成 `INK_BLOOD_COLOR`（暗朱漆红 #8E2420），泪和水同色，遇到家丁也不变（不再转青绿；2026-12-20 用户选定）。
+  按线稿明暗换成 `INK_BLOOD_COLOR`（褪胭脂红 #9A4048，候选 D；先选过 B 暗朱漆红 #8E2420），泪和水同色，遇到家丁也不变（不再转青绿；2026-12-20 用户选定）。
   调色用 `tests/helpers/capture_blood_tears.tscn` 开窗截候选。
   字体：project.godot 里写的 `gui/theme/default_font` 不是 Godot 4 的设置项（应为
   `gui/theme/custom_font`），全局并未生效；hallway_chase 用 `resources/themes/game_font_theme.tres`
@@ -352,6 +352,11 @@
   削掉丽娘的发量、补后颈再接髻（正面帧居中），所以发型故意与丽娘不同，脖子不错位。
   裙摆投到对应坡面的地面上，丽娘跳起时保留离地高度。
   匾额击杀走 `_play_plaque_kill()`。暂停世界，隐藏真实玩家和界面，固定镜头左侧放丽娘的无碰撞替身。
+  追逐中先于家丁穿过匾额（丽娘过了 `_a_left - PLAYER_CLEAR_MARGIN`、家丁还在 `_a_left` 右边且只剩 1 HP）
+  即胜负已定（2026-12-20 用户要求，免得继续往左跑掉进裂隙）：`_claim_plaque_victory()` 锁 `VICTORY_LOCK`、
+  收掉神之力，把丽娘走到替身站位 `_kill_stand_x()`（匾额左边 y 505 的平地，法线竖直）停稳、向右回头，
+  停 `VICTORY_TURN_HOLD_SECONDS` 后补上匾额那一击进击杀演出，放完才还输入；这期间不计抓人和陷阱命中，
+  家丁被挡在匾额判定区右边（`GHOST_HOLD_MARGIN`）。
   终击时墙影换成 SubViewport 里的五件剪影（`shadow/rig_*.png`，同一脚本切出，静止姿势与替身帧重合）。
   家丁扣住腰后，关卡按真实时间调 `pose_struggle(t, 掌心)`：被拽开、后仰、反拧伸手够丽娘持烛的手
   （停在手外，不碰实体），泄力后被拖走；关键帧只写在 `hallway_mother_shadow.gd`。

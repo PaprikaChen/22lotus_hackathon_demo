@@ -36,8 +36,8 @@ const HAZE_TINT: float = 0.6
 const LIGHT_TINT: float = 0.5
 ## 遇到家丁时变色用的秒数。
 const DREAD_FADE_SECONDS: float = 2.5
-## 线稿世界里佛泪和河水是母亲的血泪，同一种暗朱漆红，遇到家丁也不变（2026-12-20 用户选定 B）。
-const INK_BLOOD_COLOR := Color("8e2420")
+## 线稿世界里佛泪和河水是母亲的血泪，同一种褪胭脂红，遇到家丁也不变（2026-12-20 用户改选 D，原为 B #8E2420）。
+const INK_BLOOD_COLOR := Color("9a4048")
 
 ## 几层河雾（hallway_volume_mist 材质的 ColorRect）。
 @export var mist_paths: Array[NodePath] = []

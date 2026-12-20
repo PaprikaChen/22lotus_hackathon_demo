@@ -127,6 +127,19 @@ const PLAQUE_HALF_WIDTH: float = 179.0 * PlaqueVisualScript.PLAQUE_SCALE
 ## 匾额落地震屏（像素, 秒）：玩家附近 / 匾额在画面里但离得远。
 const PLAQUE_SHAKE_NEAR := Vector2(6.0, 0.3)
 const PLAQUE_SHAKE_FAR := Vector2(3.0, 0.25)
+## 追逐中先于家丁穿过匾额 = 胜负已定（2026-12-20 用户要求：再往左跑会掉进裂隙，节奏就乱了）。
+## 锁输入，走到匾额左侧那块平地（击杀演出里丽娘替身站的位置，_kill_stand_x()）停下、
+## 向右回头，再进击杀演出。
+const VICTORY_LOCK := &"hallway_victory"
+## 停稳回头后，进击杀演出前留的一拍（秒）。终调归用户。
+const VICTORY_TURN_HOLD_SECONDS: float = 0.4
+## 离停步点这么近（px）且停稳就算走到。
+const VICTORY_MARK_TOLERANCE: float = 4.0
+## 走向停步点最多走几秒（防卡死）。
+const VICTORY_WALK_TIMEOUT: float = 3.0
+## 胜负已定后家丁停在匾额右边，不在这一拍里抓人、也不被正在走的匾额砸：
+## 原点离判定区右缘这么远，朝左时身子最左（BodyShape 约 −59）不进匾下。
+const GHOST_HOLD_MARGIN: float = 60.0
 ## 教学段在 B 上失败后，落在 B 前几旅行秒。
 const TRAP_B_CHECKPOINT_LEAD_SECONDS: float = 1.5
 ## 在 B 上（落水）失败几次后给一句提示。
@@ -238,6 +251,9 @@ var _kill_actor: AnimatedSprite2D
 var _paused_before_kill: bool = false
 ## 最近一次计数的命中来自哪个陷阱：击毙那一下是匾额时走匾额击杀演出。
 var _last_hit_trap: Node = null
+## 先于家丁穿过了匾额（胜负已定）：之后不再计抓人和陷阱命中，家丁停在 _ghost_hold_x 右边。
+var _victory_claimed: bool = false
+var _ghost_hold_x: float = INF
 ## 教学进度：讲解只放一次（整关有效）；是否已过 A 决定教学段失败的落点。
 var _lesson_action: StringName = &""
 var _jump_intro_shown: bool = false
@@ -699,6 +715,7 @@ func _update_pressure(delta: float) -> void:
 
 ## 在玩家物理帧前检查，避免低帧率时一步跨过起跳点。空中不强行打断。
 func _physics_process(_delta: float) -> void:
+	_update_plaque_victory()
 	if _phase != Phase.TUTORIAL or _is_resetting or _passed_trap_a or get_tree().paused:
 		return
 	if _player.is_input_locked() or not _player.is_on_floor() or _player.velocity.x <= 0.0:
@@ -943,8 +960,8 @@ func _on_flower_touched(body: Node2D) -> void:
 
 
 func _on_player_caught(_caught_player: Player) -> void:
-	if _is_resetting:
-		return # 鬼魂每帧扫 overlap，黑幕期间会连发
+	if _is_resetting or _victory_claimed:
+		return # 鬼魂每帧扫 overlap，黑幕期间会连发；胜负已定后不再抓人
 	_caught_count += 1
 	_shake.shake(10.0, 0.25)
 	_show("被家丁抓住了。")
@@ -952,7 +969,8 @@ func _on_player_caught(_caught_player: Player) -> void:
 
 
 func _on_trap_ghost_hit(ghost, trap) -> void:
-	if _counted_hits.has(trap) or _is_resetting:
+	# 胜负已定后那一击由 _claim_plaque_victory() 自己补上，别让匾额提前砸中。
+	if _counted_hits.has(trap) or _is_resetting or _victory_claimed:
 		return
 	_counted_hits[trap] = true
 	_last_hit_trap = trap
@@ -1026,6 +1044,81 @@ func _make_hurt_cry(river_hit: bool = false) -> AudioStreamWAV:
 		pcm.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0 * (1.0 - smoothstep(0.92, 1.0, t))))
 	sound.data = pcm
 	return sound
+
+
+# --- 先于家丁过匾：胜负已定 ---------------------------------------------------
+
+## 追逐中丽娘整个过了匾额左缘，家丁还在匾额右边、只差最后一击（河里那下已中）：
+## 胜负已定，交给 _claim_plaque_victory()。之后每帧把家丁挡在 _ghost_hold_x 右边。
+func _update_plaque_victory() -> void:
+	if _phase != Phase.CHASE or _is_resetting or get_tree().paused:
+		return
+	if _victory_claimed:
+		if _ghost.global_position.x < _ghost_hold_x:
+			_place_ghost_at(_ghost_hold_x)
+		return
+	if _player.global_position.x >= _a_left - PLAYER_CLEAR_MARGIN:
+		return
+	if _ghost.is_dead() or _ghost.get_hp() != 1 or _ghost.global_position.x <= _a_left:
+		return
+	_claim_plaque_victory()
+
+
+## 锁输入、收掉神之力 → 走到替身的站位停稳 → 向右回头 → 停一拍 → 补上匾额那一击，
+## 走原来的匾额击杀演出；演出放完才还输入。
+func _claim_plaque_victory() -> void:
+	_victory_claimed = true
+	_ghost_hold_x = minf(_a_right + GHOST_HOLD_MARGIN, _ghost.global_position.x)
+	_player.lock_input(VICTORY_LOCK)
+	WorldTimeManager.stop_slow_time()
+	await _walk_player_to(_kill_stand_x())
+	if not _victory_pending():
+		return
+	_player.face(1)
+	await get_tree().create_timer(VICTORY_TURN_HOLD_SECONDS, false).timeout
+	if not _victory_pending():
+		return
+	_counted_hits[_trap_a] = true
+	_last_hit_trap = _trap_a
+	_ghost.take_trap_hit()
+	if not _ghost.is_dead():
+		_victory_claimed = false # 兜底：没打死就把追逐还给玩家
+	if _hurt_scene_active:
+		await ghost_hurt_scene_finished
+	_player.unlock_input(VICTORY_LOCK)
+
+
+func _victory_pending() -> bool:
+	return _victory_claimed and not _is_resetting and _phase == Phase.CHASE and is_inside_tree()
+
+
+## 不靠输入把丽娘走到 target_x 停稳（输入须已锁住）：按减速距离提前松开，停下不打滑；
+## 跳过头了就走回来。
+func _walk_player_to(target_x: float) -> void:
+	var tree := get_tree()
+	var ticks: int = Engine.physics_ticks_per_second
+	for i in int(VICTORY_WALK_TIMEOUT * ticks):
+		await tree.physics_frame
+		if not _victory_pending():
+			break
+		var dx: float = target_x - _player.global_position.x
+		var vx: float = _player.velocity.x
+		# 逐帧减速比连续公式多走大约一帧的位移。
+		var braking: float = vx * vx / (2.0 * _player.deceleration) + absf(vx) / ticks
+		var closing: bool = signf(vx) == signf(dx)
+		if _player.is_on_floor() and (absf(dx) <= VICTORY_MARK_TOLERANCE or (closing and absf(dx) <= braking)):
+			_player.set_scripted_direction(0.0)
+			if absf(vx) < 1.0 and absf(dx) <= VICTORY_MARK_TOLERANCE:
+				break
+		else:
+			_player.set_scripted_direction(signf(dx))
+	_player.set_scripted_direction(0.0)
+
+
+## 击杀演出里丽娘替身站的位置：匾额左边那段平地（Route.GROUND_1 的 844.5–878.5 都是 y 505），
+## 人物直立。胜负已定时真人也走到这里停下，切进演出时替身正好接在她身上。
+func _kill_stand_x() -> float:
+	return _trap_a.global_position.x + KILL_ACTOR_OFFSET
 
 
 func _on_ghost_died() -> void:
@@ -1131,7 +1224,7 @@ func _stage_kill_actor() -> void:
 	_kill_actor.scale = source.scale
 	_kill_actor.offset = source.offset
 	_player.add_sibling(_kill_actor)
-	var x: float = _trap_a.global_position.x + KILL_ACTOR_OFFSET
+	var x: float = _kill_stand_x()
 	_kill_actor.global_position = Vector2(x, get_floor_y_at(x))
 	_mother_shadow.stage(_kill_actor)
 	_candle.follow(_kill_actor)
@@ -1444,6 +1537,10 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_trap_a.reset_trap()
 	_trap_b.reset_trap()
 	_counted_hits.clear()
+	_victory_claimed = false
+	_ghost_hold_x = INF
+	_player.set_scripted_direction(0.0)
+	_player.unlock_input(VICTORY_LOCK)
 	_restore_traps()
 	_phase = Phase.TUTORIAL
 	_precepts_scroll.reverse = false
@@ -1488,6 +1585,8 @@ func _exit_tree() -> void:
 	# 黑幕中途卸载场景时把锁还掉（LevelBase 进关也会兜底清理）。
 	if _is_resetting and _player != null:
 		_player.unlock_input(LOCK_SOURCE)
+	if _victory_claimed and _player != null:
+		_player.unlock_input(VICTORY_LOCK)
 
 
 func _show(message: String) -> void:

@@ -63,7 +63,7 @@ func _on_story_ready() -> void:
 	if not _player.global_position.is_equal_approx(_level.get_default_spawn_position()):
 		return
 	_player.begin_interaction(STORY_LOCK)
-	_dialogue.show_text("我这是来到了何处……", null, "丽娘")
+	_dialogue.show_text("我这是在哪？", null, "丽娘")
 	await _dialogue.closed
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
@@ -72,7 +72,7 @@ func _on_story_ready() -> void:
 		while not _player.is_on_floor() or _player.velocity.y < 0.0:
 			await get_tree().physics_frame
 	_player.end_interaction(STORY_LOCK)
-	_dialogue.show_subtitle("可为何现在，身子竟这样轻巧？", 2.6)
+	_dialogue.show_subtitle("身体突然变得轻快了很多……", 2.6)
 
 
 func _on_plaque_approached() -> void:

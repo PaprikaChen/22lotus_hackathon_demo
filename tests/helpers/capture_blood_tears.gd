@@ -5,7 +5,7 @@ extends Node
 ##
 ## 把丽娘放到 --xs（逗号分隔，默认 3400：三道泪和河水都在画面里）处，打开 DreamGap 进线稿世界，
 ## 分别在胭脂雾（家丁出现前）和青绿梦境（家丁出现后）两种天色下，逐个候选色各存一张。
-## 第一张 "old_pink" 是关掉血泪时线稿原来的粉色；定稿色是 B（Sky.INK_BLOOD_COLOR）。
+## 第一张 "old_pink" 是关掉血泪时线稿原来的粉色；定稿色是 D（Sky.INK_BLOOD_COLOR）。
 
 const LEVEL := "res://scenes/levels/hallway_chase.tscn"
 ## 名字 → 颜色；null 表示保持现状。

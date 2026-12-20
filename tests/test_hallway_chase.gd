@@ -45,7 +45,7 @@ func _run_self_test() -> void:
 	_check(odd_fonts.is_empty(), "追逐关所有文字都用汇文明朝体 %s" % [odd_fonts])
 	var sprite := _body.get_node("PlayerVisual/Sprite") as AnimatedSprite2D
 	_check(sprite.animation == &"chase_idle_right", "开场对白保持侧身待机")
-	_check(dialogue.is_showing() and dialogue.get_current_text().contains("何处")
+	_check(dialogue.is_showing() and dialogue.get_current_text().contains("在哪")
 		and _body.is_input_locked(), "开场丽娘先辨认游廊")
 	await _wait_frames(20)
 	var origin: Vector2 = _body.global_position
@@ -64,7 +64,7 @@ func _run_self_test() -> void:
 			break
 	_check(jumps == 1 and _body.global_position.distance_to(origin) < 1.0,
 		"丽娘原地试跳一次并落回原位")
-	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().contains("这样轻")
+	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().contains("轻快")
 		and not _body.is_input_locked(), "落地后自动字幕与交还操作同拍")
 	await _wait_frames(5)
 	_check(_body.is_on_floor() and is_zero_approx(_body.velocity.y), "按住翻页空格不会额外起跳")
@@ -505,7 +505,7 @@ func _run_self_test() -> void:
 		var calm_mat: ShaderMaterial = sky.get_node(water_path).material
 		_check(calm_mat.get_shader_parameter(&"ink_blood_tear") == true
 			and calm_mat.get_shader_parameter(&"ink_blood_color") == sky.INK_BLOOD_COLOR,
-			"线稿里的佛泪和河水是暗朱血色 " + str(water_path))
+			"线稿里的佛泪和河水是血泪色 " + str(water_path))
 	_place(_level._window_x - 10.0)
 	await _check_window_encounter(ghost, dialogue, camera)
 	var triggered: bool = await _until(func() -> bool: return _level._phase == 1)
@@ -649,8 +649,35 @@ func _run_self_test() -> void:
 		and camera.zoom.x < _level.CAM_CHASE_ZOOM, "首击后镜头慢慢收回追逐倍率")
 	var left: Array[String] = []
 	_level.level_left.connect(func(target: String) -> void: left.append(target))
-	_level._on_trap_ghost_hit(ghost, trap_a)
-	_check(ghost.is_dead(), "另一陷阱命中后死亡")
+	# 先于家丁穿过匾额 = 胜负已定（2026-12-20 用户要求）：锁输入，走到匾额左边的平地停稳、
+	# 向右回头，再自动进匾额击杀演出；这一拍里家丁停在匾额右边，不抓人。
+	var stand_x: float = _level._kill_stand_x()
+	_check(is_equal_approx(_level.get_floor_y_at(stand_x - 15.0), _level.get_floor_y_at(stand_x + 15.0)),
+		"胜负已定的停步点在匾额左边的平地上")
+	trap_a.set_physics_process(false) # 钉住匾额相位：放人那一帧别被砸
+	_level._place_ghost_at(_level._a_right + 240.0)
+	_place(_level._a_left - _level.PLAYER_CLEAR_MARGIN - 5.0)
+	var claimed: bool = await _until(func() -> bool: return _level._victory_claimed, 10)
+	_check(claimed and _body.get_input_lock_sources().has(_level.VICTORY_LOCK) and not ghost.is_dead(),
+		"先于家丁穿过匾额：锁输入，胜负已定")
+	var ghost_min_x := [INF]
+	var caught_before_win: int = _level._caught_count
+	var kill_started: bool = await _until(func() -> bool:
+		if _level.is_ghost_hurt_scene_active():
+			return true # 演出一开场就把家丁挪到匾下，只看开场前
+		ghost_min_x[0] = minf(ghost_min_x[0], ghost.global_position.x)
+		return false, 300)
+	trap_a.set_physics_process(true)
+	_check(kill_started, "停稳回头后自动进入匾额击杀演出")
+	_check(absf(_body.global_position.x - stand_x) <= _level.VICTORY_MARK_TOLERANCE + 1.0
+		and absf(_body.velocity.x) < 1.0 and _body.get_facing() == 1,
+		"丽娘在替身站位停稳并向右回头（x %.1f，停步点 %.1f）" % [_body.global_position.x, stand_x])
+	var stand_tilt: float = _body.get_node("PlayerVisual").get_ground_tilt()
+	_check(_body.is_on_floor() and absf(_body.get_floor_normal().x) < 0.01 and absf(stand_tilt) < 0.03,
+		"停步处地面法线竖直，丽娘直立（倾斜 %.3f）" % stand_tilt)
+	_check(ghost_min_x[0] >= _level._ghost_hold_x - 12.0 and _level._caught_count == caught_before_win,
+		"胜负已定后家丁停在匾额右边，不抓人（最左 %.0f）" % ghost_min_x[0])
+	_check(ghost.is_dead(), "胜负已定后补上匾额那一击，家丁死亡")
 	_check(ghost.visible and ghost.modulate.a > 0.99, "受伤演出期间家丁还没开始消散")
 	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
 		"切到鬼死阶段并记下家丁已死")
@@ -666,6 +693,7 @@ func _run_self_test() -> void:
 	_check(not _level._is_resetting, "鬼死后不直接黑屏")
 	_check(not _level.get_node("Background/RewindAmbience").is_looping(), "鬼死后倒放循环停止")
 	await _check_plaque_kill(ghost, trap_a)
+	_check(not _body.is_input_locked(), "击杀演出放完才还输入")
 	var faded: bool = await _until(func() -> bool: return not ghost.visible, 120)
 	_check(faded, "受伤演出结束后家丁消散")
 	var flower_gone: bool = await _until(_level._flower.is_vanished, 120)
@@ -1073,8 +1101,9 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 		actor.to_global(actor.offset + Vector2(104, -89))) < 0.01, "终击时烛火切到替身手中")
 	var shadow = _level.get_node("Background/Art/Mid/MotherWallShadow")
 	_check(is_instance_valid(actor) and actor.visible and actor.global_position.x < plaque.global_position.x
-		and not is_equal_approx(actor.global_position.x, _body.global_position.x),
-		"击杀时丽娘替身在左侧独立点位")
+		and absf(actor.global_position.x - _level._kill_stand_x()) < 0.01
+		and absf(actor.global_position.x - _body.global_position.x) <= _level.VICTORY_MARK_TOLERANCE + 1.0,
+		"击杀时丽娘替身站在匾额左侧的停步点，正好接在停稳的丽娘身上")
 	var shot: Camera2D = get_viewport().get_camera_2d()
 	_check(shot != null and shot.name == &"PlaqueKillCamera" and ghost.is_visible_in_tree(),
 		"固定机位启用，家丁在终击前保持可见")
