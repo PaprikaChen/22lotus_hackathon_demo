@@ -38,7 +38,7 @@
     绝不存文案。信物 id 一经入档不得改名；同一信物剧情推进用
     `advance_memory()` 换阶段，禁止建重复道具。
   - 交互：`scripts/components/interactable.gd`（Interactable 基类：优先级/
-    一次性/Flag 门槛/替代反馈）+ 玩家 InteractionDetector。
+    一次性/Flag 门槛/替代反馈/调查状态 UNSEEN·SEEN·UPDATED）+ 玩家 InteractionDetector。
   - 受减速影响的对象：`scenes/components/moving_platform.gd`（AnimatableBody2D）、
     `scenes/components/test_enemy.gd` —— 均通过主动调用
     `WorldTimeManager.get_scaled_delta(delta)` 接入，**不是 Group、不是遍历场景树**。
@@ -628,6 +628,40 @@ InteractionDetector 的交互键）都用 `Input.is_action_pressed()` + 手动
   由交互对象自身处理，不把这些逻辑硬编码进玩家脚本。
 - 新交互物一律继承 Interactable，不建第二套检测系统。回归测试：
   `tests/test_interaction.tscn`。
+- **调查状态**（2026-12-20，基类内建）：`get_inspect_state()` 返回
+  `InspectState.UNSEEN`（没成功调查过）/ `SEEN`（当前内容看过）/ `UPDATED`
+  （看过旧内容，之后版本涨了）。只表达「这里还有没有新东西」，**不影响能不能点**
+  ——看过的东西照样能再调查；真正一次性的仍用 `one_shot`。
+  - 成功交互才算看过；门槛没过走 blocked 路径**不算**。基类在 `_on_interact()`
+    之前记成看过，`is_revisit()` 在 `_on_interact()` / `interacted` 回调里告诉
+    子类这次是不是在重看。
+  - `revisit_prompt_text`：SEEN 时的提示，留空沿用 `prompt_text`；UPDATED 回到
+    `prompt_text`。TextInteractable（及 AnimatedTextInteractable）另有
+    `revisit_text`：SEEN 后再看放短版回顾，留空重放 `display_text`。
+  - 剧情让这里多出新东西：Director 在 `_apply_<节点>()` 里调
+    `set_content_revision(n)`（幂等，现场链路和恢复链路都调它，**不要另造
+    「有新内容」Flag**）。
+  - 持久化：填 `inspected_flag`（如 `courtyard_01.inspected.old_painting`），
+    基类把「看过的内容版本」当 int 写进 StoryFlagManager 持久层，随
+    `story_flags` 入档，不改存档格式。留空 = 只在节点存活期间记得，重进关卡
+    回到 UNSEEN。这个 Flag 名入过档就不许改。
+  - **哪些点填 `inspected_flag`**（2026-12-20 已给现有关卡填了 34 个，Flag 名 =
+    `<level_id>.inspected.<节点名转 snake_case>`）：纯调查点（看 / 读 / 回忆，
+    TextInteractable、花窗、信件、Director 驱动的调查点）填；**动作点不填**——
+    `one_shot`、门与出口（LevelExit / StoryDoor / 翻窗离开）、机关或拼图入口
+    （BoxSpot、ShelfTrigger、佛像暗格）、踩木板、PassageGate 清杂草、
+    「进不进窗」的选择、NPC 对话。原因：动作没做完就变淡，等于告诉玩家
+    「这里没事了」。多分支阅读的 ChoiceTextInteractable（interior_01 书架）也没填：
+    看了一支就变淡，另一支就被藏了。
+  - 已接 `set_content_revision()` 的地方：旧院侧窗（丫鬟谈过、成了入口 → 1）。
+    courtyard_01 墙根打完墙后换成「墙外有人守着了」，**没有**抬版本（重新亮起会把
+    玩家从该捡的木板那里引开，要不要亮由用户定）。
+  - 表现层（眼睛图标、光圈）监听 `inspect_state_changed(state)` 或在目标切换时读
+    `get_inspect_state()` 自己决定怎么变；基类不碰视觉。**图标怎么表现由用户
+    定**。已定（2026-12-20）：`InteractionPrompt`（`scripts/ui/interaction_prompt.gd`）
+    的眼睛在 SEEN 时**变淡、停呼吸**（`seen_alpha` 默认 0.35），UNSEEN / UPDATED
+    照常呼吸；看过 ⇄ 有新内容之间按 `seen_fade_speed` 渐变，切换目标直接到位。
+    只改 `Eye` 的 modulate——根节点 modulate 是 Director 藏提示用的，别占。
 
 ### 5.5 叙事编排：StoryDirector（已实现）
 
@@ -746,7 +780,8 @@ components / props）、`scripts/`（autoload / components / globals）、
 | 新正式关卡 | 继承 `LevelBase`，设 `player_path` / `spawn_point_path` / `level_id`；多区域横版探索参照 `old_courtyard.tscn`（AreaFlowController + exploration_area） |
 | 新 2.5D 关卡 | LevelBase 的 `movement_mode` 设为 `DEPTH_2_5D`，场景结构（YSortRoot / 固定前后景 / 可行走区边界 / 相机 X 跟随 Y 固定）参照 `tests/whitebox_25d/whitebox_25d.tscn`；参与排序的物件原点放在接触地面的那一点 |
 | 新探索区域 | 在关卡 AreaContainer 下复制一个区域节点（exploration_area.gd + SpawnPoint + ExitTrigger），平移到新位置即接入流转 |
-| 纯文本调查物 | `text_interactable.gd`，文案写在 `display_text` 导出属性 |
+| 纯文本调查物 | `text_interactable.gd`，文案写在 `display_text` 导出属性；重看的短版写 `revisit_text`，要跨读档记住填 `inspected_flag` |
+| 调查点「看过 / 有新东西」 | 基类 `get_inspect_state()` + `inspect_state_changed`；剧情更新内容用 `set_content_revision()`（写在 `_apply_*` 里） |
 | 能力 UI（冷却条等） | 监听玩家 `DreamGapAbility` 的 `cooldown_changed` / `duration_changed` 等信号 |
 | 对话/过场锁玩家 | `player.begin_interaction()` / `lock_input(&"来源")` 配对解锁 |
 | 拖放摆放 / 拼贴谜题 | `CollageBoard` + `CollagePiece` + `CollageSlot`；摆放期间关卡自己锁玩家；多块需玩家确认才开演时开 `require_confirm` |

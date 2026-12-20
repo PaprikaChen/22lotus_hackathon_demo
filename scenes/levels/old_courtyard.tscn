@@ -100,6 +100,7 @@ display_text = "门锁已经锈死。
 这里不像是最近才被封起来。
 很多年没有人从这扇门经过了。"
 prompt_text = "调查院门"
+inspected_flag = &"old_courtyard.inspected.gate_door"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area01_LandingGate/Interactables/GateDoor"]
 shape = SubResource("InteractShape")
@@ -112,6 +113,7 @@ display_text = "三岁。四岁。五岁。
 我小时候来过这里。
 而且不止一次。"
 prompt_text = "查看刻痕"
+inspected_flag = &"old_courtyard.inspected.age_marks_spot"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area01_LandingGate/Interactables/AgeMarksSpot"]
 shape = SubResource("InteractShape")
@@ -231,6 +233,7 @@ display_text = "布条曾经应该是红色，如今已经褪成浅灰。
 愿丽娘岁岁平安。
 有人曾在这里为我祈福。"
 prompt_text = "查看树上的布条"
+inspected_flag = &"old_courtyard.inspected.tree_cloth"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area02_BegoniaTree/Interactables/TreeCloth"]
 shape = SubResource("InteractShape")
@@ -411,6 +414,7 @@ display_text = "藤蔓已经清理干净。
 但门轴似乎被什么东西卡住了。
 正门仍然打不开。"
 prompt_text = "推正门"
+inspected_flag = &"old_courtyard.inspected.main_door_spot"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area03_MainHouse/Interactables/MainDoorSpot"]
 shape = SubResource("InteractShape")
@@ -421,6 +425,7 @@ script = ExtResource("5")
 display_text = "一只很小的木马。
 马背已经被磨得很光滑。"
 prompt_text = "查看木马"
+inspected_flag = &"old_courtyard.inspected.wooden_horse_spot"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area03_MainHouse/Interactables/WoodenHorseSpot"]
 shape = SubResource("InteractShape")
@@ -432,6 +437,7 @@ display_text = "其他花草都已经枯死。
 这种藤蔓却仍在生长。
 枝叶散发着熟悉的苦味。"
 prompt_text = "查看药圃"
+inspected_flag = &"old_courtyard.inspected.herb_bed_spot"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area03_MainHouse/Interactables/HerbBedSpot"]
 shape = SubResource("InteractShape")
@@ -443,6 +449,7 @@ display_text = "这里到处都能看见相同的山鸟纹。
 不像杜府其他院落的装饰。
 更像属于某一个人的记号。"
 prompt_text = "查看侧窗"
+inspected_flag = &"old_courtyard.inspected.side_window"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaContainer/Area03_MainHouse/Interactables/SideWindow"]
 shape = SubResource("InteractShape")

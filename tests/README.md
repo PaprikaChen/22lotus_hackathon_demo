@@ -5,7 +5,10 @@ editor; automated checks print `[TEST:*] PASS/FAIL` lines to the output.
 
 - `test_player_movement.tscn` — movement, states, input lock.
 - `test_dream_gap.tscn` — DreamGap slow-time, reveal, cooldown, reset.
-- `test_interaction.tscn` — Interactable / InteractionDetector.
+- `test_interaction.tscn` — Interactable / InteractionDetector, plus
+  inspection state (UNSEEN → SEEN → UPDATED, revisit prompt/text, save
+  round trip; probes are TextInteractables built at runtime) and the eye
+  prompt dimming/stopping its pulse on SEEN targets (runtime InteractionPrompt).
 - `test_save_load.tscn` — save versioning, legacy/corrupt saves, flag round trip.
 - `test_memory_box.tscn` — 梦奁 memory keepsakes: unlock/advance stages,
   NEW/UPDATED badges, Tab/Esc box UI, save round trip (uses slot 3 with

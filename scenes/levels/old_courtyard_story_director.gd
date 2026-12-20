@@ -76,6 +76,9 @@ func _apply_side_window_state() -> void:
 	_house_open = StoryFlagManager.has_flag(FLAG_MAID_TALKED)
 	# 提示语跟着状态走：解锁前它只是一扇可以看的窗，解锁后才是入口。
 	_side_window.prompt_text = "从侧窗进屋" if _house_open else "查看侧窗"
+	# 成了入口就是新东西：看过的窗要重新亮起来（只增不减，读档恢复也走这里）。
+	if _house_open:
+		_side_window.set_content_revision(1)
 
 
 # --- 现场链路（一次性，带表现）------------------------------------------------

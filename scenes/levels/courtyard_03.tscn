@@ -160,6 +160,7 @@ position = Vector2(500, 560)
 [node name="InvestigationPoint01" type="Area2D" parent="Props"]
 position = Vector2(1025, 560)
 script = ExtResource("18")
+inspected_flag = &"courtyard_03.inspected.investigation_point_01"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/InvestigationPoint01"]
 position = Vector2(-5, -197)
@@ -171,6 +172,7 @@ shape = SubResource("InvestigationShape")
 [node name="InvestigationPoint02" type="Area2D" parent="Props"]
 position = Vector2(2200, 560)
 script = ExtResource("18")
+inspected_flag = &"courtyard_03.inspected.investigation_point_02"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/InvestigationPoint02"]
 position = Vector2(0, -71)
@@ -182,6 +184,7 @@ shape = SubResource("InvestigationShape")
 [node name="InvestigationPoint03" type="Area2D" parent="Props"]
 position = Vector2(5425, 560)
 script = ExtResource("18")
+inspected_flag = &"courtyard_03.inspected.investigation_point_03"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/InvestigationPoint03"]
 position = Vector2(0, -117)
@@ -212,6 +215,7 @@ script = ExtResource("25")
 display_text = "纸条上写着：【腹藏星火，口吐青烟。】
 似乎是一个灯谜。"
 prompt_text = "调查痕迹"
+inspected_flag = &"courtyard_03.inspected.lantern_clue_01"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/LanternClue01"]
 position = Vector2(47, -250)
@@ -229,6 +233,7 @@ monitorable = false
 script = ExtResource("25")
 display_text = "纸条上写着：【不烹五谷，不煎汤药。】"
 prompt_text = "调查线索"
+inspected_flag = &"courtyard_03.inspected.lantern_clue_02"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/LanternClue02"]
 position = Vector2(-18, -266)
@@ -245,6 +250,7 @@ monitorable = false
 script = ExtResource("25")
 display_text = "纸条上写着：【一缕清芬，上达幽明。】"
 prompt_text = "调查变化"
+inspected_flag = &"courtyard_03.inspected.lantern_clue_03"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/LanternClue03"]
 position = Vector2(0, -349)

@@ -209,6 +209,7 @@ func _run_self_test() -> void:
 	_check(_entered_count == 0, "侧窗未解锁时读完文字也不进屋")
 	_check(StoryFlagManager.has_flag(&"old_courtyard.hairpin_noticed"),
 		"调查侧窗写入 hairpin_noticed")
+	_check(window.get_inspect_state() == Interactable.InspectState.SEEN, "侧窗看过后是 SEEN（眼睛变淡）")
 
 	# 两条线索齐备 → 幻觉在文字读完之后自动开演，并锁住玩家。
 	_check(bool(cutscene.is_playing()), "两处线索齐备后母亲幻觉开演")
@@ -236,12 +237,14 @@ func _run_self_test() -> void:
 		_box.advance()
 	_check(StoryFlagManager.has_flag(&"old_courtyard.maid_talked"), "对话结束写入 maid_talked")
 	_check(window.prompt_text == "从侧窗进屋", "解锁后侧窗提示语变成入口")
+	_check(window.get_inspect_state() == Interactable.InspectState.UPDATED, "解锁后侧窗算有新内容（眼睛重新亮）")
 
 	# 现在侧窗才是入口，而且只进一次。
 	window.interact(_p)
 	while bool(_box.is_showing()):
 		_box.advance()
 	_check(_entered_count == 1, "entered_main_house emitted once after text ends")
+	_check(window.get_inspect_state() == Interactable.InspectState.SEEN, "进过屋后侧窗回到 SEEN")
 	window.interact(_p)
 	while bool(_box.is_showing()):
 		_box.advance()
@@ -281,9 +284,11 @@ func _run_self_test() -> void:
 		"读档恢复（已完成）：不重播母亲幻觉")
 	_check(not bool(done.get_node("AreaContainer/Area03_MainHouse/NPCs/Maid").is_present()),
 		"读档恢复（已完成）：丫鬟已离场")
-	_check((done.get_node("AreaContainer/Area03_MainHouse/Interactables/SideWindow")
-		as Interactable).prompt_text == "从侧窗进屋",
+	var done_window := done.get_node("AreaContainer/Area03_MainHouse/Interactables/SideWindow") as Interactable
+	_check(done_window.prompt_text == "从侧窗进屋",
 		"读档恢复（已完成）：侧窗是入口")
+	_check(done_window.get_inspect_state() == Interactable.InspectState.SEEN,
+		"读档恢复（已完成）：进过屋的侧窗仍是 SEEN，不会重新亮")
 	await _free_level(done)
 
 	# --- 新游戏入口：新档必须落在关卡自己的 SpawnPoint ----------------------

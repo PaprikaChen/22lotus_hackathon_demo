@@ -120,6 +120,7 @@ script = ExtResource("16_text")
 display_text = "香气比先前更浓。闻得久了，四肢也渐渐发软。
 花圃紧邻主屋，枝叶几乎探到紧闭的窗下。"
 prompt_text = "调查花圃"
+inspected_flag = &"courtyard_04.inspected.flower_investigation"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/FlowerInvestigation"]
 position = Vector2(4, -98)
@@ -134,6 +135,7 @@ position = Vector2(4650, 560)
 script = ExtResource("16_text")
 display_text = "门被锁住了，找找别的入口吧。"
 prompt_text = "调查院门"
+inspected_flag = &"courtyard_04.inspected.locked_door_investigation"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/LockedDoorInvestigation"]
 position = Vector2(0, -130)

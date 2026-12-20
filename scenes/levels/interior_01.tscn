@@ -179,6 +179,7 @@ script = ExtResource("10")
 display_text = "陈旧的药炉、药碗、暖手铜炉和厚重毛毯。
 像是有人后来已经无法再出门，只能一直留在这里。"
 prompt_text = "调查矮桌"
+inspected_flag = &"interior_01.inspected.investigation_point_01"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/InvestigationPoint01"]
 position = Vector2(0, -81)
@@ -193,6 +194,7 @@ script = ExtResource("10")
 display_text = "靠墙立着一根旧马鞭。
 木架上挂着残破斗笠。"
 prompt_text = "查看破窗"
+inspected_flag = &"interior_01.inspected.investigation_point_02"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/InvestigationPoint02"]
 position = Vector2(0, -210)
@@ -206,6 +208,7 @@ position = Vector2(2802, 496)
 script = ExtResource("10")
 display_text = "窗边摆着数块石头。最小的一块石头下压着一张纸。"
 prompt_text = "调查旧柜"
+inspected_flag = &"interior_01.inspected.stones"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/stones"]
 position = Vector2(5, -302)
@@ -221,6 +224,7 @@ display_text = "一双适合远行的旧短靴。
 鞋底沾着不同颜色的泥土。
 红土、白沙，还有已经看不出颜色的干泥。"
 prompt_text = "查看镜屏"
+inspected_flag = &"interior_01.inspected.shoes"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/shoes"]
 position = Vector2(0, -98)
@@ -235,6 +239,7 @@ script = ExtResource("10")
 display_text = "浮游花药渣
 被重新贴上了“安神花”的药签。"
 prompt_text = "调查书案"
+inspected_flag = &"interior_01.inspected.medicine"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/medicine"]
 position = Vector2(112, -273)
@@ -259,6 +264,7 @@ shape = SubResource("ScreenPassageShape")
 position = Vector2(4937, 347)
 script = ExtResource("21")
 prompt_text = "查看信件"
+inspected_flag = &"interior_01.inspected.letter_point"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/LetterPoint"]
 position = Vector2(1, 3)
@@ -273,6 +279,7 @@ display_text = "药汁早已干涸，只剩一层暗褐色的药渣。
 药渣间混着细长的花茎与卷曲的叶片，与窗外的浮游花一模一样。
 碗底残留的气味，初闻甘甜，余味却苦。"
 prompt_text = "查看药碗"
+inspected_flag = &"interior_01.inspected.medicine_bowl"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/MedicineBowl"]
 position = Vector2(-12, -212)

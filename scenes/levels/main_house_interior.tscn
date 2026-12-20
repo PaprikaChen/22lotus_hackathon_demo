@@ -71,6 +71,7 @@ script = ExtResource("3")
 display_text = "这里是主屋内部。
 （灰盒占位，正式内容待定。）"
 prompt_text = "环顾四周"
+inspected_flag = &"main_house_interior.inspected.look_around"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Interactables/LookAround"]
 shape = SubResource("InteractShape")

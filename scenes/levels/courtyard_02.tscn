@@ -209,6 +209,7 @@ position = Vector2(1250, 632)
 script = ExtResource("22")
 display_text = "走廊里挂着几幅已经破旧不堪的仕女图。"
 prompt_text = "查看仕女图"
+inspected_flag = &"courtyard_02.inspected.portraits_spot"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/PortraitsSpot"]
 position = Vector2(0, -200)
@@ -223,6 +224,7 @@ script = ExtResource("22")
 display_text = "满圃草木都已枯败，只有这一丛花草仍是烂漫葱郁。
 花茎纤长，远远望去，仿若浮于草木之上。"
 prompt_text = "查看花朵"
+inspected_flag = &"courtyard_02.inspected.flower_spot"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/FlowerSpot"]
 position = Vector2(0, -240)

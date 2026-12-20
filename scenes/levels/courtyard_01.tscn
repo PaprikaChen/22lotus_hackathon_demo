@@ -338,6 +338,7 @@ display_text = "一只破旧的木马。
 马背已经被磨得很光滑。
 似乎曾经有人经常骑在上面。"
 prompt_text = "调查木马"
+inspected_flag = &"courtyard_01.inspected.wooden_horse"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/WoodenHorse"]
 position = Vector2(2, -93)
@@ -369,6 +370,7 @@ display_text = "布条曾经应该是红色，如今已经褪成浅灰。
 【……岁岁平安】
 有人曾在这里祈福。"
 prompt_text = "查看布条"
+inspected_flag = &"courtyard_01.inspected.prayer_cloth"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/PrayerCloth"]
 position = Vector2(8.02, -145.77)
@@ -387,6 +389,7 @@ display_text = "树皮上刻着数道横线。
 最后一条停在四岁。
 之后再没有新的刻痕。"
 prompt_text = "查看树皮刻痕"
+inspected_flag = &"courtyard_01.inspected.tree_marks"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/TreeMarks"]
 position = Vector2(3, -307)
@@ -402,6 +405,7 @@ display_text = "【南中有香。旅人久别故土，多焚于枕畔，俗谓�
 【江州偶得。】
 落款只剩两个尚能辨认的字：云岫。"
 prompt_text = "调查香炉"
+inspected_flag = &"courtyard_01.inspected.incense_burner"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/IncenseBurner"]
 position = Vector2(44, -62.87)
@@ -471,6 +475,7 @@ display_text = "门锁已经锈死。
 这里不像是最近才被封起来。
 很多年没有人从这扇门经过了。"
 prompt_text = "调查院门"
+inspected_flag = &"courtyard_01.inspected.gate_spot"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/GateSpot"]
 position = Vector2(121, -198)
@@ -580,6 +585,7 @@ polygon = PackedVector2Array(-92, -8, -20, -22, -10, -4, 30, -18, 88, -10, 90, 0
 position = Vector2(130, 0)
 script = ExtResource("wall_interactable")
 prompt_text = "查看墙根"
+inspected_flag = &"courtyard_01.inspected.wall_spot"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/WestWall/WallSpot"]
 position = Vector2(0, -220)
