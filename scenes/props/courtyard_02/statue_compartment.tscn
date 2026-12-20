@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/components/statue_compartment_spot.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/statue_compartment_view.tscn" id="2"]
+
+[sub_resource type="CircleShape2D" id="SpotShape"]
+radius = 56.0
+
+[node name="StatueCompartment" type="Area2D"]
+script = ExtResource("1")
+prompt_text = "查看石像"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -55)
+shape = SubResource("SpotShape")
+
+[node name="EyeAnchor" type="Marker2D" parent="."]
+position = Vector2(50, -260)
+
+[node name="InsetView" parent="." instance=ExtResource("2")]

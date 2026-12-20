@@ -1,10 +1,11 @@
 extends Cutscene
 ## 花窗现身。只演画面与对白；导演收到 finished 后才允许关卡激活追兵。
 
-const SERVANT := "■■，您不是早已逃出府去了么……\n既回来了，便休怪小的。这一回，小的再不能放您走了。\n若再叫您走脱了，主君……主君非活活打死小的不可！"
+const SERVANT := "■■，您不是早已逃出府去了么……\n这一回……小的再不敢放您走了。\n若再叫您走脱了，主君……主君非活活打死小的不可！"
+const SERVANT_INK := preload("res://assets/shaders/hallway_servant.gdshader")
 const LINIANG := "那是……什么东西……"
 const SHOCKED := preload("res://assets/art/sprites/liniang/liniang_portrait_scared.png")
-const CHANGE_SECONDS := 3.25
+const CHANGE_SECONDS := preload("res://scenes/enemies/jiading_boss/jiading_boss.gd").WINDOW_SECONDS
 const CLOSE_ZOOM := 2.35
 const WIDE_ZOOM := 1.42
 const CLOSE_Y := 151.0
@@ -17,6 +18,11 @@ const WIDE_Y := 220.0
 @onready var _dialogue: CanvasLayer = $"../DialogueBox"
 @onready var _dimmer: ColorRect = $"../DialogueBox/WorldDimmer/Dimmer"
 @onready var _bars: FrameBars = $"../FrameBars"
+@onready var _writing: Node2D = $"../Background/Art/FrontText"
+var _ink: ShaderMaterial = ShaderMaterial.new()
+var _reading_time: float = 0.0
+var _page: int = 0
+var _scroll_time: float = 0.0
 var _hidden: Array[Node] = []
 var _old_zoom: Vector2
 var _old_height: float
@@ -29,6 +35,16 @@ var _mask: TextureRect
 var _origin: Vector2
 
 
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_reading_time += delta
+	_speak(_reading_time)
+
+
 func _perform() -> void:
 	_old_pause = get_tree().paused
 	_old_mode = _boss.process_mode
@@ -37,6 +53,9 @@ func _perform() -> void:
 	_old_dim = _dimmer.modulate.a
 	_old_click = _dialogue.advance_on_click
 	_origin = _normal.global_position
+	_ink.shader = SERVANT_INK
+	_normal.material = _ink
+	_scroll_time = 0.0
 	$"../FollowCamera2D/ScreenShake".stop()
 	get_tree().paused = true
 	_dialogue.advance_on_click = true
@@ -60,6 +79,7 @@ func _perform() -> void:
 		_timer.tween_callback(_flash.bind(beat.x, beat.y))
 		_timer.tween_interval(beat.z)
 	_timer.tween_property(_normal, "global_position", _origin, 0.17)
+	_timer.tween_interval(.40)
 	await _timer.finished
 	_dialogue.line_shown.connect(_on_servant_line)
 	_dialogue.show_text(SERVANT, null, "家丁")
@@ -68,6 +88,9 @@ func _perform() -> void:
 	_stop_tremor()
 	if not is_playing():
 		return
+	_normal.global_position = _origin + Vector2(-3.0, -2.0)
+	_ink.set_shader_parameter(&"lower_head", 1.0)
+	_ink.set_shader_parameter(&"seep", 1.0)
 	_mask.queue_free()
 	_boss.process_mode = Node.PROCESS_MODE_ALWAYS
 	_change(0.0)
@@ -88,13 +111,37 @@ func _perform() -> void:
 	finish()
 
 
-## 只在家丁末句让每个字各自打颤；对话框、背景、镜头和黑幕保持静止。换句或关框时对话框自己停。
+## 阅读可长可短，每次翻页只保留当前句的动作，不延迟确认。
 func _on_servant_line(line: String) -> void:
-	if line == SERVANT.get_slice("\n", 2):
+	_page = SERVANT.split("\n").find(line)
+	if _page == 2:
 		_dialogue.tremble_current_line()
+	_reading_time = 0.0
+	set_process(true)
+	_speak(0.0)
+
+
+func _speak(seconds: float) -> void:
+	var pulse: float = _boss.window_pulse()
+	var lean: float = smoothstep(0.0, .55, seconds) if _page == 0 else 1.0
+	var fear: float = smoothstep(.32, .70, seconds) if _page == 2 else 0.0
+	var spill: float = smoothstep(.76, 1.38, seconds) if _page == 2 else 0.0
+	var tremor: float = .0 if _page == 0 else (.65 if _page == 1 else 1.0)
+	var jitter: float = sin(seconds * 36.0) * tremor * .68
+	_normal.scale = Vector2.ONE * (1.0 + .048 * lean)
+	_normal.global_position = _origin + Vector2(jitter - 3.0 * lean, -5.0 * lean + 3.0 * fear)
+	_ink.set_shader_parameter(&"lower_head", fear)
+	_ink.set_shader_parameter(&"seep", spill)
+	_ink.set_shader_parameter(&"pulse", pulse)
+	_dimmer.modulate.a = .38 + .17 * spill
+	_dialogue.set_boss_agitation(.72 + .45 * tremor + .40 * spill + pulse * (.11 + .23 * tremor))
+	if _page == 0 and is_instance_valid(_mask) and seconds < .3:
+		var flick: float = sin(PI * clampf(seconds / .18, 0.0, 1.0))
+		_mask.modulate.a = 1.0 - .33 * flick * flick
 
 
 func _stop_tremor() -> void:
+	set_process(false)
 	if _dialogue.line_shown.is_connected(_on_servant_line):
 		_dialogue.line_shown.disconnect(_on_servant_line)
 
@@ -104,6 +151,7 @@ func _timeline() -> Tween:
 
 
 func _flash(dx: float, alpha: float) -> void:
+	_ink.set_shader_parameter(&"obscured", 1.0 if alpha < .5 else (.32 if alpha < .9 else 0.0))
 	_normal.visible = alpha > 0.0
 	_normal.global_position = _origin + Vector2(dx, absf(dx) * 0.5)
 	_normal.modulate = Color(1.0, 1.0, 1.0, alpha)
@@ -121,21 +169,32 @@ func _shot(magnification: float, center_y: float) -> void:
 
 
 func _change(t: float) -> void:
-	var push := smoothstep(0.23, 0.84, t)
-	var weight := smoothstep(0.44, 0.88, t)
+	var push: float = smoothstep(.44, .84, t)
+	var weight: float = smoothstep(.61, .877, t)
 	var strain := sin(PI * push)
-	var impact := sin(PI * smoothstep(0.85, 1.0, t))
-	var widen := smoothstep(0.16, 0.94, t)
-	var landing := clampf((t - 0.87) / 0.13, 0.0, 1.0)
+	var impact: float = sin(PI * smoothstep(.877, 1.0, t))
+	var widen: float = smoothstep(.29, .91, t)
+	var landing: float = clampf((t - .877) / .123, 0.0, 1.0)
 	var jolt := 5.0 * sin(landing * TAU * 2.0) * (1.0 - landing) * (1.0 - landing)
 	_shot(lerpf(CLOSE_ZOOM, WIDE_ZOOM, widen), lerpf(CLOSE_Y, WIDE_Y, widen) - 12.0 * strain + jolt)
 	_bars.gameplay_height = lerpf(576.0, _old_height, widen)
-	_normal.modulate = Color.WHITE.lerp(Color(0.32, 0.09, 0.12, 0.0), smoothstep(0.12, 0.54, t))
-	_normal.visible = t < 0.54
+	_normal.modulate = Color.WHITE.lerp(Color(.32, .09, .12, 0.0), smoothstep(.41, .585, t))
+	_normal.visible = t < .585
+	_dimmer.modulate.a = lerpf(.55, .38, smoothstep(.11, .64, t))
+	# 世界暂停时只推进窗前的字。触地那一帧停住，等玩家确认才反向。
+	if t >= .69:
+		_writing.show()
+		_writing.modulate.a = .42 * smoothstep(.69, .865, t)
+		var elapsed: float = (minf(t, .877) - .69) * CHANGE_SECONDS
+		_writing.scroll(elapsed - _scroll_time)
+		_scroll_time = elapsed
 	# 窗内头顶贴着拱沿，先探肩，再把下半身拖下窗台。触地时重量压到底座。
 	var sill := _origin + Vector2(20.0, 205.0)
 	var start := sill - _ghost.global_position
 	_boss.position = Vector2(start.x * (1.0 - push) - 18.0 * strain, start.y * (1.0 - weight))
+	# 第一只手从左肩溢墨处探出，沿脸侧攀上窗沿，躯干显形时回到骨架原位。
+	var climb: float = smoothstep(.255, .47, t)
+	_boss.position += Vector2(-44.0, 84.0) * (1.0 - climb) - Vector2(26.0, 0.0) * sin(PI * climb)
 	_boss.scale = Vector2(lerpf(0.44, 1.0, push) - 0.09 * strain + 0.055 * impact,
 			lerpf(0.48, 1.0, weight) - 0.065 * impact)
 	_boss.set_window_progress(t)
@@ -173,6 +232,9 @@ func _mask_name() -> void:
 
 func _restore() -> void:
 	_normal.hide()
+	_normal.material = null
+	_normal.scale = Vector2.ONE
+	_writing.modulate.a = 1.0
 	_normal.global_position = _origin
 	_normal.modulate = Color.WHITE
 	_boss.position = Vector2.ZERO

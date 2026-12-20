@@ -1,8 +1,7 @@
 extends CanvasLayer
-## 梦奁（Dream Box）graybox UI — a drawer-of-slots view over MemoryManager.
+## 梦奁（Dream Box）UI — a drawer-of-slots view over MemoryManager.
 ##
-## All text/icons come from MemoryEntry resources at display time; nothing is
-## hardcoded here and nothing here writes save data. Opening freezes the
+## Keepsake text and illustrations come from MemoryEntry resources. Opening freezes the
 ## world with get_tree().paused (this layer runs ALWAYS), which also freezes
 ## an active DreamGap's timers — the ability resumes untouched on close.
 ## A pre-existing pause is respected and restored, never cancelled.
@@ -16,7 +15,7 @@ signal opened
 signal closed
 
 const LOCK_SOURCE := &"memory_box"
-const SLOT_SIZE := Vector2(112, 112)
+const SLOT_SIZE := Vector2(278, 39)
 
 ## The player to lock while the box is open (optional; UI-only scenes may
 ## leave it unset).
@@ -41,11 +40,22 @@ var _cancel_held: bool = false
 var _warned_missing_action: bool = false
 
 
+func set_player(player: Node) -> void:
+	_player = player
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	_player = get_node_or_null(player_path)
+	if not player_path.is_empty():
+		_player = get_node_or_null(player_path)
+	$Root/CloseButton.pressed.connect(close)
 	MemoryManager.memory_state_changed.connect(_on_memory_state_changed)
+
+
+func _exit_tree() -> void:
+	if _is_open:
+		_release_pause()
 
 
 func _process(_delta: float) -> void:
@@ -109,10 +119,14 @@ func close() -> void:
 		return
 	_is_open = false
 	visible = false
-	get_tree().paused = _was_paused
-	if _player != null and _player.has_method("unlock_input"):
-		_player.unlock_input(LOCK_SOURCE)
+	_release_pause()
 	closed.emit()
+
+
+func _release_pause() -> void:
+	get_tree().paused = _was_paused
+	if is_instance_valid(_player) and _player.has_method("unlock_input"):
+		_player.unlock_input(LOCK_SOURCE)
 
 
 # --- Grid -----------------------------------------------------------------------
@@ -128,12 +142,13 @@ func _rebuild_grid() -> void:
 
 
 func _make_slot(memory_id: StringName) -> Button:
-	var entry := MemoryManager.get_memory_data(memory_id)
 	var btn := Button.new()
 	btn.set_meta("memory_id", String(memory_id))
 	btn.custom_minimum_size = SLOT_SIZE
-	btn.icon = entry.icon
-	btn.expand_icon = true
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.toggle_mode = true
+	btn.set_pressed_no_signal(memory_id == _selected_id)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.clip_text = true
 	btn.text = _slot_text(memory_id)
 	btn.pressed.connect(_on_slot_pressed.bind(memory_id))
@@ -145,16 +160,16 @@ func _slot_text(memory_id: StringName) -> String:
 	var text := entry.title if entry != null else String(memory_id)
 	var badge := _badge_text(memory_id)
 	if not badge.is_empty():
-		text += "\n" + badge
+		text += "　·　" + badge
 	return text
 
 
 func _badge_text(memory_id: StringName) -> String:
 	match MemoryManager.get_unread_state(memory_id):
 		MemoryManager.UNREAD_NEW:
-			return "[NEW]"
+			return "新收录"
 		MemoryManager.UNREAD_UPDATED:
-			return "[UPDATED]"
+			return "有新页"
 		_:
 			return ""
 
@@ -174,6 +189,12 @@ func _find_slot(memory_id: StringName) -> Button:
 # --- Detail ---------------------------------------------------------------------
 
 func _on_slot_pressed(memory_id: StringName) -> void:
+	var previous := _find_slot(_selected_id)
+	if previous != null:
+		previous.set_pressed_no_signal(false)
+	var current := _find_slot(memory_id)
+	if current != null:
+		current.set_pressed_no_signal(true)
 	_show_detail(memory_id)
 	# Viewing the detail is what clears NEW/UPDATED — opening the box alone
 	# must not mark anything as read.
@@ -187,7 +208,8 @@ func _show_detail(memory_id: StringName) -> void:
 		return
 	_selected_id = memory_id
 	var stage_index := MemoryManager.get_current_stage(memory_id)
-	_icon.texture = entry.icon
+	_icon.texture = _display_icon(entry)
+	_icon.visible = _icon.texture != null
 	_memory_title.text = entry.title
 	var status := "记忆 %d / %d" % [stage_index + 1, entry.get_stage_count()]
 	var badge := _badge_text(memory_id)
@@ -204,9 +226,16 @@ func _show_detail(memory_id: StringName) -> void:
 func _clear_detail() -> void:
 	_selected_id = &""
 	_icon.texture = null
-	_memory_title.text = ""
+	_icon.hide()
+	_memory_title.text = "信物记忆"
 	_status_label.text = ""
-	_description.text = ""
+	_description.text = "选一件信物，翻看丽娘记下的往事。" if not MemoryManager.get_unlocked_memories().is_empty() else ""
+
+
+func _display_icon(entry: MemoryEntry) -> Texture2D:
+	if entry.icon != null and entry.icon.resource_path != "res://icon.svg":
+		return entry.icon
+	return null
 
 
 # --- Reactions --------------------------------------------------------------------

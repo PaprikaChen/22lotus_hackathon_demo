@@ -2,9 +2,11 @@ extends Node2D
 ## 箱子碎片后两块 + courtyard_03 回程墙下（第二次尝试）的冒烟测试（`[TEST:c03_wall]` 行）。
 ##
 ## 覆盖：
-##   · c02：路中间走过即捡到第二块碎片（梦奁推进一阶）、读档不再出现
-##   · 香炉回忆：三段看完后拿到第三块碎片（梦奁再推进一阶）、不重复推进
-##   · c03 回程墙下：右闸门先关着 → 拼箱子 → 站上去进记忆 → 撑不上去 →
+##   · c02：没捡碎片出口不放行；走过不自动捡，按 E → 画中画 → 再按一下收下第二块
+##     （梦奁推进一阶）、读档不再出现
+##   · 香炉回忆：三段看完后先说一句 → 弹出盖子的画中画 → 再按一下收下第三块碎片
+##     （梦奁再推进一阶）、不重复推进
+##   · c03 回程墙下：右闸门先关着、墙下只有底座 + 后板 → 拼箱子 → 站上去进记忆 → 撑不上去 →
 ##     家丁的脸浮上墙头 → 昏倒 → 写完成 Flag、箱子完好 → 切到游廊
 ##   · 演完后读档：箱子保持拼好、不能再交互
 ##
@@ -54,12 +56,36 @@ func _test_c02_fragment() -> void:
 	await _wait_frames(3)
 	var p: Node2D = level.get_node("Player")
 	var dialogue = level.get_node("DialogueBox")
+	var director = level.get_node("StoryDirector")
+	var pickup: Interactable = level.get_node("Props/BoxFragment")
+	var left_to: Array[String] = [""]
+	level.level_left.connect(func(target: String) -> void: left_to[0] = target)
+
+	# 没捡碎片就走到出口：不切关，给一句念头
+	p.global_position = Vector2(5000.0, 586.0)
+	await _wait_frames(4)
+	_check(left_to[0] == "" and dialogue.is_showing()
+		and dialogue.get_current_text() == director.FRAGMENT_REMINDER, "c02：没捡碎片，出口不放行")
+	dialogue.hide_box()
+
+	# 走过不再自动捡；按 E → 画中画 → 再按一下 → 收下
 	p.global_position = Vector2(2600.0, 586.0)
 	await _wait_frames(4)
-	_check(StoryFlagManager.has_flag(&"courtyard_02.box_fragment_taken"), "c02：走过即捡到碎片")
+	_check(not StoryFlagManager.has_flag(&"courtyard_02.box_fragment_taken"), "c02：走过不会自动捡")
+	_check(pickup.visible and pickup.monitorable, "c02：碎片躺在路上可以调查")
+	pickup.interact(p)
+	await _wait_frames(2)
+	var view: CanvasLayer = pickup.get_inset_view()
+	_check(view.is_open(), "c02：按 E 弹出画中画")
+	_check(not StoryFlagManager.has_flag(&"courtyard_02.box_fragment_taken"), "c02：只看画中画还没收下")
+	view.request_collect()
+	_check(await _until(func() -> bool: return dialogue.is_showing(), 300), "c02：收下后有一句说明")
+	_check(StoryFlagManager.has_flag(&"courtyard_02.box_fragment_taken"), "c02：再按一下收下碎片")
 	_check(MemoryManager.get_current_stage(TRUNK) == 1, "c02：梦奁【箱子碎片】推进到第二块")
-	_check(dialogue.is_showing(), "c02：捡到时有一句说明")
+	_check(not view.is_open(), "c02：收下后画中画收起")
 	await _pump_dialogue(dialogue)
+	await _wait_frames(3)
+	_check(not p.is_input_locked(), "c02：说明放完还输入")
 	level.queue_free()
 	await _wait_frames(2)
 	level = (load(C02) as PackedScene).instantiate()
@@ -76,10 +102,21 @@ func _test_memory_fragment() -> void:
 	await _wait_frames(3)
 	var director = level.get_node("StoryDirector")
 	var dialogue = level.get_node("DialogueBox")
+	var view: CanvasLayer = level.get_node("FragmentInsetView")
+	var inset_tex: Texture2D = director.box_fragment_inset
+	_check(inset_tex != null and inset_tex.resource_path.ends_with("inset_03.png"), "回忆：第三块配的是盖子的画中画")
 	director._grant_box_fragment()
-	_check(await _until(func() -> bool: return not dialogue.is_showing(), 300, dialogue), "回忆：说明放完")
-	_check(StoryFlagManager.has_flag(&"courtyard_03.box_fragment_taken"), "回忆：拿到第三块碎片")
+	_check(await _until(func() -> bool: return view.is_open(), 300, dialogue), "回忆：前一句放完弹出画中画")
+	_check(not dialogue.is_showing(), "回忆：画中画开着时没有对白挡着")
+	_check((view.get_node("Root/Inset") as TextureRect).texture == inset_tex, "回忆：画中画显示的是盖子")
+	_check(not StoryFlagManager.has_flag(&"courtyard_03.box_fragment_taken"), "回忆：只看画中画还没收下")
+	view.request_collect()
+	_check(await _until(func() -> bool: return dialogue.is_showing(), 300), "回忆：收下后有一句")
+	_check(StoryFlagManager.has_flag(&"courtyard_03.box_fragment_taken"), "回忆：再按一下收下第三块碎片")
 	_check(MemoryManager.get_current_stage(TRUNK) == 2, "回忆：梦奁【箱子碎片】推进到第三块")
+	_check(not view.is_open(), "回忆：收下后画中画收起")
+	await _pump_dialogue(dialogue)
+	_check(not dialogue.is_showing(), "回忆：说明放完")
 	director._grant_box_fragment()
 	await _wait_frames(2)
 	_check(MemoryManager.get_current_stage(TRUNK) == 2 and not dialogue.is_showing(), "回忆：不会重复推进")
@@ -105,6 +142,8 @@ func _test_c03_escape() -> void:
 	_check(is_equal_approx((level.get_node("Lanterns/LanternOne/Art") as Node2D).position.x,
 		director.LANTERN_SETTLED_SHIFT_X), "回忆之后灯笼挪开，给墙下箱子腾地方")
 	_check(box_spot.monitorable, "回忆之后墙下箱子可以交互")
+	_check(level.get_node("Props/WestWall/BoxSkeleton").visible
+		and not level.get_node("Props/WestWall/BoxAssembled").visible, "拼之前墙下只有底座 + 后板")
 
 	# --- 拼箱子 ---
 	p.global_position = Vector2(6950.0, 559.0)
@@ -116,7 +155,8 @@ func _test_c03_escape() -> void:
 	box_ui.get_puzzle().auto_solve()
 	_check(await _until(func() -> bool: return not box_ui.is_open(), 900), "拼完界面收起")
 	_check(StoryFlagManager.has_flag(director.FLAG_BOX_ASSEMBLED), "拼好记 Flag")
-	_check(level.get_node("Props/WestWall/BoxAssembled").visible, "墙下出现拼好的箱子")
+	_check(level.get_node("Props/WestWall/BoxAssembled").visible
+		and not level.get_node("Props/WestWall/BoxSkeleton").visible, "墙下底座 + 后板换成拼好的箱子")
 
 	# --- 站上去 → 记忆 → 撑不上去 → 家丁的脸 → 昏倒进游廊 ---
 	memory.hold_seconds = 0.2
@@ -153,7 +193,8 @@ func _test_c03_reload_after_wall() -> void:
 	var level = (load(C03) as PackedScene).instantiate()
 	add_child(level)
 	await _wait_frames(4)
-	_check(level.get_node("Props/WestWall/BoxAssembled").visible, "读档：墙下箱子保持拼好")
+	_check(level.get_node("Props/WestWall/BoxAssembled").visible
+		and not level.get_node("Props/WestWall/BoxSkeleton").visible, "读档：墙下箱子保持拼好")
 	_check(not level.get_node("Props/WestWall/BoxSpot").monitorable, "读档：演完后箱子不能再交互")
 	_check(not level.get_node("Props/WestWall/HideSpot").visible, "旧版躲藏暗处不显示")
 	level.queue_free()

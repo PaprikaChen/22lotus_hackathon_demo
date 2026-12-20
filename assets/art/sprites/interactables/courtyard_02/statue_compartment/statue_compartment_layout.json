@@ -1,0 +1,72 @@
+{
+  "source": "第2次循环（主屋）.psd",
+  "canvas": [
+    2047,
+    1080
+  ],
+  "texture_scale": 1.0,
+  "coordinate_system": "Top-left of the original PSD canvas, in unscaled pixels. Stack index increases from bottom to top.",
+  "note": "courtyard_02 石像暗格画中画：点眉心机关 → 下巴机关向下滑走、消失 → 露出暗格里的纸卷 → 点纸卷衔接药圃笔记。按非透明像素裁切，未缩放。未导出：背景（灰底占位）、图层 29（关卡画面占位）、图层 2（50% 黑幕，由画中画场景的 Backdrop 实现）、画中画操作（标注）。",
+  "entries": [
+    {
+      "file": "res://assets/art/sprites/interactables/courtyard_02/statue_compartment/statue_inset.png",
+      "psd_layer": "石像",
+      "stack_index": 3,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        483,
+        118
+      ],
+      "size": [
+        1090,
+        830
+      ],
+      "center": [
+        1028.0,
+        533.0
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/courtyard_02/statue_compartment/brow_button.png",
+      "psd_layer": "眉心机关",
+      "stack_index": 4,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1007,
+        351
+      ],
+      "size": [
+        33,
+        35
+      ],
+      "center": [
+        1023.5,
+        368.5
+      ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/courtyard_02/statue_compartment/chin_cover.png",
+      "psd_layer": "下巴机关",
+      "stack_index": 5,
+      "source_visible": true,
+      "psd_opacity": 1.0,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        934,
+        704
+      ],
+      "size": [
+        179,
+        145
+      ],
+      "center": [
+        1023.5,
+        776.5
+      ]
+    }
+  ]
+}

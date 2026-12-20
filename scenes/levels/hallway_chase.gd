@@ -102,6 +102,11 @@ const LOTUS_SHIFT_X: float = 15.0
 const LOTUS_LAST_RAISE: float = 15.0
 ## 地面碰撞带的下缘（世界 y），在画面下缘之外。
 const GROUND_BOTTOM_Y: float = 760.0
+## 家丁死后花没了，裂缝成了空坑（V 形，人会卡在里面跳不出来）：脚底比裂缝左沿低过这么多
+## 就算掉进去，黑屏放回裂缝右侧（2026-12-20 用户要求）。正常走过裂缝脚底最多低几像素。
+const CRACK_PIT_DEPTH: float = 13.0
+## 掉进裂缝后放回的位置：右壁最高点再往右这么多。
+const CRACK_RESPAWN_INSET: float = 45.0
 ## 开神之力后匾额、家丁在多少秒内渐渐慢下来（不是一下子定住），线稿世界
 ## 同步淡入。用户要求“一秒以内逐步放慢直到停止”（2026-12-15），终调归用户。
 const DREAMGAP_RAMP_SECONDS: float = 0.6
@@ -229,6 +234,7 @@ var _hit_left: float = 0.0
 ## 受击拉远的进度 0..1（家丁真正落水 / 被砸中才开始）；_base_zoom 是不含拉远的追逐倍率。
 var _hit_reveal: float = 0.0
 var _base_zoom: float = 1.0
+var _return_zoom: float = 0.0
 var _hurt_cry := AudioStreamPlayer.new()
 var _chase_audio := ChaseAudio.new()
 var _rope_warning: bool = false
@@ -247,6 +253,8 @@ var _hurt_scene_active: bool = false
 var _mother_shadow := MotherShadowScript.new()
 var _candle := CandleScript.new()
 var _lantern_flicker := LanternFlickerScript.new()
+var _crack_pit := Area2D.new()
+var _crack_respawn := Vector2.ZERO
 var _kill_actor: AnimatedSprite2D
 var _paused_before_kill: bool = false
 ## 最近一次计数的命中来自哪个陷阱：击毙那一下是匾额时走匾额击杀演出。
@@ -298,6 +306,7 @@ var _length: float = 0.0
 @onready var _exit: Area2D = $ToCourtyard04
 @onready var _window_visual: Polygon2D = $WindowTrigger/Visual
 @onready var _precepts_scroll: Node2D = $Background/Art/FrontText
+@onready var _precepts_pillar: Sprite2D = $Background/Art/Front/FrontPillar
 @onready var _return_lantern: Sprite2D = $Background/Art/Lanterns/Lantern07
 @onready var _energy_panel: DreamGapMeter = $UI/EnergyPanel
 @onready var _energy_panel_y: float = _energy_panel.position.y
@@ -342,6 +351,7 @@ func _ready() -> void:
 	_mother_shadow.name = "MotherWallShadow"
 	far_wall.add_sibling(_mother_shadow)
 	_mother_shadow.setup($Player/PlayerVisual/Sprite, [near_wall, far_wall], get_floor_y_at)
+	_precepts_scroll.setup(_player)
 	_candle.attach_shadows(_mother_shadow, near_wall)
 	_plain_hit_sound = _make_hurt_cry()
 	_river_hit_sound = _make_hurt_cry(true)
@@ -350,6 +360,7 @@ func _ready() -> void:
 	_chase_audio.name = "ChaseAudio"
 	add_child(_chase_audio)
 	_flower_hazard.body_entered.connect(_on_flower_touched)
+	_build_crack_pit()
 	# 相机边界由布局给出（没有整幅背景图可推），再按新边界重算 limit。
 	_camera.world_bounds = Rect2(0.0, 0.0, _length, 648.0)
 	_camera.refresh_bounds()
@@ -374,6 +385,10 @@ func _process(delta: float) -> void:
 	if _phase == Phase.CHASE:
 		_chase_time += delta
 	_update_camera(delta)
+	# 去花窗和转身逃跑都会穿过断柱，靠近时让出丽娘和墙影。
+	var pillar_x: float = _precepts_pillar.to_global(_precepts_pillar.get_rect().get_center()).x
+	_precepts_pillar.self_modulate.a = lerpf(.28, 1.0,
+			smoothstep(115.0, 235.0, absf(_player.global_position.x - pillar_x)))
 	_update_pressure(delta)
 	_update_tutorial(delta)
 	_energy_panel.visible = not _dialogue.is_showing() or _dialogue.is_subtitle_active()
@@ -666,6 +681,12 @@ func _update_camera(delta: float) -> void:
 	else:
 		_hit_reveal = move_toward(_hit_reveal, 0.0, delta / HIT_ZOOM_OUT_SECONDS)
 	var z := _base_zoom
+	if _phase == Phase.TUTORIAL:
+		var pressure: float = _precepts_scroll.pressure
+		z *= 1.0 + .05 * pressure
+		_art.modulate = _art_tint.lerp(_art_tint * Color(.92, .92, .92), pressure)
+	elif _phase == Phase.CHASE and _chase_time < .26:
+		z += _return_zoom * (1.0 - smoothstep(0.0, .26, _chase_time))
 	if _hit_reveal > 0.0:
 		var far := clampf(minf(HIT_ZOOM, _zoom_to_frame_ghost()), HIT_ZOOM_MIN, HIT_ZOOM)
 		z = lerpf(_base_zoom, far, smoothstep(0.0, 1.0, _hit_reveal))
@@ -901,9 +922,20 @@ func _on_ghost_passed_safely(_ghost_node) -> void:
 	_show("匾额被你定住了——它跟着过来了！")
 
 
+func begin_precepts() -> void:
+	_precepts_scroll.look_around()
+
+
+func focus_on_precepts() -> void:
+	_precepts_scroll.focus_on_precepts()
+	_candle.flutter()
+
+
 func _on_window_entered(body: Node2D) -> void:
 	if not (body is Player) or _phase != Phase.TUTORIAL or _is_resetting:
 		return
+	_precepts_scroll.reset_pose()
+	_art.modulate = _art_tint
 	_chase_audio.hush()
 	window_reached.emit()
 
@@ -923,7 +955,8 @@ func _start_chase(transformed: bool = false) -> void:
 	_player.velocity = Vector2.ZERO
 	_player.face(-1)
 	_phase = Phase.CHASE
-	_precepts_scroll.reverse = true
+	_precepts_scroll.start_escape(transformed)
+	_return_zoom = .42 if transformed else 0.0
 	# 遇到家丁之后整幅画面从胭脂雾渐变成青绿梦境，之后不再变回（2026-12-18 用户定）。
 	if _sky.get_mood() != _sky.MOOD_DREAD:
 		_sky.set_mood(_sky.MOOD_DREAD)
@@ -957,6 +990,63 @@ func _on_flower_touched(body: Node2D) -> void:
 		return
 	_shake.shake(6.0, 0.2)
 	_begin_reset(Restart.SPAWN, true)
+
+
+## 裂缝里脚底低于左沿 CRACK_PIT_DEPTH 的那一块（左壁、右壁贴地面轮廓，底到 GROUND_BOTTOM_Y）。
+func _build_crack_pit() -> void:
+	var left: PackedVector2Array = Route.GROUND_SEGMENTS[0]
+	var right: PackedVector2Array = Route.GROUND_SEGMENTS[1]
+	var lip: Vector2 = left[left.size() - 1]
+	var top := lip.y + CRACK_PIT_DEPTH
+	# 右壁从坑底往上取到 top 那条线（最后一段插值），再往上走到右壁顶（不再升高为止）。
+	var wall := PackedVector2Array([right[0]])
+	var i := 1
+	while i < right.size() and right[i].y >= top:
+		wall.append(right[i])
+		i += 1
+	if i < right.size():
+		var prev: Vector2 = right[i - 1]
+		wall.append(prev.lerp(right[i], (prev.y - top) / maxf(prev.y - right[i].y, 0.001)))
+	var crest: Vector2 = right[mini(i, right.size() - 1)]
+	while i + 1 < right.size() and right[i + 1].y <= crest.y:
+		i += 1
+		crest = right[i]
+	var poly := PackedVector2Array([Vector2(lip.x, top)])
+	for j in range(wall.size() - 1, -1, -1):
+		poly.append(wall[j])
+	poly.append(Vector2(right[0].x, GROUND_BOTTOM_Y))
+	poly.append(Vector2(lip.x, GROUND_BOTTOM_Y))
+	var shape := CollisionPolygon2D.new()
+	shape.polygon = poly
+	_crack_pit.name = "CrackPit"
+	_crack_pit.collision_layer = 0
+	_crack_pit.monitorable = false
+	_crack_pit.add_child(shape)
+	add_child(_crack_pit)
+	_crack_pit.body_entered.connect(_on_crack_pit_entered)
+	_crack_respawn = _stand_point(crest.x + CRACK_RESPAWN_INSET)
+
+
+## 只在家丁死后管：之前碰花先失败（_on_flower_touched）。
+func _on_crack_pit_entered(body: Node2D) -> void:
+	if body != _player or _phase != Phase.GHOST_DEAD or _is_resetting:
+		return
+	_respawn_from_crack()
+
+
+## 家丁死后不能走全复位（会把陷阱、阶段都还原）：只黑屏挪回裂缝右侧。
+func _respawn_from_crack() -> void:
+	_is_resetting = true
+	_player.lock_input(LOCK_SOURCE)
+	_player.velocity = Vector2.ZERO
+	if _fade != null:
+		await _fade.fade_out(FADE_OUT_SECONDS)
+	_player.global_position = _crack_respawn
+	_player.velocity = Vector2.ZERO
+	if _fade != null:
+		await _fade.fade_in(FADE_IN_SECONDS)
+	_player.unlock_input(LOCK_SOURCE)
+	_is_resetting = false
 
 
 func _on_player_caught(_caught_player: Player) -> void:
@@ -1543,7 +1633,10 @@ func _reset_run_state(restart_position: Vector2) -> void:
 	_player.unlock_input(VICTORY_LOCK)
 	_restore_traps()
 	_phase = Phase.TUTORIAL
-	_precepts_scroll.reverse = false
+	_precepts_scroll.reset_pose()
+	_return_zoom = 0.0
+	_precepts_pillar.self_modulate.a = 1.0
+	_art.modulate = _art_tint
 	_lantern_flicker.set_active(false, true)
 	_flower.restore()
 	_lantern_dark = false

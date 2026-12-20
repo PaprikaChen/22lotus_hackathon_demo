@@ -14,6 +14,8 @@ signal level_completed
 
 const PAUSE_MENU_SCENE: PackedScene = preload("res://scenes/ui/pause_menu.tscn")
 const CONTROL_HINT_SCENE: PackedScene = preload("res://scenes/ui/control_hint.tscn")
+const MEMORY_BOX_SCENE: PackedScene = preload("res://scenes/ui/memory_box_ui.tscn")
+const MEMORY_TOAST_SCENE: PackedScene = preload("res://scenes/ui/memory_toast.tscn")
 
 ## Stable id for save/progress purposes. Persisted ids must never be renamed.
 @export var level_id: StringName = &""
@@ -52,6 +54,7 @@ func _ready() -> void:
 	_place_player()
 	_install_pause_menu()
 	_install_control_hint()
+	_install_memory_ui()
 	on_level_started()
 	level_started.emit()
 
@@ -146,3 +149,15 @@ func _install_control_hint() -> void:
 		push_error("LevelBase: 无法实例化操作提示。")
 		return
 	add_child(_control_hint)
+
+
+## 与暂停菜单共用关卡生命周期。已有界面的测试房保留自己的实例。
+func _install_memory_ui() -> void:
+	if get_tree().current_scene != self or _player == null:
+		return
+	if not has_node("MemoryBoxUI"):
+		var memory_box := MEMORY_BOX_SCENE.instantiate()
+		memory_box.set_player(_player)
+		add_child(memory_box)
+	if not has_node("MemoryToast"):
+		add_child(MEMORY_TOAST_SCENE.instantiate())

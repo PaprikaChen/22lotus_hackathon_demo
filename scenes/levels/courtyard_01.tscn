@@ -1,4 +1,4 @@
-[gd_scene load_steps=60 format=3 uid="uid://cqd0o6acg8kw0"]
+[gd_scene load_steps=65 format=3 uid="uid://cqd0o6acg8kw0"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -17,14 +17,6 @@
 [ext_resource type="Script" uid="uid://cmt7i5cs3otw0" path="res://scripts/components/backtrack_trap.gd" id="19"]
 [ext_resource type="Texture2D" uid="uid://drv5kt8dbdcsy" path="res://assets/art/backgrounds/middle/courtyard_01_middle_noanim.png" id="20"]
 [ext_resource type="Texture2D" uid="uid://dqtayda4rhkyw" path="res://assets/art/backgrounds/middle/courtyard_01_locked_overlay.png" id="20_before"]
-[ext_resource type="Texture2D" uid="uid://ceh0jts0dswxe" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_01.png" id="front_01"]
-[ext_resource type="Texture2D" uid="uid://5ohe4ta0do2f" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_02.png" id="front_02"]
-[ext_resource type="Texture2D" uid="uid://cdsi850jjhj0e" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_03.png" id="front_03"]
-[ext_resource type="Texture2D" uid="uid://8d2xs6xbm20f" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_04.png" id="front_04"]
-[ext_resource type="Texture2D" uid="uid://hfcbxehg3hw8" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_05.png" id="front_05"]
-[ext_resource type="Texture2D" uid="uid://ch34my2yolcws" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_06.png" id="front_06"]
-[ext_resource type="Texture2D" uid="uid://5lc1argl6j5r" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_07.png" id="front_07"]
-[ext_resource type="Texture2D" uid="uid://c3wto6502tgpk" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_08.png" id="front_08"]
 [ext_resource type="Texture2D" uid="uid://nen672ljdeqj" path="res://assets/art/sprites/interactables/courtyard_01/denglong1.png" id="22"]
 [ext_resource type="Texture2D" uid="uid://bbijla52ouqds" path="res://assets/art/sprites/interactables/courtyard_01/denglong2.png" id="23"]
 [ext_resource type="Script" uid="uid://hcfqhpnlyqeg" path="res://scripts/components/floating_visual.gd" id="24"]
@@ -36,29 +28,35 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="30"]
 [ext_resource type="AudioStream" uid="uid://dckkp5pwx3utc" path="res://assets/audio/sfx/1拔草.mp3" id="31"]
 [ext_resource type="AudioStream" uid="uid://bso8xkrl5kvib" path="res://assets/audio/sfx/16木马摇一摇.mp3" id="32"]
-[ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
-[ext_resource type="AudioStream" uid="uid://nkhkugrexw7o" path="res://assets/audio/music/05courtyard_01.mp3" id="bgm_stream"]
-[ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="wall_interactable"]
-[ext_resource type="Script" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
-
-[ext_resource type="Texture2D" uid="uid://b7gft0rpty7b5" path="res://assets/art/sprites/ambient/courtyard_01/far_cloud_right.png" id="amb_far_cloud_right"]
+[ext_resource type="Texture2D" uid="uid://dye0h73jnjmmk" path="res://assets/art/sprites/ambient/courtyard_01/begonia_branches_rock.png" id="amb_begonia_branches_rock"]
+[ext_resource type="Texture2D" uid="uid://c63ifko5fuiu7" path="res://assets/art/sprites/ambient/courtyard_01/censer_smoke.png" id="amb_censer_smoke"]
 [ext_resource type="Texture2D" uid="uid://x63n2esgb7a6" path="res://assets/art/sprites/ambient/courtyard_01/far_cloud_left.png" id="amb_far_cloud_left"]
+[ext_resource type="Texture2D" uid="uid://b7gft0rpty7b5" path="res://assets/art/sprites/ambient/courtyard_01/far_cloud_right.png" id="amb_far_cloud_right"]
 [ext_resource type="Texture2D" uid="uid://cl4sc53qcygvy" path="res://assets/art/sprites/ambient/courtyard_01/far_mountains_over_cloud_left.png" id="amb_far_mountains_over_cloud_left"]
-[ext_resource type="Texture2D" uid="uid://ckl4njacb77vg" path="res://assets/art/sprites/ambient/courtyard_01/willow.png" id="amb_willow"]
 [ext_resource type="Texture2D" uid="uid://cv8iq77s38i6h" path="res://assets/art/sprites/ambient/courtyard_01/plants_over_willow.png" id="amb_plants_over_willow"]
 [ext_resource type="Texture2D" uid="uid://cyb825xfe0vrj" path="res://assets/art/sprites/ambient/courtyard_01/smoke_behind_rock.png" id="amb_smoke_behind_rock"]
 [ext_resource type="Texture2D" uid="uid://bkvo5ds023dlf" path="res://assets/art/sprites/ambient/courtyard_01/smoke_behind_tree.png" id="amb_smoke_behind_tree"]
-[ext_resource type="Texture2D" uid="uid://dye0h73jnjmmk" path="res://assets/art/sprites/ambient/courtyard_01/begonia_branches_rock.png" id="amb_begonia_branches_rock"]
-[ext_resource type="Texture2D" uid="uid://cds7gm8ngudgf" path="res://assets/art/sprites/ambient/courtyard_01/tree_ribbons.png" id="amb_tree_ribbons"]
-[ext_resource type="Texture2D" uid="uid://1n6q3o5u8ccg" path="res://assets/art/sprites/ambient/courtyard_01/spring_banner_right.png" id="amb_spring_banner_right"]
 [ext_resource type="Texture2D" uid="uid://m2uqptbfodm3" path="res://assets/art/sprites/ambient/courtyard_01/spring_banner_left.png" id="amb_spring_banner_left"]
-[ext_resource type="Texture2D" uid="uid://c63ifko5fuiu7" path="res://assets/art/sprites/ambient/courtyard_01/censer_smoke.png" id="amb_censer_smoke"]
+[ext_resource type="Texture2D" uid="uid://1n6q3o5u8ccg" path="res://assets/art/sprites/ambient/courtyard_01/spring_banner_right.png" id="amb_spring_banner_right"]
+[ext_resource type="Texture2D" uid="uid://cds7gm8ngudgf" path="res://assets/art/sprites/ambient/courtyard_01/tree_ribbons.png" id="amb_tree_ribbons"]
+[ext_resource type="Texture2D" uid="uid://ckl4njacb77vg" path="res://assets/art/sprites/ambient/courtyard_01/willow.png" id="amb_willow"]
+[ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
+[ext_resource type="AudioStream" uid="uid://nkhkugrexw7o" path="res://assets/audio/music/05courtyard_01.mp3" id="bgm_stream"]
+[ext_resource type="Script" uid="uid://bqjlfbhnuycmc" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
+[ext_resource type="PackedScene" path="res://scenes/components/box_fragment_pickup.tscn" id="fragment_pickup"]
+[ext_resource type="Texture2D" uid="uid://ceh0jts0dswxe" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_01.png" id="front_01"]
+[ext_resource type="Texture2D" uid="uid://5ohe4ta0do2f" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_02.png" id="front_02"]
+[ext_resource type="Texture2D" uid="uid://cdsi850jjhj0e" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_03.png" id="front_03"]
+[ext_resource type="Texture2D" uid="uid://8d2xs6xbm20f" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_04.png" id="front_04"]
+[ext_resource type="Texture2D" uid="uid://hfcbxehg3hw8" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_05.png" id="front_05"]
+[ext_resource type="Texture2D" uid="uid://ch34my2yolcws" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_06.png" id="front_06"]
+[ext_resource type="Texture2D" uid="uid://5lc1argl6j5r" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_07.png" id="front_07"]
+[ext_resource type="Texture2D" uid="uid://c3wto6502tgpk" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_08.png" id="front_08"]
+[ext_resource type="Texture2D" uid="uid://bx8g1cgh636fd" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_02.png" id="inset_02"]
 [ext_resource type="Script" uid="uid://bydesrlbwdvi" path="res://scripts/components/strip_animation.gd" id="strip_anim"]
-[sub_resource type="RectangleShape2D" id="CatTriggerShape"]
-size = Vector2(80, 260)
-
-[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
-size = Vector2(180, 34)
+[ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="wall_interactable"]
+[ext_resource type="Texture2D" uid="uid://bvvvpf3wbhiku" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_01.png" id="wall_wood_01"]
+[ext_resource type="Texture2D" uid="uid://b5twydvu04n77" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_02.png" id="wall_wood_02"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(9884, 200)
@@ -74,6 +72,12 @@ radius = 51.0392
 
 [sub_resource type="RectangleShape2D" id="ExitShape"]
 size = Vector2(96, 200)
+
+[sub_resource type="RectangleShape2D" id="CatTriggerShape"]
+size = Vector2(80, 260)
+
+[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
+size = Vector2(180, 34)
 
 [node name="Courtyard01" type="Node2D"]
 script = ExtResource("1")
@@ -97,7 +101,7 @@ centered = false
 script = ExtResource("13")
 
 [node name="FarCloudRight" type="Sprite2D" parent="Background/BackParallax"]
-position = Vector2(7759.2, 0.0)
+position = Vector2(7759.2, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_far_cloud_right")
 centered = false
@@ -141,7 +145,7 @@ script = ExtResource("13")
 z_index = -1
 
 [node name="Willow" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(3710.4, 0.0)
+position = Vector2(3710.4, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_willow")
 centered = false
@@ -150,13 +154,13 @@ script = ExtResource("strip_anim")
 fps = 1
 
 [node name="PlantsOverWillow" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(3710.4, 0.0)
+position = Vector2(3710.4, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_plants_over_willow")
 centered = false
 
 [node name="SmokeBehindRock" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(4441.8, 0.0)
+position = Vector2(4441.8, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_smoke_behind_rock")
 centered = false
@@ -166,7 +170,7 @@ fps = 0.75
 ping_pong = true
 
 [node name="SmokeBehindTree" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(4950.0, 0.0)
+position = Vector2(4950, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_smoke_behind_tree")
 centered = false
@@ -176,7 +180,7 @@ fps = 0.75
 ping_pong = true
 
 [node name="BegoniaBranchesRock" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(4582.8, 0.0)
+position = Vector2(4582.8, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_begonia_branches_rock")
 centered = false
@@ -191,6 +195,26 @@ script = ExtResource("strip_anim")
 fps = 1
 ping_pong = true
 
+[node name="SpringBannerRight" type="Sprite2D" parent="Background/MiddleAmbient"]
+position = Vector2(3465, 203.4)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("amb_spring_banner_right")
+centered = false
+hframes = 3
+script = ExtResource("strip_anim")
+fps = 1.25
+ping_pong = true
+
+[node name="SpringBannerLeft" type="Sprite2D" parent="Background/MiddleAmbient"]
+position = Vector2(2484, 208.2)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("amb_spring_banner_left")
+centered = false
+hframes = 3
+script = ExtResource("strip_anim")
+fps = 1.25
+ping_pong = true
+
 [node name="FrontParallax" type="Parallax2D" parent="Background"]
 z_index = 1
 scroll_scale = Vector2(1.005, 1)
@@ -202,7 +226,7 @@ texture = ExtResource("front_01")
 centered = false
 
 [node name="Front02" type="Sprite2D" parent="Background/FrontParallax"]
-position = Vector2(1380.6, 405.0)
+position = Vector2(1380.6, 405)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("front_02")
 centered = false
@@ -220,48 +244,28 @@ texture = ExtResource("front_04")
 centered = false
 
 [node name="Front05" type="Sprite2D" parent="Background/FrontParallax"]
-position = Vector2(4038.0, 444.6)
+position = Vector2(4038, 444.6)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("front_05")
 centered = false
 
 [node name="Front06" type="Sprite2D" parent="Background/FrontParallax"]
-position = Vector2(5814.0, 455.4)
+position = Vector2(5814, 455.4)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("front_06")
 centered = false
 
 [node name="Front07" type="Sprite2D" parent="Background/FrontParallax"]
-position = Vector2(7299.6, 231.0)
+position = Vector2(7299.6, 231)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("front_07")
 centered = false
 
 [node name="Front08" type="Sprite2D" parent="Background/FrontParallax"]
-position = Vector2(9123.0, 330.0)
+position = Vector2(9123, 330)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("front_08")
 centered = false
-
-[node name="SpringBannerRight" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(3465.0, 203.4)
-scale = Vector2(0.6, 0.6)
-texture = ExtResource("amb_spring_banner_right")
-centered = false
-hframes = 3
-script = ExtResource("strip_anim")
-fps = 1.25
-ping_pong = true
-
-[node name="SpringBannerLeft" type="Sprite2D" parent="Background/MiddleAmbient"]
-position = Vector2(2484.0, 208.2)
-scale = Vector2(0.6, 0.6)
-texture = ExtResource("amb_spring_banner_left")
-centered = false
-hframes = 3
-script = ExtResource("strip_anim")
-fps = 1.25
-ping_pong = true
 
 [node name="Ground" type="StaticBody2D" parent="."]
 
@@ -557,6 +561,11 @@ collision_layer = 0
 position = Vector2(0, -17)
 shape = SubResource("BoxBodyShape")
 
+[node name="BoxSkeleton" type="Sprite2D" parent="Props/WestWall"]
+position = Vector2(0, -69.5)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("wall_wood_01")
+
 [node name="BigFragment" type="Area2D" parent="Props/WestWall"]
 script = ExtResource("wall_interactable")
 prompt_text = "墙下的大木板"
@@ -568,18 +577,21 @@ position = Vector2(0, -110)
 position = Vector2(0, -30)
 shape = SubResource("InteractShape")
 
-[node name="Visual" type="Polygon2D" parent="Props/WestWall/BigFragment"]
-color = Color(0.5, 0.36, 0.22, 1)
-polygon = PackedVector2Array(-90, -34, 84, -30, 90, 0, -88, 0)
-
-[node name="Corner" type="Polygon2D" parent="Props/WestWall/BigFragment/Visual"]
-color = Color(0.72, 0.56, 0.28, 1)
-polygon = PackedVector2Array(-90, -34, -70, -34, -70, -16, -90, -16)
+[node name="Visual" type="Sprite2D" parent="Props/WestWall/BigFragment"]
+position = Vector2(0, -31.5)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("wall_wood_02")
 
 [node name="BoxCollapsed" type="Polygon2D" parent="Props/WestWall"]
 visible = false
 color = Color(0.42, 0.3, 0.19, 1)
 polygon = PackedVector2Array(-92, -8, -20, -22, -10, -4, 30, -18, 88, -10, 90, 0, -92, 0)
+
+[node name="FragmentPickup" parent="Props/WestWall" instance=ExtResource("fragment_pickup")]
+visible = false
+ground_texture = ExtResource("wall_wood_02")
+inset_texture = ExtResource("inset_02")
+prompt_text = "裂开的木板"
 
 [node name="WallSpot" type="Area2D" parent="Props/WestWall"]
 position = Vector2(130, 0)
@@ -623,8 +635,8 @@ script = ExtResource("13")
 
 [node name="GuardCaught" type="Node" parent="Cutscenes"]
 script = ExtResource("caught_script")
-player_path = NodePath("../../Player")
 fade_path = NodePath("../../ScreenFade")
+player_path = NodePath("../../Player")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0

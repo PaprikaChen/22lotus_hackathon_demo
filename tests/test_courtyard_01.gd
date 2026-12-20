@@ -68,10 +68,12 @@ func _run_self_test() -> void:
 # --- 工具 ----------------------------------------------------------------------
 
 func _load_level() -> Node:
-	# 这里测的是走路、相机、尾部陷阱和旋锁：先当野猫和西墙翻墙事件都已经过了
-	# （陷阱和锁都以翻墙事件为前置）。那两段自己的回归在 test_courtyard_01_wall。
+	# 这里测的是走路、相机、尾部陷阱和旋锁：先当野猫和西墙翻墙事件都已经过了、
+	# 墙下那块木板也收进了梦奁（陷阱和锁都以此为前置）。那两段自己的回归在 test_courtyard_01_wall。
 	StoryFlagManager.set_flag(&"courtyard_01.cat_encountered")
 	StoryFlagManager.set_flag(&"courtyard_01.wall_attempt_finished")
+	if not MemoryManager.has_memory(&"travel_trunk_fragment"):
+		MemoryManager.unlock_memory(&"travel_trunk_fragment")
 	var level = load(LEVEL_01).instantiate()
 	add_child(level)
 	await get_tree().physics_frame

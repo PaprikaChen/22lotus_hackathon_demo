@@ -158,7 +158,10 @@ var _skeleton: Skeleton2D = null
 var _bones: Dictionary = {} # name -> Bone2D
 var _rest_rot: Dictionary = {} # Bone2D -> float
 ## 出窗时先从窗内探出前手，后排手臂分批伸展，最后才让躯干越过窗沿。
+const WINDOW_SECONDS := 3.25
 var _window_progress: float = 1.0
+var _hat_rest: Vector2
+var _window_gaze: float = 0.0
 var _arm_meshes: Dictionary = {}
 var _body_meshes: Array[Polygon2D] = []
 var _arm_bones: Array = [] # [[Bone2D, ...] per arm]
@@ -204,6 +207,7 @@ func _process(delta: float) -> void:
 	if wtm != null and not Engine.is_editor_hint():
 		d = wtm.get_scaled_delta(delta)
 	_t += d
+	_window_gaze = maxf(0.0, _window_gaze - delta)
 	if _hurt_t >= 0.0:
 		_hurt_t += delta
 		if _hurt_release_at >= 0.0 and _hurt_t >= _hurt_release_at + hurt_release_seconds:
@@ -411,20 +415,31 @@ func get_skeleton() -> Skeleton2D:
 
 ## 由过场逐帧驱动。网格始终绑定原骨架，手掌先于肩背穿过窗洞。
 func set_window_progress(progress: float) -> void:
+	if _window_progress < 1.0 and progress >= 1.0:
+		_window_gaze = .8
 	_window_progress = clampf(progress, 0.0, 1.0)
-	var body := smoothstep(0.19, 0.49, _window_progress)
+	var body := smoothstep(.435, .60, _window_progress)
 	for mesh in _body_meshes:
-		mesh.modulate.a = body
+		mesh.modulate.a = smoothstep(.40, .52, _window_progress) if mesh.name == &"hat" else body
 	for i: int in _arm_meshes:
 		var arm: Polygon2D = _arm_meshes[i]
 		arm.modulate.a = smoothstep(0.0, 0.36, _window_reach(i))
 	_pose(_t)
+	_apply_eyes()
+
+
+## 同一拍从对话框、领口传到挤出窗子的躯干，停顿时仍走实时时钟。
+func window_pulse() -> float:
+	var phase: float = Time.get_ticks_msec() * .001 * TAU / 1.06
+	return pow(.5 + .5 * sin(phase), 3.0)
 
 
 func _window_reach(i: int) -> float:
-	# 前四只从窗心探出，其余的从上下两沿交错攀出。
-	var delay := 0.061 * (i - 6) if i >= 6 else 0.23 + 0.047 * (5 - i)
-	return smoothstep(delay, delay + 0.26, _window_progress)
+	# 6 号先摸窗沿，再两只撑住，最后七只在半秒内交错涌出。
+	const START := [1.79, 1.68, 1.57, 1.73, 1.62, 1.50, .35, .95, 1.20, 1.45]
+	var seconds: float = _window_progress * WINDOW_SECONDS
+	var duration: float = .60 if i == 6 else (.32 if i == 7 or i == 8 else .30)
+	return smoothstep(START[i], START[i] + duration, seconds)
 
 
 func _pose(t: float) -> float:
@@ -449,9 +464,14 @@ func _pose(t: float) -> float:
 	(_bones[&"trunk_2"] as Bone2D).rotation -= deg_to_rad(16.0) * load_shoulders
 	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(22.0) * load_shoulders
 	(_bones[&"trunk_3"] as Bone2D).rotation += deg_to_rad(11.0) * plaque_notice
-	_rot(&"hat", deg_to_rad(8.0) * plaque_notice - deg_to_rad(7.0) * load_shoulders)
+	var landing: float = smoothstep(.877, 1.0, _window_progress)
+	var lift: float = sin(PI * landing) * (1.0 - landing)
+	var hat: Bone2D = _bones[&"hat"]
+	hat.position = _hat_rest + Vector2(17.0, -84.0) * lift
+	_rot(&"hat", deg_to_rad(8.0) * plaque_notice - deg_to_rad(7.0) * load_shoulders + .21 * lift)
 	# 肩背卡在窗沿时先蜷缩，挤出以后才挺直。
-	var squeeze := sin(PI * smoothstep(0.25, 0.88, _window_progress)) if _window_progress < 1.0 else 0.0
+	var squeeze := sin(PI * smoothstep(.43, .88, _window_progress)) if _window_progress < .88 else 0.0
+	var pulse: float = window_pulse() if squeeze > 0.0 else 0.0
 	(_bones[&"trunk_1"] as Bone2D).rotation -= 0.24 * squeeze
 	(_bones[&"trunk_2"] as Bone2D).rotation += 0.36 * squeeze
 	# 手臂：波从肩往手腕传，各条错开。
@@ -521,7 +541,7 @@ func _pose(t: float) -> float:
 		var lw := TAU / (lump_period * (1.0 + 0.2 * sin(float(i) * 7.31)))
 		var k2 := 1.0 + lump_amount * sin(lw * t + float(i) * GOLDEN_ANGLE)
 		k2 += hurt_lump_swell * hurt * (0.6 + 0.4 * sin(ht * 13.0 + float(i) * 2.1))
-		k2 += squeeze * (0.18 + 0.16 * sin(_window_progress * 29.0 - float(i) * 1.7))
+		k2 += squeeze * (.12 + .15 * pulse + .14 * sin(_window_progress * 29.0 - float(i) * 1.7))
 		_lump_bones[i].scale = Vector2(k2, k2)
 	if _rig != null:
 		# 整体抖（PSD 像素，跟着缩放）+ 挨打一下泛红，之后慢慢褪。
@@ -579,7 +599,7 @@ func _build() -> void:
 	var t2 := _bone(&"trunk_2", t1, _v(joints[1]), _v(joints[0]))
 	var t3 := _bone(&"trunk_3", t2, _v(joints[2]), _v(joints[1]))
 	_bone(&"head_top", t3, _v(trunk.top), _v(joints[2]))
-	_bone(&"hat", t3, _v(trunk.hat), _v(joints[2]))
+	_hat_rest = _bone(&"hat", t3, _v(trunk.hat), _v(joints[2])).position
 	var lumps: Array = rig.lumps
 	for i in lumps.size():
 		var p := _v(lumps[i].pos)
@@ -920,6 +940,12 @@ func _reset_reach_marks() -> void:
 ## 时刻 t 两组眼睛的帧：0 = 睁，1 = 半睁，2 = 闭；[眼睛1, 眼睛2]。
 ## 闭眼先过 eye_close_half_seconds 秒的半睁（慢），睁眼过 eye_open_half_seconds 秒（快）。
 func eye_states_at(t: float) -> Array[int]:
+	if _window_progress < 1.0:
+		var p: float = _window_progress
+		return [2 if p < .895 else (1 if p < .922 else 0),
+				2 if p < .95 else (1 if p < .976 else 0)]
+	if _window_gaze > 0.0:
+		return [0, 0]
 	if plaque_notice > 0.35 and crush < 0.1:
 		return [0, 0]
 	var hurt := get_hurt_amount()

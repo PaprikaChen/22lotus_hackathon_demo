@@ -72,13 +72,15 @@ func _run_self_test() -> void:
 		attached = attached and expected.distance_to(root_bone.global_position) < 0.5
 	_check(attached, "手臂根部连着躯干骨")
 
-	# 一涌一停：采样一个周期里每帧的位移，最快的远大于最慢的。
+	# 等长的两个采样窗口，常速恰好走满一周期。固定步长避免帧率改变取样相位。
+	const STEPS := 90
+	var step: float = boss.crawl_period / STEPS
 	var speeds: Array[float] = []
 	var last_x := boss.position.x
 	var start_x := last_x
 	var t0: float = boss._t
-	for f in 90:
-		await get_tree().process_frame
+	for f in STEPS:
+		boss._process(step)
 		speeds.append(last_x - boss.position.x)
 		last_x = boss.position.x
 	var elapsed: float = boss._t - t0
@@ -88,9 +90,9 @@ func _run_self_test() -> void:
 
 	var normal_dist := start_x - boss.position.x
 	WorldTimeManager.request_slow_time()
-	await _wait_frames(30)
 	var slow_start := boss.position.x
-	await _wait_frames(90)
+	for f in STEPS:
+		boss._process(step)
 	var slow_dist := slow_start - boss.position.x
 	WorldTimeManager.reset_state()
 	_check(slow_dist < normal_dist * 0.6, "神之力下爬得慢（%.0f vs %.0f）" % [slow_dist, normal_dist])

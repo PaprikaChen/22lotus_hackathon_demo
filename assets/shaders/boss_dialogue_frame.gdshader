@@ -80,7 +80,8 @@ void fragment() {
 	vec2 size = vec2(textureSize(shape_sdf, 0));
 	vec2 p = UV * size;
 	float t = TIME;
-	float wild = agitation;
+	float extra = max(agitation - 1.0, 0.0);
+	float wild = min(agitation, 1.0) + extra * 0.32;
 	// 轮廓整体像一层活皮在下面拱：低频扭曲，两轴各走各的。
 	vec2 flow = vec2(fbm(p * 0.016 + vec2(t * 0.23, -t * 0.11)),
 		fbm(p * 0.016 + vec2(5.2 - t * 0.17, 1.3 + t * 0.2))) - 0.5;
@@ -88,10 +89,11 @@ void fragment() {
 	float d = base_distance(q, size);
 	// 不齐的呼吸：两拍叠在一起，偶尔一大口。
 	float breathe = 0.55 * sin(t * 1.9) + 0.3 * sin(t * 3.1 + 1.3) + 0.45 * pow(max(sin(t * 0.7 + 0.4), 0.0), 6.0);
-	d -= (1.5 + 2.2 * breathe) * wild;
+	d -= (1.5 + 2.2 * breathe) * wild + extra * 7.0;
 	// 瘤也跟着皮下的扭曲走，不是一颗颗正圆。
 	float swell = smin(lumps(q, size, 34.0, 0.9, 30.0, 0.0), lumps(q, size, 19.0, 1.6, 18.0, 41.0), 6.0);
-	d = smin(d, swell + (1.0 - wild) * 40.0, 9.0);
+	// 强脉动只鼓起轮廓，避免把远离框边、半径为零的格子也扩成墨点。
+	d = smin(d, swell + max(1.0 - agitation, 0.0) * 40.0 - extra * 4.0, 9.0);
 	// 乱：表皮上细碎的毛刺，比扭曲快得多。
 	d += (fbm(p * 0.11 + vec2(t * 0.9, t * 0.6)) - 0.5) * 5.0 * wild;
 	// 开框：从里往外涌出来。

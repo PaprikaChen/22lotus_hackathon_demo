@@ -4,7 +4,8 @@ extends StoryDirector
 ## 负责三个调查点触发的丽娘对白，并在关卡状态恢复完成后自动存档。
 ##
 ## 回程墙下（香炉回忆之后，再次经过灯谜那段墙，x≈6950；和 c01 西墙是同一面墙）：
-##   1. 三块箱子碎片（c01 西墙、c02 路上、香炉回忆）在墙下拼成一只箱子，拼好即存档
+##   1. 墙下固定着箱子的底座 + 后板（`BoxSkeleton`，从进关起就看得见）；三块箱子碎片
+##      （c01 西墙、c02 路上、香炉回忆）补上左右侧板和盖子，拼成一只箱子，拼好即存档
 ##   2. 站上去 → 前半段记忆（母亲坐在墙头的背影）→「她……翻出去了？」
 ##   3. 扒住墙沿想撑上去，撑不上去（她没练过武功），滑回箱子上；**箱子完好**
 ##   4. 蹬墙的声响惊动墙外家丁：家丁的脸从墙头上方浮上来，「■■，找到你了。」
@@ -97,6 +98,10 @@ signal wall_attempt_completed ## 回程墙下演完、即将切到游廊（测�
 @onready var _right_gate_wall: StaticBody2D = get_node_or_null(right_gate_wall_path) as StaticBody2D
 @onready var _box_spot: Interactable = get_node_or_null(^"../Props/WestWall/BoxSpot") as Interactable
 @onready var _box_body: StaticBody2D = get_node_or_null(^"../Props/WestWall/BoxBody") as StaticBody2D
+## 底座 + 后板：固定在墙下，拼好之前一直看得见，提示“在这里拼箱子”。
+## 拼箱界面里桌上那副底座 + 后板就是它；三块碎片补上左右侧板和盖子。
+@onready var _box_skeleton_visual: CanvasItem = \
+	get_node_or_null(^"../Props/WestWall/BoxSkeleton") as CanvasItem
 @onready var _box_assembled_visual: Node2D = \
 	get_node_or_null(^"../Props/WestWall/BoxAssembled") as Node2D
 @onready var _box_collapsed_visual: CanvasItem = \
@@ -435,6 +440,8 @@ func _apply_wall_box() -> void:
 		return
 	if _box_body != null:
 		_box_body.collision_layer = 0
+	if _box_skeleton_visual != null:
+		_box_skeleton_visual.visible = not assembled
 	if _box_assembled_visual != null:
 		_box_assembled_visual.visible = assembled
 		_box_assembled_visual.rotation = 0.0

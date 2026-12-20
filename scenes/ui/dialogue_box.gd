@@ -69,6 +69,8 @@ const TREMBLE_EFFECT := preload("res://scripts/ui/text_tremble_effect.gd")
 @onready var _portrait: TextureRect = $Root/Portrait
 @onready var _speaker_label: Label = $Root/Panel/Margin/HBox/TextColumn/SpeakerLabel
 @onready var _text_label: Label = $Root/Panel/Margin/HBox/TextColumn/TextLabel
+@onready var _base_text_size_override: int = (
+	_text_label.get_theme_font_size(&"font_size") if _text_label.has_theme_font_size_override(&"font_size") else 0)
 @onready var _continue_hint: Label = $Root/Panel/ContinueHint
 ## 选项自成一列（挂在 HBox 下，不在正文列里）：放在正文侧边才有横向空间把
 ## 选项文字显示完整——塞在正文下面时那点高度会把选项挤掉。
@@ -147,7 +149,8 @@ func _process(delta: float) -> void:
 
 # --- Public API -----------------------------------------------------------------
 
-func show_subtitle(text: String, seconds: float) -> void:
+func show_subtitle(text: String, seconds: float, font_size: int = 0,
+		color: Color = Color.WHITE, tremble_pixels: float = 0.0) -> void:
 	if _panel.visible or seconds <= 0.0:
 		return
 	_subtitle_left = seconds
@@ -155,8 +158,13 @@ func show_subtitle(text: String, seconds: float) -> void:
 	_speaker_label.hide()
 	_portrait.hide()
 	_continue_hint.hide()
+	if font_size > 0:
+		_text_label.add_theme_font_size_override(&"font_size", font_size)
+	_text_label.add_theme_color_override(&"font_color", color)
 	_text_label.text = text
 	_set_dialogue_visible(true)
+	if tremble_pixels > 0.0:
+		tremble_current_line(tremble_pixels)
 
 
 func is_subtitle_active() -> bool:
@@ -167,6 +175,10 @@ func clear_subtitle() -> void:
 	if is_subtitle_active():
 		_subtitle_left = 0.0
 		_set_dialogue_visible(false)
+		if _base_text_size_override > 0:
+			_text_label.add_theme_font_size_override(&"font_size", _base_text_size_override)
+		else:
+			_text_label.remove_theme_font_size_override(&"font_size")
 		_continue_hint.show()
 
 
@@ -388,6 +400,11 @@ func is_boss_style() -> bool:
 	return _boss_style
 
 
+## 由当前说话人的演出控制墨团起伏。离开该对白后恢复默认强度。
+func set_boss_agitation(amount: float) -> void:
+	_boss_material.set_shader_parameter(&"agitation", clampf(amount, 0.0, 2.0))
+
+
 ## 在 _apply_presentation() 定好常规配色之后，按说话人改成黑底白字或复原。
 func _apply_boss_style(speaker: String) -> void:
 	var boss := _is_spoken_dialogue and boss_speakers.has(speaker)
@@ -421,6 +438,7 @@ func _set_boss_frame(boss: bool) -> void:
 	if boss == _boss_style:
 		return
 	_boss_style = boss
+	set_boss_agitation(1.0)
 	_boss_frame.visible = boss
 	if _boss_tween != null:
 		_boss_tween.kill()

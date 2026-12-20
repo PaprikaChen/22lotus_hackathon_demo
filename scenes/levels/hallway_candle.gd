@@ -27,6 +27,7 @@ var _shadows: Array[Sprite2D] = []
 var _wall: Sprite2D
 var _cast: ShaderMaterial = ShaderMaterial.new()
 var _clock: float = 0.0
+var _flutter_left: float = 0.0
 var _bounce: Vector2
 var _frame: AtlasTexture
 var _flame: Vector2 = Vector2.INF
@@ -126,6 +127,10 @@ static func flame_point(frame: AtlasTexture) -> Vector2:
 	return point - frame.region.size * 0.5
 
 
+func flutter() -> void:
+	_flutter_left = .48
+
+
 func _process(delta: float) -> void:
 	var frame: AtlasTexture = _source.sprite_frames.get_frame_texture(
 		_source.animation, _source.frame) as AtlasTexture
@@ -140,6 +145,11 @@ func _process(delta: float) -> void:
 	_clock = fmod(_clock + delta, TAU * 10.0)
 	var draft: float = sin(_clock * 4.3) * 0.55 + sin(_clock * 9.7) * 0.30 + sin(_clock * 19.1) * 0.15
 	var power: float = 1.0 + draft * 0.085 + sin(_clock * 14.7) * 0.024 if lit else 0.0
+	if _flutter_left > 0.0:
+		_flutter_left = maxf(0.0, _flutter_left - delta)
+		var t: float = 1.0 - _flutter_left / .48
+		draft += 1.25 * sin(t * TAU * 2.0) * sin(PI * t)
+		power *= 1.0 - .23 * sin(t * PI)
 	if lit:
 		var point: Vector2 = _flame
 		if _source.flip_h:

@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/components/box_fragment_pickup.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/fragment_inset_view.tscn" id="2"]
+
+[sub_resource type="CircleShape2D" id="PickupShape"]
+radius = 60.0
+
+[node name="BoxFragmentPickup" type="Area2D"]
+script = ExtResource("1")
+prompt_text = "地上的木板"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -40)
+shape = SubResource("PickupShape")
+
+[node name="Visual" type="Sprite2D" parent="."]
+
+[node name="EyeAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -120)
+
+[node name="InsetView" parent="." instance=ExtResource("2")]

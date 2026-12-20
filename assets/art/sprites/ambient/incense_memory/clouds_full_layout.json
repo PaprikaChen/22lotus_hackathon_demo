@@ -1,0 +1,155 @@
+{
+  "source_layout": "res://assets/art/backgrounds/incense_memory/incense_memory_map_layout.json",
+  "coordinate_system": "PSD canvas pixels (top-left origin), same as the map layout.",
+  "note": "补齐后的云：被画布切掉的边向外镜像延伸并柔化收边，四周留透明边。原图未改动。",
+  "entries": [
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/mid_cloud_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/mid_cloud.png",
+      "psd_layer": "中景-云雾（可运动",
+      "cut_edges": [
+        "left"
+      ],
+      "extended_px": {
+        "left": 520,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        -544,
+        460
+      ],
+      "size": [
+        1936,
+        572
+      ],
+      "psd_opacity": 0.6705882352941176
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_06_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/cloud_06.png",
+      "psd_layer": "6",
+      "cut_edges": [
+        "right",
+        "bottom"
+      ],
+      "extended_px": {
+        "left": 0,
+        "top": 0,
+        "right": 520,
+        "bottom": 274
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        650,
+        662
+      ],
+      "size": [
+        2838,
+        932
+      ],
+      "psd_opacity": 0.6705882352941176
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_04_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/cloud_04.png",
+      "psd_layer": "4",
+      "cut_edges": [
+        "left",
+        "top"
+      ],
+      "extended_px": {
+        "left": 502,
+        "top": 270,
+        "right": 0,
+        "bottom": 0
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        -526,
+        -294
+      ],
+      "size": [
+        1667,
+        918
+      ],
+      "psd_opacity": 0.4745098039215686
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_03_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/cloud_03.png",
+      "psd_layer": "3",
+      "cut_edges": [
+        "left",
+        "top"
+      ],
+      "extended_px": {
+        "left": 241,
+        "top": 154,
+        "right": 0,
+        "bottom": 0
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        -265,
+        -178
+      ],
+      "size": [
+        825,
+        546
+      ],
+      "psd_opacity": 0.6705882352941176
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_02_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/cloud_02.png",
+      "psd_layer": "2",
+      "cut_edges": [
+        "right",
+        "top"
+      ],
+      "extended_px": {
+        "left": 0,
+        "top": 210,
+        "right": 368,
+        "bottom": 0
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        2102,
+        -234
+      ],
+      "size": [
+        1234,
+        726
+      ],
+      "psd_opacity": 0.611764705882353
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_01_full.png",
+      "source": "res://assets/art/sprites/ambient/incense_memory/cloud_01.png",
+      "psd_layer": "云雾1",
+      "cut_edges": [
+        "left"
+      ],
+      "extended_px": {
+        "left": 303,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "padding_px": 24,
+      "canvas_pos": [
+        -327,
+        802
+      ],
+      "size": [
+        1025,
+        408
+      ],
+      "psd_opacity": 0.592156862745098
+    }
+  ]
+}

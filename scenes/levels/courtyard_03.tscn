@@ -1,4 +1,4 @@
-[gd_scene load_steps=41 format=3 uid="uid://bgypo4k2v8j21"]
+[gd_scene load_steps=42 format=3 uid="uid://bgypo4k2v8j21"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -29,16 +29,10 @@
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="27"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://bn5od5wy833a5" path="res://assets/audio/music/03courtyard_03.mp3" id="bgm_stream"]
-
-[ext_resource type="Script" path="res://scripts/ui/box_lego_ui.gd" id="box_assembly_script"]
-[ext_resource type="Script" path="res://scripts/narrative/mother_wall_memory_cutscene.gd" id="wall_memory_script"]
-[ext_resource type="Script" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
-
-[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
-size = Vector2(140, 100)
-
-[sub_resource type="RectangleShape2D" id="HideSpotShape"]
-size = Vector2(150, 300)
+[ext_resource type="Script" uid="uid://bvt0jjr2y5j7j" path="res://scripts/ui/box_lego_ui.gd" id="box_assembly_script"]
+[ext_resource type="Script" uid="uid://bqjlfbhnuycmc" path="res://scripts/narrative/guard_caught_cutscene.gd" id="caught_script"]
+[ext_resource type="Script" uid="uid://ctgk7va70jja7" path="res://scripts/narrative/mother_wall_memory_cutscene.gd" id="wall_memory_script"]
+[ext_resource type="Texture2D" uid="uid://bvvvpf3wbhiku" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_01.png" id="wall_wood_01"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(9820, 200)
@@ -57,6 +51,12 @@ radius = 56.0
 
 [sub_resource type="RectangleShape2D" id="ExitShape"]
 size = Vector2(96, 560)
+
+[sub_resource type="RectangleShape2D" id="BoxBodyShape"]
+size = Vector2(140, 100)
+
+[sub_resource type="RectangleShape2D" id="HideSpotShape"]
+size = Vector2(150, 300)
 
 [node name="Courtyard03" type="Node2D"]
 script = ExtResource("1")
@@ -298,6 +298,11 @@ collision_layer = 0
 position = Vector2(0, -50)
 shape = SubResource("BoxBodyShape")
 
+[node name="BoxSkeleton" type="Sprite2D" parent="Props/WestWall"]
+position = Vector2(0, -69.5)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("wall_wood_01")
+
 [node name="BoxAssembled" type="Polygon2D" parent="Props/WestWall"]
 visible = false
 position = Vector2(0, -50)
@@ -411,8 +416,8 @@ player_path = NodePath("../../Player")
 
 [node name="GuardCaught" type="Node" parent="Cutscenes"]
 script = ExtResource("caught_script")
-player_path = NodePath("../../Player")
 fade_path = NodePath("../../ScreenFade")
+player_path = NodePath("../../Player")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0
@@ -470,7 +475,6 @@ offset_top = 112.0
 offset_right = 300.0
 offset_bottom = 146.0
 grow_horizontal = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.94, 0.7, 0.9)
 text = "快……躲到暗处去。"
 horizontal_alignment = 1

@@ -47,6 +47,10 @@ func _run_self_test() -> void:
 	_check(sprite.animation == &"chase_idle_right", "开场对白保持侧身待机")
 	_check(dialogue.is_showing() and dialogue.get_current_text().contains("在哪")
 		and _body.is_input_locked(), "开场丽娘先辨认游廊")
+	var face: TextureRect = dialogue.get_node("Root/Portrait")
+	var scared_face: Texture2D = _level.get_node("StoryDirector").SCARED
+	_check(face.visible and face.texture is AtlasTexture and face.texture.atlas == scared_face,
+		"开场第一句用受惊立绘")
 	await _wait_frames(20)
 	var origin: Vector2 = _body.global_position
 	Input.action_press(&"jump")
@@ -64,18 +68,26 @@ func _run_self_test() -> void:
 			break
 	_check(jumps == 1 and _body.global_position.distance_to(origin) < 1.0,
 		"丽娘原地试跳一次并落回原位")
-	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().contains("轻快")
-		and not _body.is_input_locked(), "落地后自动字幕与交还操作同拍")
+	_check(dialogue.is_showing() and not dialogue.is_subtitle_active()
+		and dialogue.get_current_text().contains("轻快") and _body.is_input_locked()
+		and face.texture is AtlasTexture and face.texture.atlas == scared_face,
+		"落地后丽娘在对话框里说身子轻快，仍是受惊脸")
 	await _wait_frames(5)
 	_check(_body.is_on_floor() and is_zero_approx(_body.velocity.y), "按住翻页空格不会额外起跳")
 	Input.action_release(&"jump")
 	await _wait_frames(2)
+	dialogue.advance()
+	_check(dialogue.is_showing() and dialogue.get_current_text().contains("出路")
+		and face.texture == dialogue.liniang_portrait and _body.is_input_locked(),
+		"「罢了」那句转回平静立绘")
+	dialogue.advance()
+	await _wait_frames(2)
+	_check(not dialogue.is_showing() and not _body.is_input_locked(), "开场三句读完才交还操作")
 	Input.action_press(&"jump")
 	await _wait_frames(2)
 	Input.action_release(&"jump")
 	_check(_body.velocity.y < 0.0, "松开后再次按空格可以正常跳跃")
 	await _until(_body.is_on_floor, 60)
-	dialogue.clear_subtitle()
 	await _wait_frames(15)
 
 	# --- 1. 初始状态与布局 ---
@@ -484,7 +496,7 @@ func _run_self_test() -> void:
 	_check(stopped and trigger_x > at_corridor_edge + 100.0 and trigger_x < _level._window_x - 300.0,
 		"走上右端游廊一小段才驻足，离花窗还远")
 	await _check_precepts_steps(ghost, dialogue)
-	_check(not dialogue.is_showing() and not _body.is_input_locked(), "文字独白仅一句，读完可继续前行")
+	_check(not dialogue.is_showing() and not _body.is_input_locked(), "走出包围，独白自动淡去")
 	_check(await _run_ground_section(5500.0, 5750.0) and not dialogue.is_showing(),
 		"折返再过游廊时独白不重复")
 
@@ -622,7 +634,7 @@ func _run_self_test() -> void:
 	_check(ghost.get_hp() == 1, "同一陷阱第二次命中被去重")
 	_check(not get_tree().paused and not _body.is_input_locked() and ghost.get_node("Visual").is_hurt(),
 		"首击受伤不中断操作")
-	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().begins_with("这个河能把它困住一下"),
+	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().begins_with("河能困它一时"),
 		"河里首击显示引向匾额的短句")
 	dialogue.advance()
 	await _wait_frames(18)
@@ -702,6 +714,24 @@ func _run_self_test() -> void:
 	_level._on_trap_player_hit(_body, trap_a)
 	await _wait_frames(2)
 	_check(_level._phase == 2, "家丁死后踩陷阱不再复位")
+	# 家丁死后花没了：走进空裂缝黑屏放回右侧，不走全复位（2026-12-20 用户要求）。
+	_place(540.0)
+	await _until(_body.is_on_floor, 60)
+	Input.action_press(&"move_right")
+	var pit_hit: bool = await _until(func() -> bool: return _level._is_resetting, 60)
+	Input.action_release(&"move_right")
+	_check(pit_hit, "家丁死后走进空裂缝会复位")
+	var pit_done: bool = await _until(func() -> bool: return not _level._is_resetting, 120)
+	_check(pit_done and _body.global_position.distance_to(_level._crack_respawn) < 40.0
+		and not _body.is_input_locked(), "掉进裂缝后黑屏放回裂缝右侧，恢复操作")
+	_check(_level._phase == 2 and _level._flower.is_vanished() and trap_b.is_settled(),
+		"掉进裂缝复位不还原家丁已死的状态")
+	_place(780.0)
+	await _until(_body.is_on_floor, 60)
+	Input.action_press(&"move_left")
+	await _wait_frames(70)
+	Input.action_release(&"move_left")
+	_check(not _level._is_resetting and _body.global_position.x < 600.0, "从右往左能直接走过裂缝，不误判")
 
 	# --- 8. 收尾：走回匾额下捡碎片 → 金光照出母亲的影子 → 黑屏切去 courtyard_04 ---
 	var dream_exit = _level.get_node("Background/DreamExit")
@@ -765,7 +795,7 @@ func _run_self_test() -> void:
 
 # --- 工具 ----------------------------------------------------------------------
 
-## 驻足后先左一步、再右一步，然后才说“这些文字……”。
+## 驻足后先左一步、再右一步。独白不必翻页，玩家自己走出包围。
 func _check_precepts_steps(ghost, dialogue) -> void:
 	var column := _level.get_node("Background/Art/FrontText/Text01") as Sprite2D
 	var start_x: float = _body.global_position.x
@@ -785,14 +815,28 @@ func _check_precepts_steps(ghost, dialogue) -> void:
 			noticed = true
 			break
 	_check(went_left and max_x_after_left > min_x + 4.0, "驻足后先向左一步再向右一步")
-	_check(noticed and dialogue.get_current_text() == "这些文字……" and _body.is_input_locked()
-		and not get_tree().paused and ghost.is_dormant(), "左右走完才独白“这些文字……”，未惊动家丁")
+	_check(noticed and dialogue.get_current_text() == "这些话……" and not _body.is_input_locked()
+		and dialogue.is_subtitle_active() and not get_tree().paused and ghost.is_dormant(),
+		"左右走完自动独白，玩家已能移动，未惊动家丁")
 	if not noticed:
 		return
 	var column_y := column.position.y
 	await _wait_frames(15)
 	_check(not is_equal_approx(column_y, column.position.y), "对白期间字列仍在下滚")
-	dialogue.advance()
+	var writing: Node2D = _level._precepts_scroll
+	await _wait_frames(32)
+	_check(writing.pressure > .95 and _level._camera.zoom.x > 1.04, "静候时轻推镜头")
+	var sheet: Node2D = writing._sheets[0]
+	_check(is_zero_approx(sheet.rotation) and sheet.position.x == column.position.x
+		and sheet.material == column.material, "直立字列沿用彩稿和线稿材质")
+	Input.action_press(&"move_right")
+	await _wait_frames(28)
+	Input.action_release(&"move_right")
+	_check(_body.global_position.x > start_x + 115.0 and sheet.position.x == column.position.x,
+		"丽娘跑开时字列保持原有横向位置")
+	await _wait_frames(45)
+	_check(is_zero_approx(writing.pressure) and is_equal_approx(_level._camera.zoom.x, 1.0)
+		and _level._art.modulate == _level._art_tint, "花窗前光线和镜头复原")
 
 
 func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
@@ -818,21 +862,27 @@ func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
 		and flesh.visible and not dialogue.get_node("Root/Panel/SpeechFrame").visible,
 		"家丁名字鲜红偏紫，对话框换成纯黑的蠕动黑团")
 	dialogue.advance()
-	_check(not encounter._mask.visible and dialogue.get_current_text().contains("小的"), "马赛克只在首句")
+	_check(not encounter._mask.visible and dialogue.get_current_text() == "这一回……小的再不敢放您走了。", "马赛克只在首句，第二句显出畏惧")
 	dialogue.advance()
 	_check(dialogue.get_current_text().contains("打死"), "家丁说出畏惧主君")
-	await _wait_frames(6)
+	await _wait_frames(88)
+	_check(normal.material.get_shader_parameter(&"seep") > .7
+		and flesh.material.get_shader_parameter(&"agitation") > 1.4, "主君二字引出领口溢墨、黑框鼓胀")
 	_check(dialogue.is_line_trembling() and text_label.self_modulate.a == 0.0
 		and dialogue.offset.is_zero_approx(), "家丁末句逐字颤动，对话框本身不动")
 	dialogue.advance()
 	_check(not dialogue.is_line_trembling() and text_label.self_modulate.a == 1.0
 		and dialogue.offset.is_zero_approx(), "家丁说完立即复位")
-	var hands_first := await _until(func() -> bool: return boss._window_progress > 0.14 and boss._window_progress < 0.2, 90)
+	var hands_first := await _until(func() -> bool: return boss._window_progress > .22 and boss._window_progress < .28, 90)
 	_check(hands_first and ghost.visible and normal.visible and boss._arm_meshes[6].modulate.a > 0.9
-		and boss._body_meshes[0].modulate.a < 0.05, "手先穿过窗沿，躯干还没出来")
+		and boss._arm_meshes[7].modulate.a < .01 and boss._body_meshes[0].modulate.a < 0.05,
+		"第一只手单独穿过窗沿，躯干还没出来")
 	var squeezed := await _until(func() -> bool: return boss._window_progress >= 0.6, 160)
 	_check(squeezed and not normal.visible and boss.scale.x < 1.0 and boss.position.y < 0.0
 		and not dialogue.is_showing() and ghost.is_dormant(), "躯干挤出窗框，追击仍未开启")
+	var landed: bool = await _until(func() -> bool: return boss._window_progress > .93, 160)
+	_check(landed and boss._bones[&"hat"].position.y < boss._hat_rest.y
+		and boss.eye_states_at(0.0)[0] == 0, "落地时帽子弹起，第一组眼睛张开")
 	var reaction := await _until(dialogue.is_showing, 240)
 	var portrait: TextureRect = dialogue.get_node("Root/Portrait")
 	_check(portrait.visible and portrait.texture.atlas == encounter.SHOCKED
@@ -849,7 +899,12 @@ func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
 		and _body.visible and not encounter.is_playing(), "确认震惊对白立即交还操作")
 	_check(dialogue.is_subtitle_active() and dialogue.get_current_text() == "快逃！"
 		and _body.velocity.y >= 0.0, "快逃字幕自动播，翻页的空格不触发跳跃")
+	var escape_text: Color = text_label.get_theme_color(&"font_color")
+	_check(text_label.get_theme_font_size(&"font_size") >= 36 and escape_text.r > 0.9
+		and escape_text.g < 0.45 and dialogue.is_line_trembling(), "快逃字幕放大、鲜红、逐字颤动")
 	_check(camera.offset.is_zero_approx(), "确认后镜头复位")
+	await _wait_frames(10)
+	_check(_level._precepts_scroll.reverse, "起跑时直立字列反向滚动")
 	_check(boss.modulate.a > 0.99 and not ghost.is_dormant() and not ghost.is_chasing(),
 		"家丁保持实体并留出起跑时间")
 

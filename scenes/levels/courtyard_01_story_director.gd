@@ -8,9 +8,11 @@ extends StoryDirector
 ##   3. 踩上墙下那块很大的箱板 → 踮脚还差一点 → 木板裂开、摔下来
 ##   4. 家丁限时三选一（只有学猫叫能过；选错 → 被家丁抓住的演出 → 送回关卡
 ##      开头，走回去再踩一次；重来先给一声猫叫提示）
-##   5. 收尾：最大的那块木板收进梦奁【箱子碎片】+ 一次梦奁用法提示，
-##      写 FLAG_WALL_ATTEMPT_FINISHED
-##   6. 之后尾部回头陷阱才生效，旋锁门才翻得出锁界面
+##   5. 家丁走远：写 FLAG_WALL_ATTEMPT_FINISHED，操作交还；墙下留着裂开的木板里
+##      最大的那块（`FragmentPickup`）。按 E → 画中画 → 再按一下收进梦奁【箱子碎片】
+##      → 一次梦奁用法提示 + 收尾念头
+##   6. 木板收下之后尾部回头陷阱才生效，旋锁门才翻得出锁界面（没收下之前门只给一句
+##      念头，免得玩家空手走到东边、被陷阱关住再也回不来拿）
 ## 其余碎片在 c02 和 c03 的香炉回忆里；收齐后在 c03 回程的同一面墙下拼箱子。
 ## 其余：进关自动存档、调查过的物件记 Flag、拔草放开西侧镜头。
 ## 所有台词都是占位，终稿归用户。
@@ -58,7 +60,9 @@ const WALL_AGAIN_THOUGHT := "那块大木板……也许能垫一垫脚。"
 const WALL_AFTER_THOUGHT := "墙外有人守着了。"
 const STAND_THOUGHT := "踮起脚……就差一点。"
 const CRACK_TEXT := "脚下的木板咔地一声裂开了——\n她连人带板摔在墙根下。"
-const CLOSING_TEXT := "脚步声走远了。\n她捡起裂开的木板里最大的那一块，收进了梦奁。"
+const CLOSING_TEXT := "脚步声走远了。"
+## 木板还没收下就去试旋锁门时的念头（占位）。
+const FRAGMENT_REMINDER := "墙下那块裂开的木板……还是带上吧。"
 const MEMORY_BOX_HINT := "（按 Tab 打开梦奁，可以随时翻看收起来的东西。）"
 const CLOSING_THOUGHT := "这块木板……像是从一只出远门的箱笼上拆下来的。\n要是能找齐其余几块，拼回一只箱子……"
 const LOCKED_GATE_THOUGHT := "门锁得死死的。先在院子里找找别的路。"
@@ -74,6 +78,7 @@ signal cat_scene_finished ## 野猫一幕演完（测试钩子）
 signal wall_attempt_completed ## 西墙这一段整段过关、操作已交还（测试钩子）
 signal guard_failed ## 家丁事件选错一次（测试钩子）
 signal sent_back ## 被抓后已送回关卡开头、操作已交还（测试钩子）
+signal fragment_collected ## 木板收进梦奁、用法提示和收尾念头放完（测试钩子）
 
 ## 家丁事件的限时（秒），从进入选择态开始算。测试会调短。
 @export var guard_choice_seconds: float = 7.0
@@ -121,6 +126,9 @@ const LOCK_CAMERA_SLIDE := &"west_gate_slide"
 @onready var _box_body: StaticBody2D = get_node_or_null(^"../Props/WestWall/BoxBody") as StaticBody2D
 @onready var _box_collapsed_visual: CanvasItem = \
 	get_node_or_null(^"../Props/WestWall/BoxCollapsed") as CanvasItem
+## 裂开之后墙下那块最大的木板：按 E 出画中画，再按一下收进梦奁。
+@onready var _fragment_pickup: Interactable = \
+	get_node_or_null(^"../Props/WestWall/FragmentPickup") as Interactable
 @onready var _caught_cutscene: Cutscene = get_node_or_null(^"../Cutscenes/GuardCaught") as Cutscene
 @onready var _spawn_point: Node2D = get_node_or_null(^"../SpawnPoint") as Node2D
 
@@ -154,6 +162,8 @@ func _connect_actors() -> void:
 		_wall_spot.interacted.connect(_on_wall_examined)
 	if _big_fragment != null:
 		_big_fragment.interacted.connect(_on_big_fragment_used)
+	if _fragment_pickup != null and _fragment_pickup.has_signal(&"collected"):
+		_fragment_pickup.connect(&"collected", _on_fragment_collected)
 
 
 func _restore_story_state() -> void:
@@ -259,6 +269,9 @@ func _on_locked_gate_tried(_player: Node) -> void:
 	if not StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED):
 		_say(LOCKED_GATE_THOUGHT, SPEAKER_LINIANG)
 		return
+	if not _is_fragment_taken():
+		_say(FRAGMENT_REMINDER, SPEAKER_LINIANG)
+		return
 	if _lock != null:
 		_lock.open()
 
@@ -324,7 +337,8 @@ func _on_big_fragment_used(_player: Node) -> void:
 
 
 ## 踩上大木板 → 踮脚还差一点 → 木板裂开、摔下来 → 家丁三选一
-## （选错 → 被抓 → 送回关卡开头）→ 收尾：木板收进梦奁 + 梦奁用法提示。
+## （选错 → 被抓 → 送回关卡开头）→ 家丁走远、操作交还，墙下留着最大的那块木板
+## 等玩家自己捡（见 `_on_fragment_collected()`）。
 func _run_wall_attempt() -> void:
 	_wall_attempt_running = true
 	if _liniang != null:
@@ -344,17 +358,33 @@ func _run_wall_attempt() -> void:
 		await _caught_and_sent_back()
 		return
 	StoryFlagManager.set_flag(FLAG_WALL_ATTEMPT_FINISHED)
+	if _courtyard != null:
+		_courtyard.autosave()
+	await _say_and_wait(CLOSING_TEXT, "")
+	_wall_attempt_running = false
+	_apply_west_wall()  # 墙下亮出那块能捡的木板
+	if _liniang != null:
+		_liniang.unlock_input(WALL_LOCK)
+	wall_attempt_completed.emit()
+
+
+## 画中画里确认收下木板：梦奁【箱子碎片】阶段 0 + 一次梦奁用法提示 + 收尾念头。
+## 之后回头陷阱生效、旋锁门翻得出锁（都在 `_apply_west_wall()` / 门的回调里看木板收没收）。
+func _on_fragment_collected(_player: Node) -> void:
+	if _is_fragment_taken():
+		return
 	MemoryManager.unlock_memory(MEMORY_TRUNK_FRAGMENT)
 	_apply_west_wall()
 	if _courtyard != null:
 		_courtyard.autosave()
-	await _say_and_wait(CLOSING_TEXT, "")
 	await _say_and_wait(MEMORY_BOX_HINT, "")
-	_say(CLOSING_THOUGHT, SPEAKER_LINIANG)
-	if _liniang != null:
-		_liniang.unlock_input(WALL_LOCK)
-	_wall_attempt_running = false
-	wall_attempt_completed.emit()
+	await _say_and_wait(CLOSING_THOUGHT, SPEAKER_LINIANG)
+	fragment_collected.emit()
+
+
+## 木板收没收以梦奁为准（c01 是【箱子碎片】的第一块），不另记一份 Flag。
+func _is_fragment_taken() -> bool:
+	return MemoryManager.has_memory(MEMORY_TRUNK_FRAGMENT)
 
 
 ## c01 不能跳：木板临时变成实体，把人直接摆到板面上。
@@ -430,12 +460,17 @@ func _enter_inner_courtyard() -> void:
 
 # --- 恢复链路 -------------------------------------------------------------------
 
-## 西墙一带的终态：大木板能不能踩、碎木头在不在、回头陷阱生不生效。
-## 演出途中的「木板裂开」是运行时状态；整段过关后木板已收进梦奁，只剩碎木头。
+## 西墙一带的终态：大木板能不能踩、碎木头在不在、能捡的木板在不在、回头陷阱生不生效。
+## 演出途中的「木板裂开」是运行时状态；整段过关后只剩碎木头，最大那块收进梦奁前一直留在墙下。
 func _apply_west_wall() -> void:
 	var examined := StoryFlagManager.has_flag(FLAG_WALL_EXAMINED)
 	var finished := StoryFlagManager.has_flag(FLAG_WALL_ATTEMPT_FINISHED)
+	var taken := _is_fragment_taken()
 	var usable := examined and not finished
+	var pickup_active := finished and not taken and not _wall_attempt_running
+	_set_area_active(_fragment_pickup, pickup_active)
+	if pickup_active:
+		_refresh_targets_after_physics()
 	_set_area_active(_big_fragment, usable)
 	if _big_fragment != null:
 		# 没调查墙根之前木板也躺在那里，只是还不能交互。
@@ -452,7 +487,7 @@ func _apply_west_wall() -> void:
 	# 回头陷阱的前置条件：西墙这一段没做完，尾部的陷阱和硬边界都不生效，
 	# 免得玩家还没去西墙就被关在门前那一截里。开锁之后由 _apply_inner_gate_lock() 撤掉。
 	if _trap != null and not StoryFlagManager.has_flag(FLAG_INNER_GATE_UNLOCKED):
-		if finished:
+		if finished and taken:
 			_trap.arm()
 		else:
 			_trap.disarm()

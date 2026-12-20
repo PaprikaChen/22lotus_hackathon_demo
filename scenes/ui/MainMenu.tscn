@@ -7,10 +7,13 @@
 [ext_resource type="Texture2D" uid="uid://r6dhtqtyle0" path="res://assets/art/sprites/ui/beginpage/read.png" id="5_read"]
 [ext_resource type="Texture2D" uid="uid://cq46o3rj3hk5g" path="res://assets/art/sprites/ui/beginpage/exit.png" id="6_exit"]
 [ext_resource type="Texture2D" uid="uid://pdv7xf5utqxh" path="res://assets/art/sprites/ui/beginpage/beginpage_smoke_1.png" id="7_smoke1"]
-[ext_resource type="Texture2D" uid="uid://cvedjrv2p7ge2" path="res://assets/art/sprites/ui/beginpage/beginpage_smoke_2.png" id="8_smoke2"]
-[ext_resource type="Texture2D" uid="uid://xfuiq56cpune" path="res://assets/art/sprites/ui/beginpage/beginpage_smoke_3.png" id="9_smoke3"]
+[ext_resource type="Shader" path="res://assets/shaders/menu_sky.gdshader" id="8_sky"]
 [ext_resource type="Texture2D" uid="uid://dbclg4ciqtdu" path="res://assets/art/sprites/ui/beginpage/beginpage_tree_front.png" id="10_tree_front"]
-[ext_resource type="Script" uid="uid://xjjj4n4jskri" path="res://scripts/components/texture_rect_frames.gd" id="11_frames"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ui/beginpage/settings_placeholder.png" id="12_settings_art"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="13_settings_panel"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("8_sky")
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_button"]
 
@@ -34,6 +37,7 @@ mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
 [node name="Background" type="TextureRect" parent="."]
+material = SubResource("ShaderMaterial_sky")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -46,6 +50,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Smoke" type="TextureRect" parent="."]
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,10 +61,6 @@ mouse_filter = 2
 texture = ExtResource("7_smoke1")
 expand_mode = 1
 stretch_mode = 5
-script = ExtResource("11_frames")
-frames = Array[Texture2D]([ExtResource("7_smoke1"), ExtResource("8_smoke2"), ExtResource("9_smoke3")])
-fps = 1.5
-ping_pong = true
 
 [node name="TreeFront" type="TextureRect" parent="."]
 layout_mode = 1
@@ -130,6 +131,18 @@ texture = ExtResource("6_exit")
 expand_mode = 1
 stretch_mode = 5
 
+[node name="Settings" type="TextureRect" parent="OptionArt"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("12_settings_art")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="MenuButtons" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -179,9 +192,29 @@ offset_right = 1138.0
 offset_bottom = 560.0
 focus_neighbor_left = NodePath("../LoadGameButton")
 focus_neighbor_top = NodePath("../LoadGameButton")
+focus_neighbor_right = NodePath("../SettingsButton")
+focus_neighbor_bottom = NodePath("../SettingsButton")
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxEmpty_button")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_button")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_button")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_button")
 theme_override_styles/disabled = SubResource("StyleBoxEmpty_button")
+
+[node name="SettingsButton" type="Button" parent="MenuButtons"]
+layout_mode = 0
+offset_left = 1152.0
+offset_top = 252.0
+offset_right = 1232.0
+offset_bottom = 606.0
+focus_neighbor_left = NodePath("../ExitButton")
+focus_neighbor_top = NodePath("../ExitButton")
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_button")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_button")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_button")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_button")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_button")
+
+[node name="SettingsPanel" parent="." instance=ExtResource("13_settings_panel")]
+layout_mode = 1

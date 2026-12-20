@@ -1,0 +1,455 @@
+[gd_scene load_steps=63 format=3]
+
+[ext_resource type="Script" path="res://scenes/levels/courtyard_03_incense_memory_level.gd" id="level"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/frame_bars.tscn" id="frame_bars"]
+[ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="prompt"]
+[ext_resource type="PackedScene" path="res://scenes/ui/screen_fade.tscn" id="fade"]
+[ext_resource type="PackedScene" path="res://scenes/ui/memory_peep_view.tscn" id="peep"]
+[ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="interactable"]
+[ext_resource type="Script" path="res://scenes/levels/courtyard_03_incense_memory_v2_story_director.gd" id="director"]
+[ext_resource type="PackedScene" path="res://scenes/props/incense_memory/peep_incense_burner.tscn" id="v_burner"]
+[ext_resource type="PackedScene" path="res://scenes/props/incense_memory/peep_wooden_horse.tscn" id="v_horse"]
+[ext_resource type="PackedScene" path="res://scenes/props/incense_memory/peep_prayer_cloth.tscn" id="v_cloth"]
+[ext_resource type="Shader" path="res://assets/shaders/overlay_blend.gdshader" id="overlay_shader"]
+[ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
+[ext_resource type="AudioStream" uid="uid://bpiw7x5ixxoa2" path="res://assets/audio/music/02memory.mp3" id="bgm_stream"]
+[ext_resource type="Script" path="res://scripts/components/floating_visual.gd" id="floating"]
+[ext_resource type="Script" path="res://scripts/components/pond_fish_school.gd" id="fish_school"]
+[ext_resource type="Script" path="res://scripts/components/water_reflection.gd" id="reflection_script"]
+[ext_resource type="Shader" path="res://assets/shaders/cloud_billow.gdshader" id="cloud_shader"]
+[ext_resource type="Shader" path="res://assets/shaders/water_reflection.gdshader" id="reflection_shader"]
+[ext_resource type="Shader" path="res://assets/shaders/sprite_scene_grade.gdshader" id="liniang_grade_shader"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/liniang/liniang_back.png" id="back_pose_tex"]
+[ext_resource type="Script" path="res://scripts/components/water_ripple_spawner.gd" id="ripple_script"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/ripple_brush.png" id="ripple_brush"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/background.png" id="m0"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/far_railing_reflection.png" id="m1"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/far_water.png" id="m2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/fish_01.png" id="m3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/fish_02.png" id="m4"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/fish_03.png" id="m5"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/fish_04.png" id="m6"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/fish_05.png" id="m7"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/far_water_sparkle.png" id="m8"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/far_wall.png" id="m9"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/incense_memory/window_prayer_cloth.png" id="m10"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/incense_memory/window_wooden_horse.png" id="m11"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/incense_memory/window_incense_burner.png" id="m12"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/mid_cloud_whole.png" id="m13"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/front_railing.png" id="m14"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/front_eaves.png" id="m15"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/cloud_06_full.png" id="m16"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/cloud_04_full.png" id="m17"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/cloud_03_full.png" id="m18"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/cloud_02_full.png" id="m19"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/ambient/incense_memory/cloud_01_full.png" id="m20"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/incense_memory/overlay_filter.png" id="m21"]
+[ext_resource type="Script" path="res://scripts/components/fish_fragment_reveal.gd" id="fish_reveal"]
+[ext_resource type="PackedScene" path="res://scenes/components/box_fragment_pickup.tscn" id="fragment_pickup"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_04.png" id="wall_wood_04"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_03.png" id="inset_03"]
+[ext_resource type="PackedScene" uid="uid://c6xp5gugdegtg" path="res://scenes/ui/dialogue_box.tscn" id="dialogue_box"]
+
+[sub_resource type="ShaderMaterial" id="OverlayMaterial"]
+shader = ExtResource("overlay_shader")
+
+[sub_resource type="ShaderMaterial" id="LiniangGradeMaterial"]
+shader = ExtResource("liniang_grade_shader")
+shader_parameter/ink_color = Color(0.066, 0.054, 0.078, 1)
+shader_parameter/gamma = 0.85
+shader_parameter/ambient_color = Color(1, 0.9, 0.95, 1)
+shader_parameter/ambient_strength = 0.25
+shader_parameter/saturation = 1.0
+
+[sub_resource type="ShaderMaterial" id="ReflectionMaterial"]
+shader = ExtResource("reflection_shader")
+shader_parameter/source_gamma = 0.85
+shader_parameter/ink_lift_color = Color(0.066, 0.054, 0.078, 1)
+
+[sub_resource type="RectangleShape2D" id="GroundShape"]
+size = Vector2(1800, 200)
+
+[sub_resource type="RectangleShape2D" id="EdgeWallShape"]
+size = Vector2(64, 900)
+
+[sub_resource type="RectangleShape2D" id="WindowShape"]
+size = Vector2(160, 140)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_mid_cloud"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(3.7, 1.9)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_cloud_06"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(11.2, 4.4)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_cloud_04"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(7.9, 15.3)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_cloud_03"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(19.6, 8.1)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_cloud_02"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(2.3, 23.7)
+
+[sub_resource type="ShaderMaterial" id="CloudMaterial_cloud_01"]
+shader = ExtResource("cloud_shader")
+shader_parameter/noise_seed = Vector2(27.4, 12.6)
+
+[node name="Courtyard03IncenseMemoryV2" type="Node2D"]
+script = ExtResource("level")
+level_id = &"courtyard_03_incense_memory_v2"
+player_can_jump = false
+player_path = NodePath("Player")
+spawn_point_path = NodePath("SpawnPoint")
+
+[node name="MapBack" type="Node2D" parent="."]
+scale = Vector2(0.5, 0.5)
+
+[node name="Background" type="Sprite2D" parent="MapBack"]
+position = Vector2(0, 0)
+texture = ExtResource("m0")
+centered = false
+
+[node name="FarRailingReflection" type="Sprite2D" parent="MapBack"]
+self_modulate = Color(1, 1, 1, 0.5608)
+position = Vector2(0, 1001)
+texture = ExtResource("m1")
+centered = false
+
+[node name="FarWater" type="Sprite2D" parent="MapBack"]
+self_modulate = Color(1, 1, 1, 0.651)
+position = Vector2(0, 839)
+texture = ExtResource("m2")
+centered = false
+
+[node name="Fish" type="Node2D" parent="MapBack"]
+script = ExtResource("fish_school")
+player_path = NodePath("../../Player")
+swim_rect = Rect2(120, 990, 2700, 250)
+
+[node name="Fish01" type="Sprite2D" parent="MapBack/Fish"]
+position = Vector2(847.5, 1066.5)
+texture = ExtResource("m3")
+centered = true
+metadata/art_heading_deg = -30
+
+[node name="Fish02" type="Sprite2D" parent="MapBack/Fish"]
+position = Vector2(857, 1152.5)
+texture = ExtResource("m4")
+centered = true
+metadata/art_heading_deg = -64
+
+[node name="Fish03" type="Sprite2D" parent="MapBack/Fish"]
+position = Vector2(738.5, 1093.5)
+texture = ExtResource("m5")
+centered = true
+metadata/art_heading_deg = 0
+
+[node name="Fish04" type="Sprite2D" parent="MapBack/Fish"]
+position = Vector2(798.5, 1021)
+texture = ExtResource("m6")
+centered = true
+metadata/art_heading_deg = -3
+
+[node name="Fish05" type="Sprite2D" parent="MapBack/Fish"]
+position = Vector2(704.5, 1139.5)
+texture = ExtResource("m7")
+centered = true
+metadata/art_heading_deg = -14
+
+[node name="PlayerReflection" type="AnimatedSprite2D" parent="MapBack"]
+material = SubResource("ReflectionMaterial")
+script = ExtResource("reflection_script")
+source_path = NodePath("../../Player/PlayerVisual/Sprite")
+water_line_y = 483
+
+[node name="Ripples" type="Node2D" parent="MapBack"]
+script = ExtResource("ripple_script")
+fish_school_path = NodePath("../Fish")
+player_path = NodePath("../../Player")
+brush_texture = ExtResource("ripple_brush")
+
+[node name="FarWaterSparkle" type="Sprite2D" parent="MapBack"]
+self_modulate = Color(1, 1, 1, 0.4667)
+position = Vector2(0, 0)
+texture = ExtResource("m8")
+centered = false
+
+[node name="FarWall" type="Sprite2D" parent="MapBack"]
+position = Vector2(0, 0)
+texture = ExtResource("m9")
+centered = false
+
+[node name="WindowPrayerCloth" type="Sprite2D" parent="MapBack"]
+position = Vector2(2097, 310)
+texture = ExtResource("m10")
+centered = false
+
+[node name="WindowWoodenHorse" type="Sprite2D" parent="MapBack"]
+position = Vector2(390, 279)
+texture = ExtResource("m11")
+centered = false
+
+[node name="WindowIncenseBurner" type="Sprite2D" parent="MapBack"]
+position = Vector2(1260, 344)
+texture = ExtResource("m12")
+centered = false
+
+[node name="Ground" type="StaticBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+position = Vector2(736, 583)
+shape = SubResource("GroundShape")
+
+[node name="Bounds" type="Node2D" parent="."]
+
+[node name="WallLeft" type="StaticBody2D" parent="Bounds"]
+position = Vector2(28, 324)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Bounds/WallLeft"]
+shape = SubResource("EdgeWallShape")
+
+[node name="WallRight" type="StaticBody2D" parent="Bounds"]
+position = Vector2(1444, 324)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Bounds/WallRight"]
+shape = SubResource("EdgeWallShape")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+position = Vector2(456, 483)
+
+[node name="Props" type="Node2D" parent="."]
+
+[node name="IncenseBurnerWindow" type="Area2D" parent="Props"]
+position = Vector2(736, 483)
+script = ExtResource("interactable")
+prompt_text = "察看花窗"
+inspected_flag = &"courtyard_03_incense_memory_v2.inspected.incense_burner_window"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/IncenseBurnerWindow"]
+position = Vector2(0, -337)
+
+[node name="CameraFocus" type="Marker2D" parent="Props/IncenseBurnerWindow"]
+position = Vector2(0, -244.2)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/IncenseBurnerWindow"]
+position = Vector2(0, -70)
+shape = SubResource("WindowShape")
+
+[node name="WoodenHorseWindow" type="Area2D" parent="Props"]
+position = Vector2(299, 483)
+script = ExtResource("interactable")
+prompt_text = "察看花窗"
+inspected_flag = &"courtyard_03_incense_memory_v2.inspected.wooden_horse_window"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/WoodenHorseWindow"]
+position = Vector2(0, -370)
+
+[node name="CameraFocus" type="Marker2D" parent="Props/WoodenHorseWindow"]
+position = Vector2(0, -252)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenHorseWindow"]
+position = Vector2(0, -70)
+shape = SubResource("WindowShape")
+
+[node name="PrayerClothWindow" type="Area2D" parent="Props"]
+position = Vector2(1144, 483)
+script = ExtResource("interactable")
+prompt_text = "察看花窗"
+inspected_flag = &"courtyard_03_incense_memory_v2.inspected.prayer_cloth_window"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/PrayerClothWindow"]
+position = Vector2(0, -354)
+
+[node name="CameraFocus" type="Marker2D" parent="Props/PrayerClothWindow"]
+position = Vector2(0, -243.5)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/PrayerClothWindow"]
+position = Vector2(0, -70)
+shape = SubResource("WindowShape")
+
+[node name="FishFragment" type="Node2D" parent="Props"]
+position = Vector2(299, 548)
+script = ExtResource("fish_reveal")
+fish_school_path = NodePath("../../MapBack/Fish")
+ripples_path = NodePath("../../MapBack/Ripples")
+player_path = NodePath("../../Player")
+
+[node name="Pickup" parent="Props/FishFragment" instance=ExtResource("fragment_pickup")]
+position = Vector2(0, -65)
+interact_priority = 1
+prompt_text = "水里的木板"
+ground_texture = ExtResource("wall_wood_04")
+inset_texture = ExtResource("inset_03")
+texture_scale = 0.5
+
+[node name="EyeAnchor" parent="Props/FishFragment/Pickup" index="2"]
+position = Vector2(0, 0)
+
+[node name="Player" parent="." instance=ExtResource("player")]
+move_speed = 300.0
+
+[node name="LiniangBackPose" type="AnimatedSprite2D" parent="."]
+visible = false
+position = Vector2(456, 483)
+scale = Vector2(0.5, 0.5)
+
+[node name="MapFront" type="Node2D" parent="."]
+scale = Vector2(0.5, 0.5)
+
+[node name="MidCloud" type="Sprite2D" parent="MapFront"]
+material = SubResource("CloudMaterial_mid_cloud")
+self_modulate = Color(1, 1, 1, 0.6706)
+position = Vector2(-508, 436)
+texture = ExtResource("m13")
+centered = false
+script = ExtResource("floating")
+amplitude = 5
+cycle_seconds = 9
+phase = 0
+drift_amplitude = 0
+drift_cycle_seconds = 34
+drift_phase = 0
+scroll_speed = -40
+scroll_wrap = Vector2(-1984, 3004)
+
+[node name="FrontRailing" type="Sprite2D" parent="MapFront"]
+position = Vector2(0, 724)
+texture = ExtResource("m14")
+centered = false
+
+[node name="FrontEaves" type="Sprite2D" parent="MapFront"]
+position = Vector2(0, 0)
+texture = ExtResource("m15")
+centered = false
+
+[node name="Clouds" type="Node2D" parent="MapFront"]
+
+[node name="Cloud06" type="Sprite2D" parent="MapFront/Clouds"]
+material = SubResource("CloudMaterial_cloud_06")
+self_modulate = Color(1, 1, 1, 0.6706)
+position = Vector2(650, 662)
+texture = ExtResource("m16")
+centered = false
+script = ExtResource("floating")
+amplitude = 6
+cycle_seconds = 11
+phase = 1.9
+drift_amplitude = 70
+drift_cycle_seconds = 40
+drift_phase = 1.2
+
+[node name="Cloud04" type="Sprite2D" parent="MapFront/Clouds"]
+material = SubResource("CloudMaterial_cloud_04")
+self_modulate = Color(1, 1, 1, 0.4745)
+position = Vector2(-526, -294)
+texture = ExtResource("m17")
+centered = false
+script = ExtResource("floating")
+amplitude = 4
+cycle_seconds = 10
+phase = 3.1
+drift_amplitude = 55
+drift_cycle_seconds = 37
+drift_phase = 2.5
+
+[node name="Cloud03" type="Sprite2D" parent="MapFront/Clouds"]
+material = SubResource("CloudMaterial_cloud_03")
+self_modulate = Color(1, 1, 1, 0.6706)
+position = Vector2(-265, -178)
+texture = ExtResource("m18")
+centered = false
+script = ExtResource("floating")
+amplitude = 4
+cycle_seconds = 8
+phase = 0.4
+drift_amplitude = 45
+drift_cycle_seconds = 29
+drift_phase = 0.7
+
+[node name="Cloud02" type="Sprite2D" parent="MapFront/Clouds"]
+material = SubResource("CloudMaterial_cloud_02")
+self_modulate = Color(1, 1, 1, 0.6118)
+position = Vector2(2102, -234)
+texture = ExtResource("m19")
+centered = false
+script = ExtResource("floating")
+amplitude = 5
+cycle_seconds = 9.5
+phase = 2.2
+drift_amplitude = 60
+drift_cycle_seconds = 33
+drift_phase = 3.6
+
+[node name="Cloud01" type="Sprite2D" parent="MapFront/Clouds"]
+material = SubResource("CloudMaterial_cloud_01")
+self_modulate = Color(1, 1, 1, 0.5922)
+position = Vector2(-327, 802)
+texture = ExtResource("m20")
+centered = false
+script = ExtResource("floating")
+amplitude = 4
+cycle_seconds = 8.5
+phase = 5
+drift_amplitude = 50
+drift_cycle_seconds = 31
+drift_phase = 4.4
+
+[node name="OverlayFilter" type="Sprite2D" parent="MapFront"]
+material = SubResource("OverlayMaterial")
+self_modulate = Color(1, 1, 1, 0.2235)
+position = Vector2(0, 0)
+texture = ExtResource("m21")
+centered = false
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(736, 324)
+
+[node name="FrameBars" parent="." instance=ExtResource("frame_bars")]
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="InteractionPrompt" parent="UI" instance=ExtResource("prompt")]
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 1
+player_path = NodePath("../../Player")
+
+[node name="MemoryPeepView" parent="." instance=ExtResource("peep")]
+
+[node name="DialogueBox" parent="." instance=ExtResource("dialogue_box")]
+player_path = NodePath("../Player")
+
+[node name="Fade" parent="." instance=ExtResource("fade")]
+
+[node name="StoryDirector" type="Node" parent="."]
+script = ExtResource("director")
+player_path = NodePath("../Player")
+fade_path = NodePath("../Fade")
+peep_view_path = NodePath("../MemoryPeepView")
+camera_path = NodePath("../Camera2D")
+prompt_path = NodePath("../UI/InteractionPrompt")
+reflection_path = NodePath("../MapBack/PlayerReflection")
+back_pose_path = NodePath("../LiniangBackPose")
+back_pose_texture = ExtResource("back_pose_tex")
+liniang_material = SubResource("LiniangGradeMaterial")
+incense_burner_window_path = NodePath("../Props/IncenseBurnerWindow")
+wooden_horse_window_path = NodePath("../Props/WoodenHorseWindow")
+prayer_cloth_window_path = NodePath("../Props/PrayerClothWindow")
+fragment_reveal_path = NodePath("../Props/FishFragment")
+dialogue_box_path = NodePath("../DialogueBox")
+incense_burner_vignette = ExtResource("v_burner")
+wooden_horse_vignette = ExtResource("v_horse")
+prayer_cloth_vignette = ExtResource("v_cloth")
+
+[node name="Bgm" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bgm_stream")
+script = ExtResource("bgm_script")

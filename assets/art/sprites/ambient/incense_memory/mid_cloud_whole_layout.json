@@ -1,0 +1,21 @@
+{
+  "source": "res://assets/art/sprites/ambient/incense_memory/mid_cloud.png",
+  "file": "res://assets/art/sprites/ambient/incense_memory/mid_cloud_whole.png",
+  "note": "中景云补成一整朵：左边被画布切掉的云头按原图边缘质感补全（圆形云团平滑合并 + 喷枪颗粒边），接缝处逐像素随机过渡。原图未改动。",
+  "source_offset_px": [
+    508,
+    48
+  ],
+  "size": [
+    1924,
+    620
+  ],
+  "source_canvas_pos": [
+    0,
+    484
+  ],
+  "canvas_pos": [
+    -508,
+    436
+  ]
+}

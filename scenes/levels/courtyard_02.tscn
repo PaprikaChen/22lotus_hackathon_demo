@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3 uid="uid://dvlxsjofe6vxh"]
+[gd_scene load_steps=29 format=3 uid="uid://dvlxsjofe6vxh"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -18,9 +18,10 @@
 [ext_resource type="Script" uid="uid://bswade5nnn6pd" path="res://scripts/components/text_interactable.gd" id="22"]
 [ext_resource type="Texture2D" uid="uid://dcr2a11i2js6w" path="res://assets/art/sprites/interactables/courtyard_02/note.png" id="23"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="24"]
-
-[sub_resource type="RectangleShape2D" id="FragmentTriggerShape"]
-size = Vector2(60, 400)
+[ext_resource type="PackedScene" path="res://scenes/components/box_fragment_pickup.tscn" id="fragment_pickup"]
+[ext_resource type="Texture2D" uid="uid://buwjarpaesjea" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_01.png" id="inset_01"]
+[ext_resource type="PackedScene" path="res://scenes/props/courtyard_02/statue_compartment.tscn" id="statue_compartment"]
+[ext_resource type="Texture2D" uid="uid://k3uwglol2mxl" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_03.png" id="wall_wood_03"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(3204, 200)
@@ -233,31 +234,16 @@ position = Vector2(0, -240)
 position = Vector2(0, -55)
 shape = SubResource("InteractShape")
 
-[node name="notebook" type="Area2D" parent="Props"]
-position = Vector2(4077, 541)
-script = ExtResource("22")
+[node name="StatueCompartment" parent="Props" instance=ExtResource("statue_compartment")]
+position = Vector2(3700, 560)
 display_text = "捡到了某人的笔记。
 【怀瑾见我久病枯坐，特将天山所得异花移至窗前。其茎纤长，风来若浮空无所依，故名“浮游花”。】
 【吾素爱奇花异草，见之甚喜。虽不能远行，抬眼见之，如邀天山之风入院中。——云岫】"
-prompt_text = "查看花旁的纸片"
 
-[node name="EyeAnchor" type="Marker2D" parent="Props/notebook"]
-position = Vector2(0, -38)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/notebook"]
-position = Vector2(3, -5)
-shape = SubResource("InteractShape")
-
-[node name="BoxFragment" type="Area2D" parent="Props"]
+[node name="BoxFragment" parent="Props" instance=ExtResource("fragment_pickup")]
 position = Vector2(2600, 588)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/BoxFragment"]
-position = Vector2(0, -200)
-shape = SubResource("FragmentTriggerShape")
-
-[node name="Visual" type="Polygon2D" parent="Props/BoxFragment"]
-color = Color(0.55, 0.4, 0.25, 1)
-polygon = PackedVector2Array(-40, -14, 36, -20, 40, 0, -38, 0)
+ground_texture = ExtResource("wall_wood_03")
+inset_texture = ExtResource("inset_01")
 
 [node name="ToCourtyard03" type="Area2D" parent="Props"]
 position = Vector2(5000, 560)
@@ -265,6 +251,7 @@ script = ExtResource("24")
 target_scene = "res://scenes/levels/courtyard_03.tscn"
 trigger_on_touch = true
 prompt_text = "前往下一处庭院"
+required_flag = &"courtyard_02.box_fragment_taken"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/ToCourtyard03"]
 position = Vector2(0, -280)

@@ -10,7 +10,9 @@ const MEMORY_DIALOGUE_LOCK := &"incense_memory_dialogue"
 ## 回忆世界里的箱子碎片（三块之一）。占位文案，终稿归用户。
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_03.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
-const BOX_FRAGMENT_TEXT := "岁安绦底下，压着一块带铜包角的木板。\n她把它收进了梦奁。"
+## 先说前一句 → 弹出这块碎片的画中画（盖子）→ 再按一下收下 → 说后一句。
+const BOX_FRAGMENT_TEXT := "岁安绦底下，压着一块带铜包角的木板。"
+const BOX_FRAGMENT_TAKEN_TEXT := "她把它收进了梦奁。"
 
 const CHILD_LINIANG := "幼年丽娘"
 const CHILD_CHUNXIANG := "幼年春香"
@@ -23,6 +25,9 @@ const ADULT_LINIANG := "丽娘"
 @export var young_liniang_voice_player_path: NodePath = ^"../YoungLiniangVoice"
 ## 按文件名前缀数字升序排列：01、03、05、07、08、10、12。
 @export var young_liniang_voices: Array[AudioStream] = []
+## 第三块箱子碎片的画中画（`scenes/ui/fragment_inset_view.tscn`）和它的贴图。
+@export var fragment_inset_view_path: NodePath = ^"../FragmentInsetView"
+@export var box_fragment_inset: Texture2D
 
 @onready var _memory_level: Courtyard03IncenseMemoryLevel = get_node(level_path) as Courtyard03IncenseMemoryLevel
 @onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
@@ -34,10 +39,12 @@ const ADULT_LINIANG := "丽娘"
 @onready var _incense: Interactable = get_node_or_null(^"../Props/IncenseMemory") as Interactable
 @onready var _wooden_horse: Interactable = get_node_or_null(^"../Props/WoodenHorseMemory") as Interactable
 @onready var _prayer_cloth: Interactable = get_node_or_null(^"../Props/PrayerClothMemory") as Interactable
+@onready var _fragment_inset: CanvasLayer = get_node_or_null(fragment_inset_view_path) as CanvasLayer
 
 var _incense_done: bool = false
 var _horse_done: bool = false
 var _cloth_done: bool = false
+var _granting_fragment: bool = false
 var _playing: bool = false
 
 
@@ -148,14 +155,22 @@ func _finish_interaction(player: Node) -> void:
 			await _white_fade.fade_in()
 
 
-## 三段回忆都看完：岁安绦底下压着第三块箱子碎片，收进梦奁再白幕回去。
-## 必经、不会漏。幂等（读档回来再走一遍也不会重复推进梦奁）。
+## 三段回忆都看完：岁安绦底下压着第三块箱子碎片 → 画中画 → 再按一下收进梦奁 →
+## 白幕回去。必经、不会漏（整段锁着输入，画中画只能确认）。幂等（读档回来再走一遍
+## 也不会重复推进梦奁）。同时只跑一份：画中画开着时再调直接返回。
 func _grant_box_fragment() -> void:
-	if StoryFlagManager.has_flag(FLAG_BOX_FRAGMENT_TAKEN):
+	if StoryFlagManager.has_flag(FLAG_BOX_FRAGMENT_TAKEN) or _granting_fragment:
 		return
+	_granting_fragment = true
+	await _show_dialogue_box(BOX_FRAGMENT_TEXT)
+	if _fragment_inset != null:
+		_fragment_inset.call("open", box_fragment_inset)
+		await Signal(_fragment_inset, &"collect_requested")
+		await _fragment_inset.call("close")
 	StoryFlagManager.set_flag(FLAG_BOX_FRAGMENT_TAKEN)
 	MemoryManager.advance_memory(MEMORY_TRUNK_FRAGMENT)
-	await _show_dialogue_box(BOX_FRAGMENT_TEXT)
+	await _show_dialogue_box(BOX_FRAGMENT_TAKEN_TEXT)
+	_granting_fragment = false
 
 
 func _apply_interaction_order() -> void:

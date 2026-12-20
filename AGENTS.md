@@ -74,6 +74,17 @@
     出生点、DeathZone）—— 两者为旧结构，暂未迁移到 LevelBase。
   - UI：`scenes/ui/main_menu.gd`、`scenes/ui/save_slot_menu.gd`（所有文件 I/O
     经 SaveManager，UI 不直接碰文件系统）。
+  - 玩家设置：`scripts/globals/game_settings.gd`（preload 使用，非 autoload）管
+    音效 = Master 总线音量（项目没分 BGM/SFX 总线）与语言，经
+    `SaveManager.read_global/write_global` 存 `user://settings.json`；主菜单
+    `_ready` 读盘应用。英文暂未开放（`AVAILABLE_LOCALES` 只有 zh）。入口是主菜单
+    第四条「设置」布条 → `scenes/ui/settings_panel.tscn`（盖在主菜单上）。
+    布条图 `beginpage/settings_placeholder.png` 是用「新游戏」底条抹字重写的
+    **占位图**，等美术出正式图后同格式（1472×648 全幅透明）替换。
+  - 主菜单动效：选中布条缓慢呼吸缩放，主菜单在场时关掉
+    `gui_snap_controls_to_pixels`（否则全屏立绘缩放时原点逐像素跳，看着在颤）。
+    云雾层 Smoke 固定显示 `beginpage_smoke_1.png`，与 TreeFront 一起保持静止。Background 上的
+    `menu_sky.gdshader` 补掉底图右侧墙头上方的静止云影，若换干净底图应撤掉该材质。
   - 测试场景：`tests/`（movement / player_visual / dream_gap / interaction /
     save_load / memory_box 单项 + integration 综合灰盒关卡 +
     old_courtyard / courtyard_01 / interior_02 关卡回归 +
@@ -137,10 +148,14 @@
   `DEMO_STORY_FLOW.md` c01 表第 5a、11–15 步，c02 表第 5a 步，c03 表第 9a、10a–10e 步。
   - **c01 第一次**（`courtyard_01_story_director.gd`）：Flag
     `courtyard_01.cat_encountered` / `wall_examined` / `wall_attempt_finished`。
+    墙下固定着 `Props/WestWall/BoxSkeleton`（箱子的底座 + 后板，和 c03 同一副；纯静态、一直显示，
+    画在大木板后面）。
     调查墙根 → 【山鸟刻记】、`Props/WestWall/BigFragment` 可踩 → 站上去 → 裂开
-    （`BoxCollapsed` 碎木头）→ 家丁限时三选一。过关：梦奁 `travel_trunk_fragment`
-    阶段 0 + 一次性 Tab 用法提示。
-  - **前置条件**：`wall_attempt_finished` 之前 `InnerGateTrap` 处于
+    （`BoxCollapsed` 碎木头）→ 家丁限时三选一。过关：写 `wall_attempt_finished`、交还操作，
+    墙下亮出 `Props/WestWall/FragmentPickup`（箱子碎片拾取物，见下）→ 按 E 画中画 → 再按一下 →
+    梦奁 `travel_trunk_fragment` 阶段 0 + 一次性 Tab 用法提示。“木板收没收”只看
+    `MemoryManager.has_memory(travel_trunk_fragment)`，不另记 Flag。
+  - **前置条件**：`wall_attempt_finished` 且木板已收下之前 `InnerGateTrap` 处于
     `disarm()`，旋锁门按 E 只给一句念头、不弹锁；之后 `arm()` 并正常弹锁。
     开锁后仍由 `_apply_inner_gate_lock()` 永久撤掉陷阱。
   - 家丁限时三选一：`scenes/levels/courtyard_01_guard_encounter.gd`（RefCounted），
@@ -149,12 +164,39 @@
     演完停在全黑）→ Director 送回 SpawnPoint、木板复原、亮起。会话级 Flag
     `courtyard_01.guard_caught_once` 控制重来时先给猫叫提示。
   - 本关 `Bgm` 暂时 `autoplay_on_ready = false`（2026-11-16 用户要求先停掉）。
-  - **c02 第二块**：`Props/BoxFragment`（Area2D，走过即拾，x2600 占位），
-    Flag `courtyard_02.box_fragment_taken`，`advance_memory` 到阶段 1。
+  - **c02 第二块**：`Props/BoxFragment`（箱子碎片拾取物，x2600 占位），收下写
+    Flag `courtyard_02.box_fragment_taken`，`advance_memory` 到阶段 1。`ToCourtyard03` 的
+    `required_flag` 就是这个 Flag：没捡之前碰到出口只给一句念头、不切关。
+  - **c02 药圃笔记 = 石像暗格**（2026-12-20，PSD「第2次循环（主屋）」）：替换了原来的
+    `Props/notebook`（花旁纸片）。`Props/StatueCompartment`（`scenes/props/courtyard_02/statue_compartment.tscn`，
+    脚本 `scripts/components/statue_compartment_spot.gd`，继承 Interactable，不挂 class_name，
+    x3700 对着三尊石像中间那尊）→ 按 E 锁输入（来源 `statue_compartment_inset`）→ 子节点
+    `InsetView`（`scenes/ui/statue_compartment_view.tscn`，CanvasLayer 45，布局同箱子碎片画中画）
+    → 鼠标点眉心机关（外圈有呼吸的提示光圈 `BrowGlow`，shader `assets/shaders/hint_ring_glow.gdshader`，
+    按下后收掉）→ 下巴机关向下滑开、停在下面不消失（Frame 裁掉伸出画框的部分）→ 暗格露出 →
+    点纸卷 → 收起、还输入 → 发
+    `note_found` 再发 `text_requested(display_text)`（笔记原文在节点的 `display_text` 上，关卡照常
+    送进对白框）。Director 接 `note_found`：写 Flag `courtyard_02.herb_note_found`、铺
+    `PaperOverlay`（对白关掉时收起）；读档按 Flag `set_revealed(true)`。画中画里 E / Esc 离开，
+    按过眉心就算打开。素材与 PSD 位置：`assets/art/sprites/interactables/courtyard_02/statue_compartment/`。
+  - **箱子碎片拾取物**（2026-12-20）：`scenes/components/box_fragment_pickup.tscn`
+    （`scripts/components/box_fragment_pickup.gd`，继承 Interactable，不挂 class_name）。
+    按 E 或鼠标左键点地上那块（`click_to_open`，默认开；判定框 = 贴图外框各放宽
+    `click_padding` 12 px；和按 E 同一套条件：玩家交互检测的当前目标正是这一块、玩家没被锁，
+    离得远点中也不算；在 `_unhandled_input` 里接，GUI 先吃掉的点击不算）→ 锁输入（来源 `box_fragment_inset`）→ 子节点 `InsetView`
+    （`scenes/ui/fragment_inset_view.tscn`，CanvasLayer 45，横向居中、纵向按 PSD 位置，
+    缩放 0.6）弹出画中画 → 再按 E / 点鼠标左键 → 收起、还输入、发 `collected`。
+    Flag / 梦奁 / 台词全由 Director 接 `collected` 处理。贴图 `ground_texture` /
+    `inset_texture` 在关卡场景里填（`assets/art/sprites/interactables/courtyard_03/wall_box/`）。
+    藏起来时 `can_interact()` 为 false（碰撞开关不一定补发 area_exited，靠这条让提示跟着消失）。
   - **香炉记忆第三块**：`courtyard_03_incense_memory_story_director.gd` 的
-    `_grant_box_fragment()`，三段看完、回主庭院前发放，Flag
-    `courtyard_03.box_fragment_taken`，阶段 2。幂等。
+    `_grant_box_fragment()`，三段看完、回主庭院前发放：先一句对白 → 关卡根节点
+    `FragmentInsetView`（同一个画中画场景）弹出盖子（`box_fragment_inset` = 画中画 3）→
+    再按一下收下 → Flag `courtyard_03.box_fragment_taken`、阶段 2 → 后一句。整段锁着
+    输入、必经；幂等，`_granting_fragment` 防重入。
   - **c03 第二次**（`courtyard_03_story_director.gd`，x6950 灯谜墙）：
+    墙下固定着箱子的底座 + 后板 `Props/WestWall/BoxSkeleton`（拼好前一直显示，提示拼箱位置；
+    拼好后由 `_apply_wall_box()` 换成 `BoxAssembled`）。
     `Props/WestWall/BoxSpot` → `BoxAssembly`（`scripts/ui/box_assembly_ui.gd`，复用
     CollageBoard，只发 `assembled`；Flag `courtyard_03.box_assembled`，即存档）→
     站上去 → `Cutscenes/WallMemory`（`scripts/narrative/mother_wall_memory_cutscene.gd`，
@@ -188,6 +230,75 @@
     `courtyard_03_incense_memory.tscn`（三个调查点依次开放 + 白幕文字演出），
     做完写 Flag + 挂起返回对白标记，白幕回主庭院并落回 Director 常量里的
     坐标（**不沿用存档坐标**，因为回来后要能继续往前走）。
+  - 香炉回忆 **v2 试验关**（2026-12-20，未接入流程，确认后替换上面的子关卡）：
+    `courtyard_03_incense_memory_v2.tscn`。高饱和地图（`backgrounds/incense_memory/`
+    等，坐标见 `incense_memory_map_layout.json`）× 0.5 正好铺满 1472×648 游戏区，
+    固定 Camera2D；三扇花窗是普通 `Interactable`，Director 连到窥视回忆。
+    点窗转场（都在 Director 里，参数在其 Back Pose / Window Zoom 组）：丽娘立刻换背影
+    （关卡里隐藏的 `LiniangBackPose` + Director 的 `back_pose_texture`，按玩家帧规格
+    512×512、脚底同 idle，照抄玩家 Sprite 的缩放偏移；现用
+    `sprites/liniang/liniang_back.png`，由用户给的背影原图按 idle 裙摆中心和脚底平移
+    进单格、像素未缩放；留空则不换造型）→ 镜头拉近窗下 `CameraFocus` 标记（夹在地图内）→ 渐入纯白
+    （ScreenFade 临时换成 `memory_fade_color`，结束后还原）→ 换上回忆；离开时渐白、
+    复位镜头 / 背影 / 交互提示后亮起。倒影用 `water_reflection.set_source()` 跟着换背影。
+    丽娘入景调色：人物原画的纯黑在这张高饱和浅色地图里太重，Director 的
+    `liniang_material`（`assets/shaders/sprite_scene_grade.gdshader`：纯黑抬到 `ink_color`、
+    `gamma` 提亮中间调、乘一点 `ambient_color`）在本关套到玩家 Sprite 和背影上，
+    玩家场景不动、别的关卡还是原画。倒影读原画，ReflectionMaterial 的
+    `source_gamma` / `ink_lift_color` 要和它的 `gamma` / `ink_color` 保持一致。
+    窥视回忆 = `scenes/ui/memory_peep_view.tscn`（layer 45，只管显示 / 前后两层视差
+    晃动 / 离开键，发 `dismiss_requested`，不锁人不淡入）+
+    `scenes/props/incense_memory/peep_*.tscn`（`Scene` 背景 + Skeleton2D 人物骨骼、
+    `Foreground` 花窗洞）；骨骼微动脚本 `scripts/components/bone_idle_sway.gd`，
+    幅度 / 周期 / 相位逐根在检查器调。目前没有对白和开放顺序，替换时加进
+    `courtyard_03_incense_memory_v2_story_director.gd`。回归 `tests/test_incense_memory_v2.gd`。
+    **第三块箱子碎片 + 离场（2026-12-20 接上）**：三扇窗的回忆都看完（看完退出才算一扇，
+    同一扇看几遍只算一次，不论顺序）→ Director 调 `Props/FishFragment`
+    （`scripts/components/fish_fragment_reveal.gd`）开始：鱼群（`pond_fish_school.gd` 的
+    `gather_at()`）游到这个节点的位置绕扁椭圆圈，聚着时不单条受惊 → 丽娘在走动且左右进
+    `approach_radius` 才惊（站着不动不惊），先在圆心荡开一圈大水纹，再 `scatter_from()`
+    整群朝远离她的方向冲开 → 木板（拾取物 `Pickup` = `box_fragment_pickup.tscn`，
+    水里那块用「墙边木头 4」、画中画用「画中画 3」盖子）从水下带青色、透明慢慢浮上来，
+    浮稳后轻漂、才打开交互并刷新一次玩家交互检测 → 按 E 画中画 → 再按一下收下 →
+    Director 写 `courtyard_03.box_fragment_taken`、梦奁推进一阶、下黑边
+    `DialogueBox.show_subtitle()` 一句（`FRAGMENT_TAKEN_TEXT`，占位）→ 白幕淡出，写完成 /
+    回程 Flag，关卡根脚本已换成 `courtyard_03_incense_memory_level.gd` 的
+    `return_to_courtyard()`。已经拿过这块时三扇看完直接淡出离场。木板位置固定在最左边
+    木马花窗正下方的水里（`FishFragment` 节点的位置，拾取物原点在丽娘脚下那条线上，
+    画由组件挪到水里）；和花窗交互区重叠，拾取物 `interact_priority = 1` 先提示木板；
+    收下后丽娘还站在花窗范围里，Director 把交互提示藏到离场结束。鱼群按开始聚时的距离
+    给每条鱼提速，最远的也在 `gather_max_seconds`（5 秒）内赶到圈上。
+    地图氛围（都用真实时间，不接 DreamGap）：地上的云用补齐过切口的
+    `ambient/incense_memory/*_full.png`（`tools/complete_incense_memory_clouds.py`
+    镜像外延，原图不动，坐标见 `clouds_full_layout.json`），挂 `FloatingVisual`
+    左右漂 + 上下浮；漂移幅度不能超过补齐的宽度。中景云 `MapFront/MidCloud` 例外：
+    用 `tools/complete_incense_mid_cloud.py` 补成一整朵 `mid_cloud_whole.png`（左边
+    补出云头，圆团平滑合并 + 喷枪颗粒边，接缝逐像素过渡；坐标见
+    `mid_cloud_whole_layout.json`），开场摆在原图位置，`FloatingVisual.scroll_speed`
+    一直往左走，`scroll_wrap` 两端都在画面外（飘出左边后从右边画面外接着进来）。
+    每朵云一份 `cloud_billow.gdshader` 材质、各自的 `noise_seed`：翻涌扭动
+    （`warp_pixels`）、边缘长消（`edge_breath`）、整朵浓淡起落（`opacity_breath`），
+    改云的变化幅度就调这几个 uniform。
+    小鱼 = `MapBack/Fish` 挂 `scripts/components/pond_fish_school.gd`（鱼 Sprite 要
+    `centered`，metadata `art_heading_deg` 标贴图朝向；丽娘走动时
+    左右 `startle_radius`、水下 `startle_depth`（默认 60，只算贴近水面的）方框内的
+    鱼受惊掉头，深水鱼从头顶走过也不惊）。丽娘倒影 =
+    `MapBack/PlayerReflection`（`scripts/components/water_reflection.gd` +
+    `water_reflection.gdshader`），每帧照抄玩家 Sprite 镜像，不改玩家场景。贴脚：
+    脚本按帧扫每列最低的不透明像素（裙摆下沿是一道弧），按最高那列裙边镜像、再把
+    每列的高差交给 shader 逐列错开，整条裙边和倒影接上；离水面 `contact_snap_px` 以外
+    （跳起）退回按水面线 y=483 镜像；整体不再漂移（漂了脚边会脱开）。shader 参照
+    Kingdom 一类 2D 水面倒影：脚边 `still_px` 内不动、往下逐渐横向扭开并竖向拖长，
+    远处有横向断纹，降饱和 / 压暗 / 往水色靠、描线压淡（`line_soften`），越往下越淡；
+    都在 shader 的 uniform 上调。
+    鱼激起的水纹 = `MapBack/Ripples`（`scripts/components/water_ripple_spawner.gd` +
+    `water_ripple.gdshader`）：听鱼群 `fish_startled` 按 `startle_chance`（默认 0.5）荡开大圈，平时每条鱼隔 5–12 秒点一圈小的；画面上
+    鱼的两种同时最多 `max_ripples` = 3 圈（满了时受惊的顶掉最早的小圈）。丽娘在地上
+    左右走时每走约 `step_distance` = 95 px（约一步）脚下必点一圈又小又淡的
+    （`step_chance` 默认 1，`step_line_px` / `step_alpha_scale` / `step_radius`），身后跟着
+    一小串，同时最多 `step_max` = 5 圈（满了顶掉最早那圈），另算、不占鱼的名额；线条是 `tools/extract_incense_ripple_brush.py`
+    从 far_wall 墙脚那条铅笔描边截出的 `ripple_brush.png`，沿压扁椭圆走、断成几笔、
+    近实远虚。浓淡 / 粗细 / 断笔在 Ripples 节点的 Look 组调，脚步水纹在 Step Ripple 组调。
   - `interior_01`：药碗 → 失焦 → 黑幕 → 定格 CG → 黑底解说；架子顺序解谜
     （`SequencePuzzle`）解开后露出一封信；`ColorZoneX` 按世界 X 分段去色。
   - `interior_02`：十幕皮影舞台，**唯一自己写关卡脚本的关**
@@ -220,16 +331,18 @@
     常驻地面 3 段（裂缝两侧各一段、假山连右侧高台），每段一块
     CollisionPolygon2D（上缘贴图、下缘到 y 760）；河里的桩子、倒梁交给
     RiverCrossing；裂缝里长着浮游花，两侧尖顶以下是 `FlowerHazard`
-    （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；家丁死后花 1 秒淡出隐藏（`vanish()`，整轮复位 `restore()`；2026-12-20 用户要求）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
+    （`FLOWER_HAZARD`），必须跳过去，掉进去碰到花 = 失败（用户定）；家丁死后花 1 秒淡出隐藏（`vanish()`，整轮复位 `restore()`；2026-12-20 用户要求），
+    裂缝成了 V 形空坑（人会卡在里面），脚底低于左沿 `CRACK_PIT_DEPTH` 进到 `CrackPit`（代码按地面轮廓建）就黑屏放回裂缝右侧，
+    不走全复位、不还原家丁已死的状态（2026-12-20 用户要求）；`get_floor_y_at(x)` 是唯一的地面高度来源（落位、
     重开点、鬼魂、测试都问它），河段返回水面高度。右端游廊的八列规训文字由 hallway_chase_scrolling_text.gd 各自循环下滚。
     走上右端游廊一小段（PreceptsTrigger，x 5680–5880，坡顶平台约从 5550 起）时，Director 锁输入、
-    让丽娘向左走一步再向右走一步（LookAround），再说“这些文字……”，字列照常下滚；和花窗家丁
-    现身互不相连（2026-12-18 用户定）。
+    让丽娘向左走一步再向右走一步（LookAround），随后解锁并播“这些话……”字幕。
+    字列保持直立并继续下滚。镜头轻推，环境略暗，丽娘走开后恢复。与花窗家丁现身独立触发。
     Flag `hallway_chase.precepts_seen` 防止折返、重试和读档重复。继续走到花窗首次触发 WindowEncounter
-    （scripts/narrative/hallway_window_cutscene.gd）：暂停，墙后 WindowServant 闪现、家丁三句对白、
-    Ghost/Visual.set_window_progress() 让十臂先伸再带出身体、丽娘两句对白。末次确认后 Director
-    写 hallway_chase.window_encounter_seen，start_window_chase(true) 保留前摇、跳过重复渐显；
-    重试不重播。
+    （scripts/narrative/hallway_window_cutscene.gd）：暂停，墙后 WindowServant 三次闪现、家丁三句对白、
+    领口溢墨，Ghost/Visual.set_window_progress() 分批伸手、挤出躯干，落地时字列停住。
+    确认丽娘震惊对白后 Director 写 hallway_chase.window_encounter_seen，start_window_chase(true)
+    保留前摇，字列反向并播“快逃！”字幕。重试不重播。
     美术后续补齐（用户方向：之后会有更恐怖的庭院样貌，如地上血迹、纸人
     碎片）。位置（用户定）：`courtyard_03` 解开灯谜后的出口 → 本关（第二次
     路过的游廊内部；第一次是 `courtyard_02` 开头的游廊）→ `courtyard_04`。
@@ -241,10 +354,12 @@
     不回这里；带着 Flag 进关（旧存档 / 回头走）黑着屏直接转去出口的
     target_scene，不重演教学和追逐。家丁死后左门**不开**（决策 28）。本关是神之力的
     **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
-    和用法、陷阱 B 让玩家自己发现并练习。开场由 hallway_chase_story_director.gd 调 DialogueBox 和
-    Player.scripted_jump() 让丽娘原地试跳两次。首次走到浮游花裂隙左沿前 42px 暂停，
+    和用法、陷阱 B 让玩家自己发现并练习。开场由 hallway_chase_story_director.gd 演（锁输入，全用丽娘对话框）：
+    “我这是在哪？”（受惊脸）→ Player.scripted_jump() 原地试跳一次 → “身体突然变得轻快了很多……”（受惊脸）→
+    “罢了，且往前头寻条出路罢。”（默认平静立绘）→ 读完交还操作（2026-12-20 用户定）。首次走到浮游花裂隙左沿前 42px 暂停，
     按住右方向再按空格起跳。首次接近匾额时停步，听到砸落后丽娘说话，读完对齐上升段，暂停等 Shift，恢复后沿用正常渐停。
-    穿过匾额后才单独提示松手回充，松手后再提示未蓄满也可用，全程不停步。
+    穿过匾额后才单独提示松手回充，松手后再提示未蓄满也可用，全程不停步。第一次施法蓄力条照常消耗
+    （2026-12-20 试过冻住到穿过匾额，用户否掉：怕玩家不重视蓄力条）。
     两处只暂停一次，hallway_lesson_hint.gd 画键帽和引导轨迹，重试只保留短提示，追逐中不教学。河段提示默认关闭；
     B 是**断桥渡河**
     （`RiverCrossing`，用户设定：母亲的庭院本来就有断桥和水；平时可见水和倒梁，
@@ -385,8 +500,11 @@
   用默认层，靠 ScreenFade 先黑幕遮住、再淡回来露出它）。
   **不要让 NarrationOverlay 去复用 DialogueBox**，两者是并列的两种演出。
 - 纯表现组件（只改自身变换或材质，不读输入、不碰剧情碰撞）：
-  `floating_visual` / `brightness_pulse` / `eye_follow_visual` / `flower_rig` /
-  `shadow_puppet_actor` / `color_zone_x` / `arch_bridge`（@tool 拱桥地形）。
+  `floating_visual`（上下浮，可选 `drift_amplitude` 左右漂、`scroll_speed` +
+  `scroll_wrap` 匀速平移循环，默认都是 0 = 旧行为）/
+  `brightness_pulse` / `eye_follow_visual` / `flower_rig` /
+  `shadow_puppet_actor` / `color_zone_x` / `arch_bridge`（@tool 拱桥地形）/
+  `bone_idle_sway` / `pond_fish_school` / `water_reflection` / `water_ripple_spawner`。
 - 暂停菜单：`scenes/ui/pause_menu.tscn`（PauseMenu）。由
   `LevelBase._install_pause_menu()` 自动挂，**且只在关卡自己就是
   `current_scene` 时才挂**——测试把关卡当子场景实例化时不该多出全屏 UI。

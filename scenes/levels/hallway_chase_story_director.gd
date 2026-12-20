@@ -5,7 +5,7 @@ const STORY_LOCK := &"hallway_intro"
 const WINDOW_SEEN := &"hallway_chase.window_encounter_seen"
 @onready var _encounter: Cutscene = $"../WindowEncounter"
 const TEXT_SEEN := &"hallway_chase.precepts_seen"
-## 走上右端游廊一小段后先左一步、右一步，再说“这些文字……”：[朝向, 走速比例, 秒]。
+## 初见规训，先左一步再右一步。独白出现时便可自己走出去。
 const PRECEPTS_STEPS := [
 	[-1, 0.35, 0.32],
 	[-1, 0.0, 0.22],
@@ -27,7 +27,7 @@ func _connect_actors() -> void:
 
 
 func _on_ghost_trapped_in_river() -> void:
-	_dialogue.show_subtitle("这个河能把它困住一下……再把它引到匾额处或许能拦住他！", 5.0)
+	_dialogue.show_subtitle("河能困它一时……引去匾额下，或许能拦住！", 5.0)
 
 
 func _restore_story_state() -> void:
@@ -49,11 +49,11 @@ func _on_precepts_entered(body: Node2D) -> void:
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	_player.velocity.x = 0.0
+	_level.begin_precepts()
 	await LookAround.play(_player, PRECEPTS_STEPS, get_tree())
-	# 只让丽娘驻足，字列在她眼前继续落下。
-	_dialogue.show_text("这些文字……", null, "丽娘")
-	await _dialogue.closed
+	_level.focus_on_precepts()
 	_player.end_interaction(STORY_LOCK)
+	_dialogue.show_subtitle("这些话……", 1.55)
 
 
 func _on_story_ready() -> void:
@@ -63,7 +63,8 @@ func _on_story_ready() -> void:
 	if not _player.global_position.is_equal_approx(_level.get_default_spawn_position()):
 		return
 	_player.begin_interaction(STORY_LOCK)
-	_dialogue.show_text("我这是在哪？", null, "丽娘")
+	# 前两句受惊脸，"罢了"那句转回平静（默认立绘）。翻完一句立刻开下一句，同一帧里不闪框。
+	_dialogue.show_text("我这是在哪？", _scared_portrait(), "丽娘")
 	await _dialogue.closed
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
@@ -71,8 +72,11 @@ func _on_story_ready() -> void:
 		await get_tree().physics_frame
 		while not _player.is_on_floor() or _player.velocity.y < 0.0:
 			await get_tree().physics_frame
+	_dialogue.show_text("身体突然变得轻快了很多……", _scared_portrait(), "丽娘")
+	await _dialogue.closed
+	_dialogue.show_text("罢了，且往前头寻条出路罢。", null, "丽娘")
+	await _dialogue.closed
 	_player.end_interaction(STORY_LOCK)
-	_dialogue.show_subtitle("身体突然变得轻快了很多……", 2.6)
 
 
 func _on_plaque_approached() -> void:
@@ -91,6 +95,7 @@ func _on_plaque_approached() -> void:
 func _on_window_reached() -> void:
 	if _encounter.is_playing():
 		return
+	_dialogue.clear_subtitle()
 	if StoryFlagManager.has_flag(WINDOW_SEEN):
 		_level.start_window_chase()
 		return
@@ -98,7 +103,7 @@ func _on_window_reached() -> void:
 	await _encounter.finished
 	StoryFlagManager.set_flag(WINDOW_SEEN)
 	_level.start_window_chase(true)
-	_dialogue.show_subtitle.call_deferred("快逃！", 1.65)
+	_dialogue.show_subtitle.call_deferred("快逃！", 1.65, 38, Color("ff525a"), 4.0)
 
 
 ## 惊恐脸沿用默认立绘的裁切区域，和花窗现身那句一致。

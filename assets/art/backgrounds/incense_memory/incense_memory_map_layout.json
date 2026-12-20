@@ -1,0 +1,513 @@
+{
+  "source": "香炉回忆地图.psd",
+  "canvas": [
+    2944,
+    1296
+  ],
+  "texture_scale": 1.0,
+  "coordinate_system": "Top-left of the original PSD canvas, in unscaled pixels. Stack index increases from bottom to top.",
+  "note": "香炉回忆关卡地图。图层透明度未烘焙，按 psd_opacity 设 modulate.a；blend_mode=over 的覆盖滤镜需要叠加（Overlay）shader 才能还原。above_player=true 表示在 PSD 里压在丽娘图层上面。",
+  "entries": [
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/background_white_hidden.png",
+      "psd_layer": "背景",
+      "groups": [],
+      "stack_index": 0,
+      "source_visible": false,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        1296
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/background.png",
+      "psd_layer": "背景",
+      "groups": [],
+      "stack_index": 1,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        1296
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/far_railing_reflection.png",
+      "psd_layer": "远景-栏杆倒影",
+      "groups": [],
+      "stack_index": 2,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.5607843137254902,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        1001
+      ],
+      "size": [
+        2944,
+        268
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/far_water.png",
+      "psd_layer": "远景水面",
+      "groups": [],
+      "stack_index": 3,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.6509803921568628,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        839
+      ],
+      "size": [
+        2944,
+        457
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/fish_01.png",
+      "psd_layer": "图层 27",
+      "groups": [
+        "远景-鱼"
+      ],
+      "stack_index": 4,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        796,
+        1035
+      ],
+      "size": [
+        103,
+        63
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/fish_02.png",
+      "psd_layer": "图层 28",
+      "groups": [
+        "远景-鱼"
+      ],
+      "stack_index": 5,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        836,
+        1120
+      ],
+      "size": [
+        42,
+        65
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/fish_03.png",
+      "psd_layer": "图层 29",
+      "groups": [
+        "远景-鱼"
+      ],
+      "stack_index": 6,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        705,
+        1079
+      ],
+      "size": [
+        67,
+        29
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/fish_04.png",
+      "psd_layer": "图层 30",
+      "groups": [
+        "远景-鱼"
+      ],
+      "stack_index": 7,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        763,
+        1003
+      ],
+      "size": [
+        71,
+        36
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/fish_05.png",
+      "psd_layer": "图层 31",
+      "groups": [
+        "远景-鱼"
+      ],
+      "stack_index": 8,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        679,
+        1126
+      ],
+      "size": [
+        51,
+        27
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/far_water_sparkle.png",
+      "psd_layer": "远景-水面波光",
+      "groups": [],
+      "stack_index": 9,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.4666666666666667,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        1296
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/far_wall.png",
+      "psd_layer": "远景-墙面",
+      "groups": [],
+      "stack_index": 10,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        891
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/incense_memory/window_prayer_cloth.png",
+      "psd_layer": "布条花窗",
+      "groups": [],
+      "stack_index": 11,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2097,
+        310
+      ],
+      "size": [
+        382,
+        338
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/incense_memory/window_wooden_horse.png",
+      "psd_layer": "木马花窗",
+      "groups": [],
+      "stack_index": 12,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        390,
+        279
+      ],
+      "size": [
+        416,
+        366
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/incense_memory/window_incense_burner.png",
+      "psd_layer": "香炉花窗",
+      "groups": [],
+      "stack_index": 13,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        1260,
+        344
+      ],
+      "size": [
+        424,
+        267
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/liniang/incense_memory_pose.png",
+      "psd_layer": "丽娘",
+      "groups": [],
+      "stack_index": 14,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        789,
+        468
+      ],
+      "size": [
+        245,
+        499
+      ],
+      "above_player": false
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/mid_cloud.png",
+      "psd_layer": "中景-云雾（可运动",
+      "groups": [],
+      "stack_index": 15,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.6705882352941176,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        484
+      ],
+      "size": [
+        1368,
+        524
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/front_railing.png",
+      "psd_layer": "前景-栏杆",
+      "groups": [],
+      "stack_index": 16,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        724
+      ],
+      "size": [
+        2944,
+        291
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/front_eaves.png",
+      "psd_layer": "前景-屋檐",
+      "groups": [],
+      "stack_index": 17,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 1.0,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        174
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_06.png",
+      "psd_layer": "6",
+      "groups": [
+        "云雾（可安骨骼运动"
+      ],
+      "stack_index": 18,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.6705882352941176,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        674,
+        686
+      ],
+      "size": [
+        2270,
+        610
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_04.png",
+      "psd_layer": "4",
+      "groups": [
+        "云雾（可安骨骼运动"
+      ],
+      "stack_index": 19,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.4745098039215686,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        1117,
+        600
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_03.png",
+      "psd_layer": "3",
+      "groups": [
+        "云雾（可安骨骼运动"
+      ],
+      "stack_index": 20,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.6705882352941176,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        536,
+        344
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_02.png",
+      "psd_layer": "2",
+      "groups": [
+        "云雾（可安骨骼运动"
+      ],
+      "stack_index": 21,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.611764705882353,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        2126,
+        0
+      ],
+      "size": [
+        818,
+        468
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/sprites/ambient/incense_memory/cloud_01.png",
+      "psd_layer": "云雾1",
+      "groups": [
+        "云雾（可安骨骼运动"
+      ],
+      "stack_index": 22,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.592156862745098,
+      "opacity_baked": false,
+      "blend_mode": "norm",
+      "canvas_pos": [
+        0,
+        826
+      ],
+      "size": [
+        674,
+        360
+      ],
+      "above_player": true
+    },
+    {
+      "file": "res://assets/art/backgrounds/incense_memory/overlay_filter.png",
+      "psd_layer": "覆盖滤镜",
+      "groups": [],
+      "stack_index": 23,
+      "source_visible": true,
+      "group_visible": true,
+      "psd_opacity": 0.2235294117647059,
+      "opacity_baked": false,
+      "blend_mode": "over",
+      "canvas_pos": [
+        0,
+        0
+      ],
+      "size": [
+        2944,
+        1296
+      ],
+      "above_player": true
+    }
+  ],
+  "empty_layers": []
+}
