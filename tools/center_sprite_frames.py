@@ -6,8 +6,14 @@ horizontal center sits on the cell's midline. Vertical position is untouched.
 Shifts are whole pixels (no resampling). Vacated pixels are filled with the
 sheet's own background pixel (top-left corner), so transparency/white is kept.
 
+With --ref, the shifts are measured on REF.png instead of IN.png and applied
+to IN.png. Use it for a variant sheet painted over the same body (e.g. the
+candle walk is the original walk with redrawn arms), so both sheets get
+identical per-frame shifts and stay aligned when the game swaps between them.
+
 Usage:
     python tools/center_sprite_frames.py IN.png OUT.png [--frame-w 512] [--head-h 60]
+    python tools/center_sprite_frames.py IN.png OUT.png --ref REF.png
     python tools/center_sprite_frames.py IN.png --check   # only print centers
 """
 from __future__ import annotations
@@ -56,10 +62,15 @@ def main() -> int:
     ap.add_argument("--frame-w", type=int, default=512)
     ap.add_argument("--head-h", type=int, default=60)
     ap.add_argument("--check", action="store_true", help="only report head centers")
+    ap.add_argument("--ref", help="measure head centers on this sheet instead of IN")
     args = ap.parse_args()
 
     img = Image.open(args.src).convert("RGBA")
     sheet = np.array(img)
+    ref = np.array(Image.open(args.ref).convert("RGBA")) if args.ref else sheet
+    if ref.shape != sheet.shape:
+        print(f"--ref size {ref.shape} differs from {sheet.shape}", file=sys.stderr)
+        return 1
     fw = args.frame_w
     n = sheet.shape[1] // fw
     mid = fw / 2.0
@@ -68,7 +79,7 @@ def main() -> int:
     out = sheet.copy()
     for i in range(n):
         cell = sheet[:, i * fw:(i + 1) * fw]
-        cx = head_center_x(cell, args.head_h)
+        cx = head_center_x(ref[:, i * fw:(i + 1) * fw], args.head_h)
         dx = int(round(mid - cx))
         if args.check or args.dst is None:
             print(f"frame {i + 1}: head cx = {cx:.1f}  (off {cx - mid:+.1f})")
