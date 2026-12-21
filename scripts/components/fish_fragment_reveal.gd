@@ -1,6 +1,8 @@
 extends Node2D
 ## 鱼群引出箱子碎片（香炉回忆 v2）。导演调 `start()` 之后：
-##   所有鱼游到本节点的位置绕圈 → 丽娘走近（在走动、左右 `approach_radius` 以内）→
+##   （鱼群已经聚在离这里远的地方时，原地再绕一会儿；没聚、丽娘又离得远时，先游到她
+##   脚边绕一会儿）再整群领着游回本节点的位置 →
+##   所有鱼在本节点的位置绕圈 → 丽娘走近（在走动、左右 `approach_radius` 以内）→
 ##   鱼群受惊、朝远离她的方向散开，荡开一圈大水纹 → 木板从水下慢慢浮上来 →
 ##   浮稳后可以按 E 调查（拾取物自带画中画，见 `box_fragment_pickup.gd`）。
 ##
@@ -18,12 +20,22 @@ signal scattered
 signal revealed
 signal collected(player: Node)
 
-enum State { IDLE, GATHERING, SCATTERED, EMERGING, READY, DONE }
+enum State { IDLE, LEADING, GATHERING, SCATTERED, EMERGING, READY, DONE }
 
 @export var fish_school_path: NodePath
 @export var ripples_path: NodePath
 @export var player_path: NodePath
 @export var pickup_path: NodePath = ^"Pickup"
+
+@export_group("Lead")
+## 丽娘离圆心比这远（世界 px）时，鱼群先到她脚边、再领她过来；近了就直接在圆心聚。
+@export var lead_min_distance: float = 260.0
+## 鱼都游到她脚边的圈上之后，再绕多久出发。
+@export var lead_hold_seconds: float = 1.6
+## 等鱼游到她脚边最多等多久（秒），超时没到齐也开始绕圈计时，免得卡住。
+@export var lead_arrive_timeout: float = 5.0
+## 领路时圈整体游动的速度（世界 px/s）；比丽娘走得慢，她会跟在后面或走到前面等。
+@export var lead_speed: float = 170.0
 
 @export_group("Approach")
 ## 丽娘左右离圆心多近（世界 px）、并且在走动，鱼群就受惊。要比鱼绕的圈宽。
@@ -54,6 +66,9 @@ enum State { IDLE, GATHERING, SCATTERED, EMERGING, READY, DONE }
 
 var _state: State = State.IDLE
 var _gather_elapsed: float = 0.0
+var _lead_elapsed: float = 0.0
+var _lead_wait: float = 0.0
+var _lead_gliding: bool = false
 var _visual_rest: Vector2 = Vector2.ZERO
 var _bob_tween: Tween = null
 
@@ -77,10 +92,28 @@ func _ready() -> void:
 func start() -> void:
 	if _state != State.IDLE:
 		return
-	_state = State.GATHERING
 	_gather_elapsed = 0.0
-	if _school != null and _school.has_method(&"gather_at"):
-		_school.call(&"gather_at", _school.to_local(global_position))
+	_lead_elapsed = 0.0
+	_lead_wait = 0.0
+	_lead_gliding = false
+	# 鱼群已经聚着（导演让它围在最后看的那扇窗下引路）：就从那里领过来，不重新聚。
+	var already := _school != null and _school.has_method(&"is_gathering") \
+		and bool(_school.call(&"is_gathering"))
+	var from_x := INF
+	if already:
+		from_x = _school.to_global(_school.call(&"get_gather_point")).x
+	elif _player != null:
+		from_x = _player.global_position.x
+	var lead := _school != null and _school.has_method(&"glide_gather_to") and from_x != INF \
+		and absf(from_x - global_position.x) > lead_min_distance
+	if lead:
+		_state = State.LEADING
+		if not already:
+			_school.call(&"gather_at", _school.to_local(Vector2(_player.global_position.x, global_position.y)))
+	else:
+		_state = State.GATHERING
+		if _school != null and _school.has_method(&"gather_at"):
+			_school.call(&"gather_at", _school.to_local(global_position))
 	set_process(true)
 
 
@@ -97,7 +130,15 @@ func get_pickup() -> Area2D:
 	return _pickup
 
 
+## 鱼群是不是正在领路（先到丽娘脚边、再游回圆心的那一段）。
+func is_leading() -> bool:
+	return _state == State.LEADING
+
+
 func _process(delta: float) -> void:
+	if _state == State.LEADING:
+		_update_lead(delta)
+		return
 	if _state != State.GATHERING:
 		set_process(false)
 		return
@@ -105,6 +146,24 @@ func _process(delta: float) -> void:
 	var gathered := _school != null and bool(_school.call(&"is_gathered"))
 	if (gathered or _gather_elapsed >= arm_timeout) and _player_approaching():
 		_scatter()
+
+
+func _update_lead(delta: float) -> void:
+	if not _lead_gliding:
+		# 先等鱼游到她脚边（或超时），到齐了才开始算绕圈的时间。
+		_lead_wait += delta
+		if bool(_school.call(&"is_gathered")) or _lead_wait >= lead_arrive_timeout:
+			_lead_elapsed += delta
+		if _lead_elapsed < lead_hold_seconds:
+			return
+		_lead_gliding = true
+		var from := _school.to_global(_school.call(&"get_gather_point"))
+		var seconds := from.distance_to(global_position) / maxf(lead_speed, 1.0)
+		_school.call(&"glide_gather_to", _school.to_local(global_position), seconds)
+		return
+	if not bool(_school.call(&"is_gliding")):
+		_state = State.GATHERING
+		_gather_elapsed = 0.0
 
 
 func _player_approaching() -> bool:

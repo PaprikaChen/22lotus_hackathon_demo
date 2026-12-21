@@ -1,4 +1,4 @@
-[gd_scene load_steps=63 format=3]
+[gd_scene load_steps=72 format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/courtyard_03_incense_memory_level.gd" id="level"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
@@ -14,6 +14,15 @@
 [ext_resource type="Shader" path="res://assets/shaders/overlay_blend.gdshader" id="overlay_shader"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://bpiw7x5ixxoa2" path="res://assets/audio/music/02memory.mp3" id="bgm_stream"]
+[ext_resource type="Script" path="res://scripts/narrative/memory_line_player.gd" id="line_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/narration_overlay.tscn" id="narration"]
+[ext_resource type="AudioStream" uid="uid://jf2wyw1utn1b" path="res://assets/audio/music/young liniang/01春香，死人还会回来吗？.mp3" id="voice01"]
+[ext_resource type="AudioStream" uid="uid://d2u434h44b6vt" path="res://assets/audio/music/young liniang/03可香一点，她就来了。香灭了，就又不见了.mp3" id="voice03"]
+[ext_resource type="AudioStream" uid="uid://bxg3kv7j47ig" path="res://assets/audio/music/young liniang/05她量我有多高，陪我骑马 还讲江州的雨，岷山的雪.mp3" id="voice05"]
+[ext_resource type="AudioStream" uid="uid://18lam0a1qcq6" path="res://assets/audio/music/young liniang/07我不知道。.mp3" id="voice07"]
+[ext_resource type="AudioStream" uid="uid://drj28c81iixpd" path="res://assets/audio/music/young liniang/08可她认得我.mp3" id="voice08"]
+[ext_resource type="AudioStream" uid="uid://cf7mrish4pwd1" path="res://assets/audio/music/young liniang/10不来了。.mp3" id="voice10"]
+[ext_resource type="AudioStream" uid="uid://c5ngurk56u3k0" path="res://assets/audio/music/young liniang/12她说，不能老在梦里待着。.mp3" id="voice12"]
 [ext_resource type="Script" path="res://scripts/components/floating_visual.gd" id="floating"]
 [ext_resource type="Script" path="res://scripts/components/pond_fish_school.gd" id="fish_school"]
 [ext_resource type="Script" path="res://scripts/components/water_reflection.gd" id="reflection_script"]
@@ -428,6 +437,17 @@ player_path = NodePath("../../Player")
 [node name="DialogueBox" parent="." instance=ExtResource("dialogue_box")]
 player_path = NodePath("../Player")
 
+[node name="YoungLiniangVoice" type="AudioStreamPlayer" parent="."]
+
+[node name="MemoryLines" type="Node" parent="."]
+script = ExtResource("line_player")
+dialogue_box_path = NodePath("../DialogueBox")
+voice_player_path = NodePath("../YoungLiniangVoice")
+
+[node name="NarrationOverlay" parent="." instance=ExtResource("narration")]
+advance_actions = Array[StringName]([&"ui_accept", &"interact"])
+advance_on_click = true
+
 [node name="Fade" parent="." instance=ExtResource("fade")]
 
 [node name="StoryDirector" type="Node" parent="."]
@@ -445,7 +465,14 @@ incense_burner_window_path = NodePath("../Props/IncenseBurnerWindow")
 wooden_horse_window_path = NodePath("../Props/WoodenHorseWindow")
 prayer_cloth_window_path = NodePath("../Props/PrayerClothWindow")
 fragment_reveal_path = NodePath("../Props/FishFragment")
+fish_school_path = NodePath("../MapBack/Fish")
 dialogue_box_path = NodePath("../DialogueBox")
+line_player_path = NodePath("../MemoryLines")
+narration_path = NodePath("../NarrationOverlay")
+young_liniang_voices = Array[AudioStream]([ExtResource("voice01"), ExtResource("voice03"), ExtResource("voice05"), ExtResource("voice07"), ExtResource("voice08"), ExtResource("voice10"), ExtResource("voice12")])
+incense_burner_window_art_path = NodePath("../MapBack/WindowIncenseBurner")
+wooden_horse_window_art_path = NodePath("../MapBack/WindowWoodenHorse")
+prayer_cloth_window_art_path = NodePath("../MapBack/WindowPrayerCloth")
 incense_burner_vignette = ExtResource("v_burner")
 wooden_horse_vignette = ExtResource("v_horse")
 prayer_cloth_vignette = ExtResource("v_cloth")

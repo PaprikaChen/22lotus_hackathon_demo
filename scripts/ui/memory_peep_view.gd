@@ -55,6 +55,9 @@ var _time: float = 0.0
 var _view_time: float = 0.0
 var _held: bool = true
 var _dismiss_sent: bool = false
+## 关掉时离开键不响应、提示不出现（调用方在放对白时关掉，放完再打开）。
+var _dismiss_enabled: bool = true
+var _enabled_time: float = 0.0
 
 
 func _ready() -> void:
@@ -70,9 +73,11 @@ func _process(delta: float) -> void:
 		return
 	_time += delta * sway_speed
 	_view_time += delta
+	if _dismiss_enabled:
+		_enabled_time += delta
 	_apply_sway()
 	_poll_dismiss()
-	if _view_time >= min_view_seconds and not _dismiss_sent:
+	if _can_dismiss() and not _dismiss_sent:
 		_hint.modulate.a = minf(1.0, _hint.modulate.a + delta / maxf(hint_fade_seconds, 0.01))
 
 
@@ -93,7 +98,9 @@ func open(vignette: PackedScene) -> void:
 	_foreground_layer = _content.get_node_or_null(^"Foreground") as Node2D
 	_time = 0.0
 	_view_time = 0.0
+	_enabled_time = 0.0
 	_dismiss_sent = false
+	_dismiss_enabled = true
 	# 打开那一下的按键还按着时，要先松开才算新的一次。
 	_held = _is_dismiss_pressed()
 	_hint.modulate.a = 0.0
@@ -118,6 +125,27 @@ func is_open() -> bool:
 
 func is_dismiss_requested() -> bool:
 	return _dismiss_sent
+
+
+## 开 / 关离开键和「按 E 返回」提示。每次 open() 都会恢复成开。重新打开时那一下
+## 还按着的键（比如刚跳过最后一句对白）要先松开才算。`request_dismiss()` 不受影响。
+func set_dismiss_enabled(enabled: bool) -> void:
+	if enabled == _dismiss_enabled:
+		return
+	_dismiss_enabled = enabled
+	_enabled_time = 0.0
+	_held = _is_dismiss_pressed()
+	if not enabled:
+		_hint.modulate.a = 0.0
+
+
+func is_dismiss_enabled() -> bool:
+	return _dismiss_enabled
+
+
+## 「按 E 返回」提示现在的不透明度（测试用）。
+func get_hint_alpha() -> float:
+	return _hint.modulate.a
 
 
 ## 请求离开（离开键和测试都走这里）。每次打开只发一次。
@@ -175,9 +203,14 @@ func _place_layer(layer: Node2D, offset: Vector2) -> void:
 
 func _poll_dismiss() -> void:
 	var pressed := _is_dismiss_pressed()
-	if pressed and not _held and _view_time >= min_view_seconds:
+	if pressed and not _held and _can_dismiss():
 		request_dismiss()
 	_held = pressed
+
+
+## 打开后看够 min_view_seconds、离开键开着，且重新打开后至少过了一小会儿。
+func _can_dismiss() -> bool:
+	return _dismiss_enabled and _view_time >= min_view_seconds and _enabled_time >= 0.2
 
 
 func _is_dismiss_pressed() -> bool:

@@ -40,6 +40,12 @@ signal session_finished
 @export var line_fade_duration: float = 0.15
 ## 每句至少停留这么久才接受推进，防连按一路跳过。
 @export var min_hold_time: float = 0.25
+## 推进用的动作（上升沿）。默认只认空格 / 回车，和原来一样；关卡可以加上 E。
+@export var advance_actions: Array[StringName] = [&"ui_accept"]
+## 鼠标左键也能推进。
+@export var advance_on_click: bool = false
+## 右下角的推进提示。
+@export var continue_hint_text: String = "空格 ▸"
 ## 说话人立绘：只有 `portrait_speaker` 这个人名带图，其他人（含幼年角色）不带。
 ## 规则和 dialogue_box.gd 一致，图片由场景指定，脚本不依赖素材路径。
 @export var portrait: Texture2D = null
@@ -150,7 +156,7 @@ func _build() -> void:
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -72.0
 	_hint.offset_bottom = -40.0
-	_hint.text = "空格 ▸"
+	_hint.text = continue_hint_text
 	_hint.visible = false
 	_root.add_child(_hint)
 
@@ -173,7 +179,7 @@ func _process(delta: float) -> void:
 	if not _awaiting_line:
 		return
 	_elapsed += delta
-	var accept := Input.is_action_pressed("ui_accept")
+	var accept := _is_advance_pressed()
 	if (not _busy and _elapsed >= min_hold_time
 			and accept and not _accept_held):
 		_close_line()
@@ -182,6 +188,20 @@ func _process(delta: float) -> void:
 
 func is_showing() -> bool:
 	return _session_open
+
+
+## 正在等玩家推进的这一页的文字（测试用；没在等时是空串）。
+func get_current_text() -> String:
+	return _label.text if _awaiting_line else ""
+
+
+func _is_advance_pressed() -> bool:
+	if advance_on_click and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return true
+	for action: StringName in advance_actions:
+		if InputMap.has_action(action) and Input.is_action_pressed(action):
+			return true
+	return false
 
 
 # --- Public API -----------------------------------------------------------------

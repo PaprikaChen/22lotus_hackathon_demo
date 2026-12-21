@@ -177,7 +177,16 @@
     点纸卷 → 收起、还输入 → 发
     `note_found` 再发 `text_requested(display_text)`（笔记原文在节点的 `display_text` 上，关卡照常
     送进对白框）。Director 接 `note_found`：写 Flag `courtyard_02.herb_note_found`、铺
-    `PaperOverlay`（对白关掉时收起）；读档按 Flag `set_revealed(true)`。画中画里 E / Esc 离开，
+    `PaperOverlay`，两页纸张图（`PaperNote` / `PaperNotePage2`，素材 `herb_note_page_1/2.png`）
+    听对白框 `line_shown` 按 `HERB_NOTE_PAGE_START_LINES` 翻页，对白关掉时收起、复位并断开监听；
+    两页一直叠着铺（当前页 z_index 1、原色；另一页 z 0、压暗 `PAPER_BACK_PAGE_TINT` 垫在后面，
+    靠两张素材本身的错位露出边角，提示有两页），真换页时放 `PaperOverlay/PageTurnSound`；
+    下巴起滑时放画中画里的 `ChinSlideSound`（机关被打断就停）。两个音效都是 CC0 录音，来源见
+    `assets/audio/sfx/stone/SOURCES.md`、`assets/audio/sfx/paper/SOURCES.md`；
+    字幕引号用“”，署名“云游”（母亲笔名）。笔记对白关掉的同一刻（`_on_herb_note_closed()`）三尊石像
+    换成睁眼的：`Background/StatuesEyesOpen`（`statues_eyes_open.png`，从中景同位置裁出、只有眼睛
+    不同，z -1 盖在 Backdrop 上、FlowerRig 照旧画在它前面），看笔记时纸张图底下仍是闭眼，收起才换；
+    读档按 Flag `set_revealed(true)` 并保持睁眼。画中画里 E / Esc 离开，
     按过眉心就算打开。素材与 PSD 位置：`assets/art/sprites/interactables/courtyard_02/statue_compartment/`。
   - **箱子碎片拾取物**（2026-12-20）：`scenes/components/box_fragment_pickup.tscn`
     （`scripts/components/box_fragment_pickup.gd`，继承 Interactable，不挂 class_name）。
@@ -226,11 +235,12 @@
     的左右闸门，**一个场景一整条长卷**，不分屏不传送。老的
     `ExplorationArea` + `AreaFlowController` 多屏流转只有 `old_courtyard`
     还在用，新关卡不要再走那条路。
-  - `courtyard_03` 的灯笼区会跳到子关卡
-    `courtyard_03_incense_memory.tscn`（三个调查点依次开放 + 白幕文字演出），
+  - `courtyard_03` 的灯笼区会跳到子关卡（Director 常量 `INCENSE_MEMORY_SCENE`，
+    2026-12-21 起指向 v2；旧版 `courtyard_03_incense_memory.tscn` 三个调查点依次开放 +
+    白幕文字演出，留作参考，`test_courtyard_03_wall` 还直接拿它测碎片），
     做完写 Flag + 挂起返回对白标记，白幕回主庭院并落回 Director 常量里的
     坐标（**不沿用存档坐标**，因为回来后要能继续往前走）。
-  - 香炉回忆 **v2 试验关**（2026-12-20，未接入流程，确认后替换上面的子关卡）：
+  - 香炉回忆 **v2**（2026-12-20 做，2026-12-21 接入流程替换旧版）：
     `courtyard_03_incense_memory_v2.tscn`。高饱和地图（`backgrounds/incense_memory/`
     等，坐标见 `incense_memory_map_layout.json`）× 0.5 正好铺满 1472×648 游戏区，
     固定 Camera2D；三扇花窗是普通 `Interactable`，Director 连到窥视回忆。
@@ -250,18 +260,43 @@
     晃动 / 离开键，发 `dismiss_requested`，不锁人不淡入）+
     `scenes/props/incense_memory/peep_*.tscn`（`Scene` 背景 + Skeleton2D 人物骨骼、
     `Foreground` 花窗洞）；骨骼微动脚本 `scripts/components/bone_idle_sway.gd`，
-    幅度 / 周期 / 相位逐根在检查器调。目前没有对白和开放顺序，替换时加进
-    `courtyard_03_incense_memory_v2_story_director.gd`。回归 `tests/test_incense_memory_v2.gd`。
-    **第三块箱子碎片 + 离场（2026-12-20 接上）**：三扇窗的回忆都看完（看完退出才算一扇，
-    同一扇看几遍只算一次，不论顺序）→ Director 调 `Props/FishFragment`
-    （`scripts/components/fish_fragment_reveal.gd`）开始：鱼群（`pond_fish_school.gd` 的
-    `gather_at()`）游到这个节点的位置绕扁椭圆圈，聚着时不单条受惊 → 丽娘在走动且左右进
+    幅度 / 周期 / 相位逐根在检查器调。木马回忆里的木马也挂一根骨骼
+    （`Skeleton2D/WoodenHorseBone`，关节在摇板和画布底边交界处，1.5° / 2.8 秒前后轻摇；
+    贴图被画布底边截断，关节放在截断线上，摇的时候截断处才不会露出来）。
+    回归 `tests/test_incense_memory_v2.gd`。
+    **叙事（2026-12-21，从旧版搬来）**：固定顺序 香炉 → 木马 → 岁安绦
+    （`_story_step`）。没轮到的窗交互区关掉（改完刷新玩家交互检测）、窗画压到
+    `locked_window_alpha`；轮到的那扇窗画 rgb 缓慢呼吸发亮（`active_window_glow`）；看过的
+    随时可以再看，只放画面不放台词和旁白。**鱼群引路**：进关起鱼群（Director 的
+    `fish_school_path`）就围在轮到的那扇窗下面绕圈（和木板同一深度，`fish_guide_y` 负数 =
+    跟 FishFragment 走），每看完一扇 `glide_gather_to()` 整圈游到下一扇窗下
+    （`fish_guide_speed`）；聚着时不单条受惊，所以平时自由游 / 受惊散开的样子要等木板那段
+    惊散之后才看得到。测试要测自由游动时先 `release()`，测完 `refresh_fish_guide()` 围回去。第一次看：窥视回忆打开后先
+    `MemoryPeepView.set_dismiss_enabled(false)`，由关卡里的 `MemoryLines`
+    （`scripts/narrative/memory_line_player.gd`）把台词逐句放成 DialogueBox 下黑边字幕
+    （春香淡蓝、旁白灰、其余白；有说话人的对白每页加“”（`quote_dialogue`），画外旁白不加；
+    幼年丽娘的句子同步放录音 `YoungLiniangVoice`，
+    一句录音拆几页时按字数分时长；E / 空格 / 点击跳到下一句）；放完才允许离开。
+    台词里的 `cue` 交给回忆场景根节点的 `scripts/components/peep_cues.gd`：木马
+    ride / soft / still 改骨骼摇幅，岁安绦 gust 让两根绦子起一阵风再落回。退出回忆后
+    白幕不急着淡开，先在上面放旧版那段旁白（`NarrationOverlay`，`\n\n` 分页，本关开了
+    E / 点击也能翻页），翻完才淡开；第一扇看完丽娘自己接一句 `ADULT_ECHO_TEXT`。
+    台词和旁白都在 Director 常量 / `_lines_for()` 里，三句字幕按录音改过（死人 / 她量我
+    有多高 / 我不知道）。年份卡片没做，香烟提示没做（没有单独的烟层）。
+    **第三块箱子碎片 + 离场（2026-12-20 接上）**：三扇窗按顺序都看完（看完退出才算一扇）
+    → Director 调 `Props/FishFragment`
+    （`scripts/components/fish_fragment_reveal.gd`）开始：鱼群正围在最后那扇（岁安绦）窗下，
+    离木板超过 `lead_min_distance`，就在原地再绕 `lead_hold_seconds`（没到齐先等，最多
+    `lead_arrive_timeout`），然后 `glide_gather_to()` 慢慢游回木马花窗下（领路）；鱼群没在
+    聚（关掉引路时）而丽娘离得远，就先聚到她脚边再领；离得近就直接去木板处。鱼群（`pond_fish_school.gd` 的
+    `gather_at()`）在这个节点的位置绕扁椭圆圈，聚着时不单条受惊 → 丽娘在走动且左右进
     `approach_radius` 才惊（站着不动不惊），先在圆心荡开一圈大水纹，再 `scatter_from()`
     整群朝远离她的方向冲开 → 木板（拾取物 `Pickup` = `box_fragment_pickup.tscn`，
     水里那块用「墙边木头 4」、画中画用「画中画 3」盖子）从水下带青色、透明慢慢浮上来，
-    浮稳后轻漂、才打开交互并刷新一次玩家交互检测 → 按 E 画中画 → 再按一下收下 →
+    浮稳后轻漂、才打开交互并刷新一次玩家交互检测，同时下黑边一句 `FRAGMENT_FOUND_TEXT`
+    （占位）→ 按 E 或点木板画中画 → 再按一下收下 →
     Director 写 `courtyard_03.box_fragment_taken`、梦奁推进一阶、下黑边
-    `DialogueBox.show_subtitle()` 一句（`FRAGMENT_TAKEN_TEXT`，占位）→ 白幕淡出，写完成 /
+    `DialogueBox.show_subtitle()` 一句（`FRAGMENT_TAKEN_TEXT`「她把它收进了梦奁。」）→ 白幕淡出，写完成 /
     回程 Flag，关卡根脚本已换成 `courtyard_03_incense_memory_level.gd` 的
     `return_to_courtyard()`。已经拿过这块时三扇看完直接淡出离场。木板位置固定在最左边
     木马花窗正下方的水里（`FishFragment` 节点的位置，拾取物原点在丽娘脚下那条线上，

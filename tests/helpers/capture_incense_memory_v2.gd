@@ -80,6 +80,9 @@ func _ready() -> void:
 		await _wait(0.6)
 		shots["walk_fish_after"] = await _grab()
 
+	var lines := level.get_node("MemoryLines")
+	var narration := level.get_node("NarrationOverlay")
+	var dialogue := level.get_node("DialogueBox")
 	for window_name: StringName in WINDOWS:
 		if not peeps:
 			break
@@ -87,6 +90,8 @@ func _ready() -> void:
 		player.global_position = Vector2(window.global_position.x, 483.0)
 		await _wait(0.2)
 		var key := String(window_name).to_snake_case()
+		# 窗前一张：看哪扇亮着、哪扇还暗着。
+		shots[key + "_0_order"] = await _grab()
 		window.interact(player)
 		# 转场：刚点下（换背影）一张、拉近中途一张、开始泛白后一张。
 		shots[key + "_click"] = await _grab()
@@ -96,13 +101,38 @@ func _ready() -> void:
 		shots[key + "_white"] = await _grab()
 		while not peep.is_open():
 			await get_tree().process_frame
-		await _wait(0.9)
+		# 第一句字幕一张；跳到第二句（带动作提示）隔 gap 秒再一张。
+		await _wait(float(lines.get(&"lead_in_seconds")) + 0.5)
 		shots[key + "_a"] = await _grab()
+		lines.call(&"advance")
 		await _wait(gap)
 		shots[key + "_b"] = await _grab()
+		lines.call(&"skip_all")
+		while not bool(peep.call(&"is_dismiss_enabled")) or peep.call(&"get_hint_alpha") < 0.9:
+			await get_tree().process_frame
+		shots[key + "_c_hint"] = await _grab()
 		peep.request_dismiss()
+		# 退出后白幕上的旁白：第一页一张，然后一页页翻完。
+		while narration.call(&"get_current_text") == "":
+			await get_tree().process_frame
+		await _wait(0.6)
+		shots[key + "_d_narration"] = await _grab()
+		while narration.is_showing():
+			narration.call(&"advance")
+			await get_tree().process_frame
+		# 第一扇窗后丽娘自己那句回声。
+		var t := 0.0
+		while not bool(dialogue.call(&"is_showing")) and director.is_playing() and t < 3.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		if bool(dialogue.call(&"is_showing")):
+			await _wait(0.8)
+			shots[key + "_e_echo"] = await _grab()
+			dialogue.call(&"advance")
 		while director.is_playing():
 			await get_tree().process_frame
+		await _wait(float(director.get(&"window_state_fade_seconds")) + 0.2)
+		shots[key + "_f_after"] = await _grab()
 
 	_save(shots, out)
 
@@ -239,8 +269,22 @@ func _capture_fragment(level: Node, player: CharacterBody2D, shots: Dictionary) 
 	var school := level.get_node("MapBack/Fish")
 	var pickup := reveal.call(&"get_pickup") as Area2D
 	var center := reveal.global_position
-	player.global_position = Vector2(center.x + 300.0, 483.0)
+	# 照实际流程：鱼群正围在最后一扇（岁安绦）窗下，丽娘刚从那扇窗回来；再领去木马窗下。
+	var cloth := level.get_node("Props/PrayerClothWindow") as Node2D
+	school.call(&"gather_at", school.to_local(Vector2(cloth.global_position.x, center.y)))
+	player.global_position = Vector2(cloth.global_position.x + 30.0, 483.0)
+	player.lock_input(&"capture")
+	var lt := 0.0
+	while not bool(school.call(&"is_gathered")) and lt < 8.0:
+		await get_tree().process_frame
+		lt += get_process_delta_time()
 	reveal.call(&"start")
+	await _wait(float(reveal.get(&"lead_hold_seconds")) * 0.6)
+	shots["frag_0_lead"] = await _grab()
+	await _wait(float(reveal.get(&"lead_hold_seconds")) * 0.4 + 1.6)
+	shots["frag_0_lead_glide"] = await _grab()
+	player.unlock_input(&"capture")
+	player.global_position = Vector2(center.x + 300.0, 483.0)
 	var t := 0.0
 	while not bool(school.call(&"is_gathered")) and t < 8.0:
 		await get_tree().process_frame

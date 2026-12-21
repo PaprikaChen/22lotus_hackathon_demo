@@ -18,6 +18,7 @@ extends Node2D
 ## 聚鱼（导演调）：`gather_at()` 让所有鱼游到一个点、绕着它打转（水面带很扁，
 ## 所以绕的是一个扁椭圆，侧面看就是来回穿梭）；聚着时丽娘走近不会单条受惊，
 ## 由导演判断时机调 `scatter_from()`，整群一起朝远离那个点的方向炸开，之后照常游。
+## `glide_gather_to()` 让整个圈平移到别处（引路 / 领路）；`release()` 不惊扰地散开。
 ##
 ## 刻意不挂 class_name：新全局类名在编辑器扫描前对 headless 运行不可见。
 
@@ -124,6 +125,12 @@ var _gathering: bool = false
 var _gather_point: Vector2 = Vector2.ZERO
 var _gather_time: float = 0.0
 var _gathered_emitted: bool = false
+## 整个圈平移（领路）：从哪到哪、用多久、走了多久、平均速度（本地 px/s）。
+var _glide_from: Vector2 = Vector2.ZERO
+var _glide_to: Vector2 = Vector2.ZERO
+var _glide_seconds: float = 0.0
+var _glide_elapsed: float = 0.0
+var _glide_speed: float = 0.0
 
 
 func _ready() -> void:
@@ -155,11 +162,16 @@ func _process(delta: float) -> void:
 		return
 	if _gathering:
 		_gather_time += delta
+		var gliding := is_gliding()
+		if gliding:
+			_glide_elapsed += delta
+			_gather_point = _glide_from.lerp(_glide_to,
+				smoothstep(0.0, 1.0, clampf(_glide_elapsed / _glide_seconds, 0.0, 1.0)))
 		var all_arrived := true
 		for f in _fish:
 			if not _update_gather_fish(f, delta):
 				all_arrived = false
-		if all_arrived and not _gathered_emitted:
+		if all_arrived and not gliding and not _gathered_emitted:
 			_gathered_emitted = true
 			gathered.emit()
 		return
@@ -202,6 +214,9 @@ func gather_at(local_point: Vector2) -> void:
 	_gather_time = 0.0
 	_gathered_emitted = false
 	_gathering = true
+	_glide_seconds = 0.0
+	_glide_elapsed = 0.0
+	_glide_speed = 0.0
 	var n := float(maxi(_fish.size(), 1))
 	var dir := 1.0 if _rng.randf() < 0.5 else -1.0
 	for i in _fish.size():
@@ -215,6 +230,24 @@ func gather_at(local_point: Vector2) -> void:
 		f.gather_speed_cap = maxf(gather_speed, far / maxf(gather_max_seconds, 0.1))
 
 
+## 聚着的圈整体游到 `local_point`（本地坐标），用 `seconds` 秒；鱼跟着圈游（领路用）。
+## 到了以后重新算一次“到齐”，再发 `gathered`。没在聚时等于 gather_at()。
+func glide_gather_to(local_point: Vector2, seconds: float) -> void:
+	if not _gathering:
+		gather_at(local_point)
+		return
+	_glide_from = _gather_point
+	_glide_to = local_point
+	_glide_seconds = maxf(seconds, 0.01)
+	_glide_elapsed = 0.0
+	_glide_speed = _glide_from.distance_to(_glide_to) / _glide_seconds
+	_gathered_emitted = false
+
+
+func is_gliding() -> bool:
+	return _gathering and _glide_elapsed < _glide_seconds
+
+
 ## 整群一起受惊：朝远离 `from_global`（世界坐标，一般是丽娘的位置）的方向冲开，
 ## 结束聚鱼，之后照常游。
 func scatter_from(from_global: Vector2) -> void:
@@ -222,6 +255,15 @@ func scatter_from(from_global: Vector2) -> void:
 	for f in _fish:
 		var dir_x := signf(_gather_point.x - to_local(from_global).x)
 		_startle_away(f, from_global, dir_x)
+
+
+## 不惊扰地结束聚鱼：鱼从圈上各自散开照常游（测试 / 导演收回引路用）。
+func release() -> void:
+	_gathering = false
+	_gathered_emitted = false
+	_glide_seconds = 0.0
+	_glide_elapsed = 0.0
+	_glide_speed = 0.0
 
 
 func is_gathering() -> bool:
@@ -314,6 +356,9 @@ func _update_gather_fish(f: Fish, delta: float) -> bool:
 	if dist <= gather_arrive_distance:
 		# 已经在圈上：最快也只比圈本身快一点，免得一下子扑过去。
 		max_speed = maxf(gather_orbit_speed * gather_radius.x * 1.6, cruise_speed.y)
+	if is_gliding():
+		# 圈在整体平移（smoothstep 中段最快约 1.5 倍平均速度）：鱼要跟得上。
+		max_speed += _glide_speed * 1.6
 	var pos := prev.move_toward(slot, max_speed * delta)
 	pos.x = clampf(pos.x, swim_rect.position.x, swim_rect.end.x)
 	pos.y = clampf(pos.y, swim_rect.position.y, swim_rect.end.y)

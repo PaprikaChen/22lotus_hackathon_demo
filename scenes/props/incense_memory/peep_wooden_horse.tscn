@@ -1,6 +1,7 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/components/bone_idle_sway.gd" id="sway"]
+[ext_resource type="Script" path="res://scripts/components/peep_cues.gd" id="cues"]
 [ext_resource type="Texture2D" path="res://assets/art/cg/incense_memory/wooden_horse/background.png" id="t0"]
 [ext_resource type="Texture2D" path="res://assets/art/cg/incense_memory/wooden_horse/liniang_legs.png" id="t1"]
 [ext_resource type="Texture2D" path="res://assets/art/cg/incense_memory/wooden_horse/liniang_arm_left.png" id="t2"]
@@ -13,6 +14,27 @@
 [ext_resource type="Texture2D" path="res://assets/art/cg/incense_memory/wooden_horse/window_frame.png" id="t9"]
 
 [node name="PeepWoodenHorse" type="Node2D"]
+script = ExtResource("cues")
+cues = {
+"ride": [{
+"node": NodePath("Scene/Skeleton2D/WoodenHorseBone"),
+"property": &"sway_degrees",
+"seconds": 0.8,
+"value": 3.0
+}],
+"soft": [{
+"node": NodePath("Scene/Skeleton2D/WoodenHorseBone"),
+"property": &"sway_degrees",
+"seconds": 1.5,
+"value": 1.2
+}],
+"still": [{
+"node": NodePath("Scene/Skeleton2D/WoodenHorseBone"),
+"property": &"sway_degrees",
+"seconds": 1.4,
+"value": 0.0
+}]
+}
 
 [node name="Scene" type="Node2D" parent="."]
 
@@ -27,12 +49,6 @@ position = Vector2(1598, 697)
 texture = ExtResource("t1")
 centered = false
 
-[node name="WoodenHorse" type="Sprite2D" parent="Scene"]
-z_index = 5
-position = Vector2(1341, 822)
-texture = ExtResource("t5")
-centered = false
-
 [node name="WoodenHorseWhole" type="Sprite2D" parent="Scene"]
 z_index = 6
 visible = false
@@ -41,6 +57,23 @@ texture = ExtResource("t6")
 centered = false
 
 [node name="Skeleton2D" type="Skeleton2D" parent="Scene"]
+
+[node name="WoodenHorseBone" type="Bone2D" parent="Scene/Skeleton2D"]
+position = Vector2(1544, 1296)
+rest = Transform2D(1, 0, 0, 1, 1544, 1296)
+auto_calculate_length_and_angle = false
+length = 405
+bone_angle = -0.8497
+script = ExtResource("sway")
+sway_degrees = 1.5
+period_seconds = 2.8
+phase = 0.2
+
+[node name="WoodenHorse" type="Sprite2D" parent="Scene/Skeleton2D/WoodenHorseBone"]
+z_index = 5
+position = Vector2(-203, -474)
+texture = ExtResource("t5")
+centered = false
 
 [node name="ChunxiangBodyBone" type="Bone2D" parent="Scene/Skeleton2D"]
 position = Vector2(1035, 1290)

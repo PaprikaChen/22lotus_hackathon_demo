@@ -8,7 +8,7 @@ extends Node2D
 ##   · 点窗 → 丽娘立刻换背影 liniang_back.png（倒影跟着换；拿掉背影图时保持原样）、提示藏起 →
 ##     镜头拉近那扇窗（不出地图）→ 渐入纯白 → 窥视回忆打开、玩家被锁
 ##   · 前景洞比后面的场景晃得多（视差），两层都在晃
-##   · 人物骨骼在各自幅度内摆动，叶子骨骼不自动算长度（不报 Bone2D 警告）
+##   · 人物骨骼在各自幅度内摆动，叶子骨骼不自动算长度（不报 Bone2D 警告）；木马回忆里木马也挂骨骼前后轻摇
 ##   · 按 E（上升沿）请求离开 → 渐白 → 回忆收起、镜头 / 背影 / 提示 / 幕布颜色复位、
 ##     玩家解锁、可再次进入
 ##   · 地上的云用补齐后的贴图，左右漂 + 上下浮，且不超出各自幅度
@@ -80,6 +80,19 @@ func _run_self_test() -> void:
 	_check(fade != null and not fade.is_opaque(), "开场：黑幕已经亮起")
 	_check(player.is_on_floor(), "出生：丽娘站在地面上")
 	_check(absf(player.global_position.y - 483.0) < 2.0, "出生：脚底在 y≈483（站位图脚线）")
+	# 引路：进关时鱼群就围到第一扇（香炉）窗下面绕圈，和木板同一深度。
+	var guide_school: Node2D = level.get_node("MapBack/Fish")
+	var burner_x: float = (level.get_node("Props/IncenseBurnerWindow") as Node2D).global_position.x
+	var board_y: float = (level.get_node("Props/FishFragment") as Node2D).global_position.y
+	var guide_point: Vector2 = guide_school.to_global(guide_school.call(&"get_gather_point"))
+	_check(bool(guide_school.call(&"is_gathering")) and absf(guide_point.x - burner_x) < 0.5
+		and absf(guide_point.y - board_y) < 0.5,
+		"引路：进关时鱼群围到第一扇（香炉）窗下（%s）" % guide_point)
+	await _wait_until(func() -> bool: return bool(guide_school.call(&"is_gathered")), 7.0)
+	_check(bool(guide_school.call(&"is_gathered")), "引路：鱼都游到了香炉窗下的圈上")
+	# 下面几项测平时自由游动 / 受惊 / 水纹：先把鱼放开，测完窗之前再围回去。
+	guide_school.call(&"release")
+	_check(not bool(guide_school.call(&"is_gathering")), "引路：release() 让鱼不受惊地散开照常游")
 
 	await _test_walls(player)
 	await _test_clouds(level)
@@ -92,16 +105,40 @@ func _run_self_test() -> void:
 	_check(shipped_back != null and shipped_back.resource_path.ends_with("liniang_back.png")
 		and shipped_back.get_size() == Vector2(512.0, 512.0),
 		"背影：关卡挂上了 512×512 的丽娘背影 liniang_back.png")
-	var first := true
 	var school: Node2D = level.get_node("MapBack/Fish")
+	director.call(&"refresh_fish_guide")
+	await _test_window_order_start(level, player, director)
+	var first := true
 	var viewed := 0
 	for window_name: StringName in WINDOWS:
 		director.set(&"back_pose_texture", null if first else shipped_back)
 		await _test_window(level, player, director, peep, window_name, WINDOWS[window_name])
 		first = false
 		viewed += 1
+		var next: Interactable = director.call(&"get_next_window")
+		_check(int(director.call(&"get_story_step")) == viewed
+			and (next == null or next.name == WINDOWS.keys()[viewed]),
+			"顺序：看完 %s，下一扇轮到 %s" % [window_name, next.name if next != null else "（没有了）"])
 		if viewed < WINDOWS.size():
-			_check(not bool(school.call(&"is_gathering")), "碎片：才看完 %d 扇，鱼群还不聚" % viewed)
+			# 鱼群整圈游到下一扇窗下（一路往那边、不回头），木板还不出现。
+			var target_x: float = next.global_position.x
+			var gp0: float = school.to_global(school.call(&"get_gather_point")).x
+			var monotone := true
+			var prev_gx := gp0
+			var gt := 0.0
+			while not bool(school.call(&"is_gathered")) and gt < 9.0:
+				await get_tree().process_frame
+				gt += get_process_delta_time()
+				var gx: float = school.to_global(school.call(&"get_gather_point")).x
+				if absf(gx - target_x) > absf(prev_gx - target_x) + 0.01:
+					monotone = false
+				prev_gx = gx
+			var reached: float = school.to_global(school.call(&"get_gather_point")).x
+			_check(bool(school.call(&"is_gathered")) and absf(reached - target_x) < 0.5 and monotone,
+				"引路：看完 %s，鱼群一路游到下一扇 %s 窗下绕圈（%.0f → %.0f，用了 %.1f 秒）"
+				% [window_name, next.name, gp0, reached, gt])
+			_check(int((level.get_node("Props/FishFragment")).call(&"get_state")) == 0,
+				"碎片：才看完 %d 扇，木板还不出现" % viewed)
 		# 同一扇再看一遍不算新的一扇。
 		if viewed == 1:
 			(level.get_node("Props/%s" % window_name) as Interactable).interact(player)
@@ -109,8 +146,14 @@ func _run_self_test() -> void:
 			await _wait_until(func() -> bool: return peep._view_time >= peep.min_view_seconds, 2.0)
 			peep.request_dismiss()
 			await _wait_until(func() -> bool: return not director.is_playing(), 5.0)
-			_check(int(director.call(&"get_seen_window_count")) == 1 and not bool(school.call(&"is_gathering")),
-				"碎片：同一扇看两遍还是只算一扇")
+			var still_x: float = school.to_global(school.call(&"get_gather_point")).x
+			_check(int(director.call(&"get_seen_window_count")) == 1
+				and absf(still_x - (director.call(&"get_next_window") as Node2D).global_position.x) < 0.5,
+				"碎片：同一扇看两遍还是只算一扇，鱼群还在下一扇窗下")
+			var narration: CanvasLayer = level.get_node("NarrationOverlay")
+			_check(not bool(level.get_node("MemoryLines").call(&"is_playing")) and not narration.is_showing()
+				and int(director.call(&"get_story_step")) == 1,
+				"顺序：再看看过的窗只看画（不放对白、旁白，不推进顺序）")
 	await _test_fish_fragment(level, player, director)
 	level.queue_free()
 	await _wait_frames(2)
@@ -840,6 +883,13 @@ func _test_window(level: Node, player: CharacterBody2D, director: Node, peep: Ca
 			moving += 1
 	_check(moving == bones.size(), "%s：每根骨骼都在动（%d/%d）" % [window_name, moving, bones.size()])
 	_check(within, "%s：骨骼转角不超过各自幅度" % window_name)
+	if window_name == &"WoodenHorseWindow":
+		# 木马绕摇板着地处（画布底边）前后轻摇，贴图挂在这根骨骼下面。
+		var horse_bone := content.get_node_or_null("Scene/Skeleton2D/WoodenHorseBone") as Bone2D
+		var horse_i := bones.find(horse_bone)
+		_check(horse_bone != null and horse_bone.get_node_or_null("WoodenHorse") is Sprite2D
+			and horse_i >= 0 and max_bone_delta[horse_i] > 0.0005,
+			"%s：木马跟着骨骼前后轻摇" % window_name)
 	var autocalc := false
 	for b in bones:
 		if b.get_autocalculate_length_and_angle():
@@ -850,12 +900,15 @@ func _test_window(level: Node, player: CharacterBody2D, director: Node, peep: Ca
 	var top_z := _max_effective_z(content, 0)
 	_check(hint.z_index > top_z, "%s：「按 E 返回」画在所有回忆图层之上（%d > %d）" % [window_name, hint.z_index, top_z])
 
+	await _test_window_lines(level, director, peep, window_name)
+
 	# 按 E 的上升沿请求离开。
 	await _wait_until(func() -> bool: return peep._view_time >= peep.min_view_seconds, 2.0)
 	Input.action_press(&"interact")
 	await _wait_frames(3)
 	Input.action_release(&"interact")
 	_check(peep.is_dismiss_requested(), "%s：按 E 请求离开" % window_name)
+	await _test_window_narration(level, director, window_name)
 	await _wait_until(func() -> bool: return not director.is_playing(), 3.0)
 	_check(not peep.is_open() and not peep.visible, "%s：回忆收起" % window_name)
 	_check(not player.is_input_locked(), "%s：离开后玩家解锁" % window_name)
@@ -867,6 +920,139 @@ func _test_window(level: Node, player: CharacterBody2D, director: Node, peep: Ca
 	_check(prompt.modulate.a == 1.0, "%s：回来后交互提示恢复" % window_name)
 	_check(fade.color.is_equal_approx(home_fade_color) and not fade.is_opaque(),
 		"%s：幕布颜色复原、画面亮着" % window_name)
+
+
+## 进关时的开放顺序：只有香炉那扇能调查、轻轻发亮；木马、岁安绦淡在墙里、走近没有提示。
+func _test_window_order_start(level: Node, player: CharacterBody2D, director: Node) -> void:
+	var detector: InteractionDetector = player.get_node("InteractionDetector") as InteractionDetector
+	_check(int(director.call(&"get_story_step")) == 0
+		and director.call(&"get_next_window") == level.get_node("Props/IncenseBurnerWindow"),
+		"顺序：进关时先轮到香炉那扇")
+	var arts := {
+		&"IncenseBurnerWindow": level.get_node("MapBack/WindowIncenseBurner"),
+		&"WoodenHorseWindow": level.get_node("MapBack/WindowWoodenHorse"),
+		&"PrayerClothWindow": level.get_node("MapBack/WindowPrayerCloth"),
+	}
+	var locked_alpha: float = director.get(&"locked_window_alpha")
+	for name: StringName in [&"WoodenHorseWindow", &"PrayerClothWindow"]:
+		var w: Interactable = level.get_node("Props/%s" % name)
+		player.global_position = Vector2(w.global_position.x + 30.0, WATER_LINE_Y)
+		player.velocity = Vector2.ZERO
+		await _wait_frames(6)
+		_check(detector.get_current_target() != w and not w.monitorable,
+			"顺序：%s 还没轮到，走近没有提示" % name)
+		_check(is_equal_approx((arts[name] as CanvasItem).modulate.a, locked_alpha),
+			"顺序：%s 淡在墙里（不透明度 %.2f）" % [name, (arts[name] as CanvasItem).modulate.a])
+	var burner_art: CanvasItem = arts[&"IncenseBurnerWindow"]
+	var max_glow := 0.0
+	var t := 0.0
+	while t < float(director.get(&"active_window_glow_seconds")):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		max_glow = maxf(max_glow, burner_art.modulate.r)
+	_check(burner_art.modulate.a == 1.0 and max_glow > 1.05,
+		"顺序：轮到的香炉窗照常显示、轻轻发亮（最亮 %.2f）" % max_glow)
+
+
+## 回忆画面里的对白：放的时候不能离开、不出提示；字幕和配音对上；按 E 是跳下一句；
+## 画面跟着台词动；放完才出「按 E 返回」。
+func _test_window_lines(level: Node, director: Node, peep: CanvasLayer, window_name: StringName) -> void:
+	var lines: Node = level.get_node("MemoryLines")
+	var dialogue: Node = level.get_node("DialogueBox")
+	var voice: AudioStreamPlayer = level.get_node("YoungLiniangVoice")
+	var step: int = WINDOWS.keys().find(window_name)
+	var expected: Array = director.call(&"_lines_for", step)
+	_check(expected.size() >= 3, "%s：有对白（%d 句）" % [window_name, expected.size()])
+	_check(not bool(peep.call(&"is_dismiss_enabled")) and float(peep.call(&"get_hint_alpha")) == 0.0,
+		"%s：放对白时不能离开、不出「按 E 返回」" % window_name)
+	await _wait_until(func() -> bool: return int(lines.call(&"get_current_index")) == 0, 4.0)
+	var first: Dictionary = expected[0]
+	var first_page: String = "“%s”" % String(first.text).split("\n\n")[0]
+	_check(bool(dialogue.call(&"is_subtitle_active")) and dialogue.call(&"get_current_text") == first_page,
+		"%s：第一句字幕出在下黑边、对白带引号（%s）" % [window_name, first_page])
+	_check(voice.stream == first.get("voice"),
+		"%s：第一句%s" % [window_name, "放幼年丽娘的配音" if first.has("voice") else "没有配音（春香）"])
+	# 放对白时按 E：跳到下一句，不离开。
+	await _wait_seconds(0.5)
+	Input.action_press(&"interact")
+	await _wait_frames(3)
+	Input.action_release(&"interact")
+	await _wait_until(func() -> bool: return int(lines.call(&"get_current_index")) >= 1, 1.5)
+	_check(int(lines.call(&"get_current_index")) >= 1 and not peep.is_dismiss_requested(),
+		"%s：放对白时按 E 是跳下一句、不离开" % window_name)
+	var content: Node = peep.get_content()
+	if window_name == &"WoodenHorseWindow":
+		var bone: Node = content.get_node("Scene/Skeleton2D/WoodenHorseBone")
+		var rest_deg: float = bone.get(&"sway_degrees")
+		await _wait_seconds(1.0)
+		_check(int(lines.call(&"get_current_index")) == 1 and float(bone.get(&"sway_degrees")) > rest_deg + 0.5,
+			"%s：说到“陪我骑马”时木马摇得大一点（%.1f°）" % [window_name, float(bone.get(&"sway_degrees"))])
+		# 画外旁白那句不加引号，紧接着的对白照样加。
+		var narr_index := -1
+		for i in expected.size():
+			if String((expected[i] as Dictionary).get("speaker", "")).is_empty():
+				narr_index = i
+				break
+		_check(narr_index > 0 and narr_index < expected.size() - 1, "%s：中间有一句画外旁白" % window_name)
+		var nt := 0.0
+		while int(lines.call(&"get_current_index")) < narr_index and nt < 10.0:
+			lines.call(&"advance")
+			await get_tree().process_frame
+			nt += get_process_delta_time()
+		var narr_text: String = String((expected[narr_index] as Dictionary).text)
+		_check(dialogue.call(&"get_current_text") == narr_text,
+			"%s：旁白不加引号（%s）" % [window_name, dialogue.call(&"get_current_text")])
+		await _wait_seconds(0.5)
+		lines.call(&"advance")
+		await _wait_until(func() -> bool: return int(lines.call(&"get_current_index")) == narr_index + 1, 2.0)
+		var after_text := "“%s”" % String((expected[narr_index + 1] as Dictionary).text).split("\n\n")[0]
+		_check(dialogue.call(&"get_current_text") == after_text,
+			"%s：旁白后的对白照样带引号（%s）" % [window_name, dialogue.call(&"get_current_text")])
+	elif window_name == &"PrayerClothWindow":
+		var strip: Node = content.get_node("Scene/Skeleton2D/ClothStrip02Bone")
+		await _wait_seconds(0.6)
+		_check(int(lines.call(&"get_current_index")) == 1 and float(strip.get(&"sway_degrees")) > 3.0,
+			"%s：说完“不来了”布条被风吹起（%.1f°）" % [window_name, float(strip.get(&"sway_degrees"))])
+	lines.call(&"skip_all")
+	await _wait_until(func() -> bool: return not bool(lines.call(&"is_playing")), 3.0)
+	_check(not bool(lines.call(&"is_playing")) and not bool(dialogue.call(&"is_subtitle_active")),
+		"%s：对白放完、字幕收起" % window_name)
+	await _wait_seconds(0.8)
+	_check(bool(peep.call(&"is_dismiss_enabled")) and float(peep.call(&"get_hint_alpha")) > 0.3,
+		"%s：对白放完才出现「按 E 返回」" % window_name)
+
+
+## 离开回忆：渐白后白幕上出旁白（白接白），推进完白幕淡出；第一扇回来后成年丽娘说一句。
+func _test_window_narration(level: Node, director: Node, window_name: StringName) -> void:
+	var narration: CanvasLayer = level.get_node("NarrationOverlay")
+	var fade: ScreenFade = level.get_node("Fade") as ScreenFade
+	var dialogue: Node = level.get_node("DialogueBox")
+	var step: int = WINDOWS.keys().find(window_name)
+	var text: String = director.NARRATIONS[step]
+	var pages := NarrationOverlay.split_pages(text)
+	await _wait_until(func() -> bool: return narration.get_current_text() != "", 4.0)
+	_check(narration.get_current_text() == pages[0] and not fade.is_opaque()
+		and (fade.get_node("FadeRect") as ColorRect).color.a == 0.0,
+		"%s：离开时白幕上出旁白（%s）" % [window_name, pages[0]])
+	var seen: Array[String] = []
+	var t := 0.0
+	while narration.is_showing() and t < 10.0:
+		var cur: String = narration.get_current_text()
+		if cur != "" and (seen.is_empty() or seen.back() != cur):
+			seen.append(cur)
+		narration.advance()  # 换页淡入时不收，下一帧再推
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_check(seen == Array(pages) and not narration.is_showing(),
+		"%s：旁白 %d 页按顺序放完、白幕淡出（看到 %d 页）" % [window_name, pages.size(), seen.size()])
+	if step == 0:
+		await _wait_until(func() -> bool: return bool(dialogue.call(&"is_showing")), 2.0)
+		_check(dialogue.call(&"get_current_text") == director.ADULT_ECHO_TEXT,
+			"%s：回来后成年丽娘说“%s”" % [window_name, director.ADULT_ECHO_TEXT])
+		dialogue.call(&"advance")
+	else:
+		await _wait_frames(4)
+		_check(not bool(dialogue.call(&"is_showing")), "%s：只有第一扇回来后说那句" % window_name)
 
 
 ## 三扇看完之后：聚鱼 → 走近惊散 → 木板浮现 → 画中画收下 → 一句提示 → 淡出离场。
@@ -892,9 +1078,34 @@ func _test_fish_fragment(level: Node, player: CharacterBody2D, director: Node) -
 		and center.y > WATER_LINE_Y, "碎片：木板固定在最左边那扇（木马）花窗正下方的水里")
 	_check(int(pickup.get(&"interact_priority")) > int(leftmost.get(&"interact_priority")),
 		"碎片：木板和花窗重叠时先提示木板")
-	_check(bool(school.call(&"is_gathering")), "碎片：三扇看完后鱼群开始往一处聚")
+	_check(bool(school.call(&"is_gathering")) and bool(reveal.call(&"is_leading")),
+		"碎片：三扇看完后鱼群开始领路")
+	var lead_start: Vector2 = school.to_global(school.call(&"get_gather_point"))
+	var last_window_x: float = (level.get_node("Props/%s" % WINDOWS.keys()[WINDOWS.size() - 1]) as Node2D).global_position.x
+	_check(absf(lead_start.x - last_window_x) < 1.0,
+		"碎片：鱼群从最后看的那扇窗下出发（圆心 x=%.0f，窗 x=%.0f）" % [lead_start.x, last_window_x])
+	# 领路：一会儿之后整圈往木板那边游（丽娘站着不动也会游过去），到了才算聚好。
+	var prev_x := lead_start.x
+	var toward := true
+	var moved_away := false
+	var gathered_at_feet := false
+	var lt := 0.0
+	while bool(reveal.call(&"is_leading")) and lt < 18.0:
+		await get_tree().process_frame
+		lt += get_process_delta_time()
+		var gx: float = school.to_global(school.call(&"get_gather_point")).x
+		if absf(gx - center.x) > absf(prev_x - center.x) + 0.01:
+			toward = false
+		if not moved_away and bool(school.call(&"is_gathered")):
+			gathered_at_feet = true
+		if absf(gx - lead_start.x) > 5.0:
+			moved_away = true
+		prev_x = gx
+	_check(gathered_at_feet, "碎片：鱼先在窗下聚齐、绕一会儿才出发领路")
+	_check(moved_away and toward and not bool(reveal.call(&"is_leading")),
+		"碎片：鱼群领着往木板那边游（用了 %.1f 秒）" % lt)
 	_check(school.to_global(school.call(&"get_gather_point")).distance_to(center) < 0.5,
-		"碎片：鱼聚在木板要浮出来的地方（%s）" % center)
+		"碎片：鱼最后聚在木板要浮出来的地方（%s）" % center)
 	_check(not pickup.visible and not pickup.monitorable, "碎片：聚鱼时木板还没出现、不能调查")
 	_check((pickup.get("inset_texture") as Texture2D).resource_path.ends_with("inset_03.png")
 		and (pickup.get("ground_texture") as Texture2D).resource_path.ends_with("wall_wood_04.png"),
@@ -981,6 +1192,9 @@ func _test_fish_fragment(level: Node, player: CharacterBody2D, director: Node) -
 	await _wait_until(func() -> bool: return bool(reveal.call(&"is_ready_to_collect")), 4.0)
 	await _wait_frames(4)
 	_check(bool(reveal.call(&"is_ready_to_collect")) and pickup.monitorable, "碎片：浮稳后可以调查")
+	_check(bool(dialogue.call(&"is_subtitle_active"))
+		and dialogue.call(&"get_current_text") == director.FRAGMENT_FOUND_TEXT,
+		"碎片：浮稳时下黑边一句心声（%s）" % director.FRAGMENT_FOUND_TEXT)
 	_check(detector.get_current_target() == pickup, "碎片：站在旁边等它浮稳，提示直接出现（不用走开再回来）")
 	_check(visual.modulate.is_equal_approx(Color.WHITE), "碎片：浮上来后是原色")
 	var h := visual.texture.get_size().y * visual.scale.y
@@ -1023,7 +1237,11 @@ func _test_fish_fragment(level: Node, player: CharacterBody2D, director: Node) -
 	_check(player.is_input_locked(), "碎片：看画中画时锁着")
 	_check(not StoryFlagManager.has_flag(FLAG_FRAGMENT), "碎片：只看画中画还没收下")
 	view.call(&"request_collect")
-	await _wait_until(func() -> bool: return bool(dialogue.call(&"is_subtitle_active")), 2.0)
+	var taken_text: String = director.FRAGMENT_TAKEN_TEXT
+	var taken_shown := func() -> bool:
+		return bool(dialogue.call(&"is_subtitle_active")) \
+			and dialogue.call(&"get_current_text") == taken_text
+	await _wait_until(taken_shown, 2.0)
 	_check(bool(dialogue.call(&"is_subtitle_active"))
 		and dialogue.call(&"get_current_text") == director.FRAGMENT_TAKEN_TEXT,
 		"碎片：画中画收起后下黑边显示一句“%s”" % director.FRAGMENT_TAKEN_TEXT)
@@ -1066,8 +1284,10 @@ func _test_fragment_already_taken() -> void:
 	level.connect(&"level_completed", func() -> void: completed[0] = true)
 	director.call(&"_start_finale")
 	await _wait_until(func() -> bool: return completed[0], float(director.get(&"leave_fade_seconds")) + 2.0)
-	_check(not bool(school.call(&"is_gathering")) and int(reveal.call(&"get_state")) == 0,
-		"已拿过：不再聚鱼、木板不出现")
+	var guide_x: float = school.to_global(school.call(&"get_gather_point")).x
+	var burner_x: float = (level.get_node("Props/IncenseBurnerWindow") as Node2D).global_position.x
+	_check(int(reveal.call(&"get_state")) == 0 and absf(guide_x - burner_x) < 0.5,
+		"已拿过：鱼群不去木板那里（还在引路的窗下）、木板不出现")
 	_check(completed[0] and StoryFlagManager.has_flag(FLAG_FINISHED), "已拿过：直接淡出离场")
 	_check(MemoryManager.get_current_stage(TRUNK) == stage, "已拿过：梦奁不重复推进")
 	level.queue_free()

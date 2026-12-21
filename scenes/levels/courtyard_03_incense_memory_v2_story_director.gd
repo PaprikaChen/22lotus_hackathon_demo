@@ -1,15 +1,25 @@
 extends StoryDirector
 ## courtyard_03 香炉回忆 v2（试验关）的编排：三扇花窗各连一段窥视回忆。
 ##
-## 这是替换原 `courtyard_03_incense_memory` 之前的效果试验关，还没有对白和开放顺序：
-## 三扇窗随时都能看、看几次都行。效果确认后替换原关卡时，对白、开放顺序
-## （香炉 → 木马 → 岁安绦）也加在这里（参照 courtyard_03_incense_memory_story_director.gd），
-## 关卡场景和窥视视图不需要知道这些。
+## 2026-12-21 起替换原 `courtyard_03_incense_memory`（c03 的香炉入口进这一关），原关卡的
+## 叙事全部搬过来，换了呈现方式：
+##   · 开放顺序：香炉 → 木马 → 岁安绦（一扇窗 = 一个生辰）。三扇一直看得见：没轮到的
+##     窗淡在墙里、不能调查；轮到的那扇轻轻发亮；看过的照常亮着，可以再看（只看画）。
+##     鱼群一直围在轮到的那扇窗下面绕圈引路，看完一扇就整圈游到下一扇窗下。
+##   · 对白放进回忆画面：下黑边逐句字幕（`memory_line_player.gd`），幼年丽娘带配音，
+##     画面跟着台词动（小场景的 `peep_cues.gd`）；对白放完才出现「按 E 返回」。
+##   · 旁白放在离开回忆的白幕上（NarrationOverlay，接在渐白后面，白接白）。
+##   · 第一扇回来、丽娘转回正面时，成年丽娘对话框：“这声音……是我？”
+##   · 再看已经看过的窗：只看画，不放对白和旁白。
+## 台词沿用原关卡；和录音对不上的三句按录音改了字幕（死人 / 她量我有多高 / 我不知道）。
+## 文案终稿归用户。
 ##
-## 箱子碎片和离场（已接）：三扇窗都看过一遍（不论顺序）→ 鱼群聚到水面上一点打转 →
-## 丽娘走近，鱼群受惊散开，木板从水下浮上来（`fish_fragment_reveal.gd`）→ 按 E 弹出
-## 盖子的画中画 → 再按一下收下 → 下黑边显示一句“收下了”→ 白幕淡出，回主庭院
-## （写完成 / 回程 Flag，和原关卡一样）。已经收过这块时，三扇看完直接淡出离场。
+## 箱子碎片和离场（已接）：三扇窗都看过 → 鱼群在最后那扇（岁安绦）窗下绕一会儿，再领她
+## 回最左边的木马窗下打转 → 丽娘走近，鱼群受惊散开，木板从水下浮上来（`fish_fragment_reveal.gd`，
+## 浮稳时下黑边一句心声）→ 按 E / 点木板弹出盖子的画中画 → 再按一下收下 → 下黑边
+## “她把它收进了梦奁。”→ 白幕淡出，回主庭院（写完成 / 回程 Flag，和原关卡一样；回程
+## 那句“原来……竟也有人这样盼过我。”由 courtyard_03 接）。已经收过这块时，三扇看完
+## 直接淡出离场。
 ##
 ## 一段回忆的流程：
 ##   点窗 → 锁玩家、丽娘立刻换成背影、藏起交互提示 →
@@ -28,8 +38,24 @@ const FLAG_MEMORY_FINISHED := &"courtyard_03.incense_memory_finished"
 const FLAG_RETURN_PENDING := &"courtyard_03.incense_memory_return_pending"
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_03.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
-## 收下木板后下黑边的一句。占位文案，终稿归用户。
-const FRAGMENT_TAKEN_TEXT := "收下了一块木板。"
+## 收下木板后下黑边的一句（沿用原关卡）。
+const FRAGMENT_TAKEN_TEXT := "她把它收进了梦奁。"
+## 木板浮稳时下黑边的心声。占位文案，终稿归用户。
+const FRAGMENT_FOUND_TEXT := "水里……浮上来一块木板。"
+
+const CHILD_LINIANG := "幼年丽娘"
+const CHILD_CHUNXIANG := "幼年春香"
+const ADULT_LINIANG := "丽娘"
+## 第一扇窗回来、转回正面时成年丽娘的回望。
+const ADULT_ECHO_TEXT := "这声音……是我？"
+## 三扇窗按故事顺序：香炉（她来了）→ 木马（她陪我）→ 岁安绦（她不来了）。
+const WINDOW_COUNT := 3
+## 离开回忆时白幕上的旁白，按故事顺序。空一行 = 翻一页。
+const NARRATIONS: Array[String] = [
+	"从三岁到五岁，这炉香总在丽娘生辰燃起。\n\n那段记忆里，总有一个模糊而亲切的面孔。",
+	"三道刻痕，记下丽娘三岁、四岁、五岁的身高。\n\n有人陪她长大，也把未走完的山河讲给她听。",
+	"最后一次生辰，那人没有留下姓名，也没有再许下来年。\n\n褪色的布条在风中轻轻摇曳，上面写着：\n\n“愿丽娘岁岁平安。”",
+]
 
 @export var player_path: NodePath
 @export var fade_path: NodePath
@@ -43,13 +69,43 @@ const FRAGMENT_TAKEN_TEXT := "收下了一块木板。"
 
 ## 鱼群引出箱子碎片的组件（`fish_fragment_reveal.gd`）。
 @export var fragment_reveal_path: NodePath
-## 显示“收下了”那一句用的对话框（只用它的下黑边短句）。
+## 池塘鱼群（`pond_fish_school.gd`）：平时围在下一扇该看的窗下面引路。
+@export var fish_school_path: NodePath
+## 对话框：下黑边短句（字幕、心声）和成年丽娘的立绘对话都用它。
 @export var dialogue_box_path: NodePath
+## 回忆画面里的对白字幕（`memory_line_player.gd`）。
+@export var line_player_path: NodePath
+## 离开回忆时白幕上的旁白（NarrationOverlay）。
+@export var narration_path: NodePath
+## 幼年丽娘配音，按文件名前缀升序：01、03、05、07、08、10、12（和原关卡一样）。
+@export var young_liniang_voices: Array[AudioStream] = []
 
 @export_group("Windows")
 @export var incense_burner_window_path: NodePath
 @export var wooden_horse_window_path: NodePath
 @export var prayer_cloth_window_path: NodePath
+## 三扇窗在地图上的画（MapBack 里的 Sprite2D），用来做“没轮到 / 轮到 / 看过”的明暗。
+@export var incense_burner_window_art_path: NodePath
+@export var wooden_horse_window_art_path: NodePath
+@export var prayer_cloth_window_art_path: NodePath
+
+@export_group("Window Order Look")
+## 没轮到的窗淡在墙里的不透明度（占位效果，样子由美术定）。
+@export_range(0.0, 1.0, 0.01) var locked_window_alpha: float = 0.35
+## 轮到的那扇窗发亮的幅度（modulate 超过 1 的部分）。
+@export_range(0.0, 1.0, 0.01) var active_window_glow: float = 0.18
+## 发亮一呼一吸的秒数。
+@export_range(0.5, 8.0, 0.1) var active_window_glow_seconds: float = 2.6
+## 窗在几种状态之间过渡的秒数。
+@export_range(0.0, 3.0, 0.05) var window_state_fade_seconds: float = 0.8
+
+@export_group("Fish Guide")
+## 鱼群围在下一扇该看的窗下面绕圈；看完一扇就整圈游到下一扇窗下。
+@export var fish_guide_enabled: bool = true
+## 从一扇窗下游到下一扇窗下的速度（世界 px/s）。
+@export var fish_guide_speed: float = 170.0
+## 绕圈的水深（世界 y）；负数 = 和木板（FishFragment）同一深度。
+@export var fish_guide_y: float = -1.0
 
 @export_group("Vignettes")
 @export var incense_burner_vignette: PackedScene
@@ -100,11 +156,21 @@ const FRAGMENT_TAKEN_TEXT := "收下了一块木板。"
 @onready var _reflection: Node = get_node_or_null(reflection_path)
 @onready var _back_pose: AnimatedSprite2D = get_node_or_null(back_pose_path) as AnimatedSprite2D
 @onready var _fragment_reveal: Node = get_node_or_null(fragment_reveal_path)
+@onready var _fish_school: Node2D = get_node_or_null(fish_school_path) as Node2D
 @onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
+@onready var _line_player: Node = get_node_or_null(line_player_path)
+@onready var _narration: Node = get_node_or_null(narration_path)
 
 var _playing: bool = false
-## 看过的花窗（不论顺序、次数）。三扇都看过就开始碎片 / 离场。
+## 看过的花窗（按顺序看完一段才算；同一扇再看不重复算）。三扇都看过就开始碎片 / 离场。
 var _seen_windows: Dictionary = {}
+## 按故事顺序已经看完几扇（0..3）；下一扇该看的就是 _windows[_story_step]。
+var _story_step: int = 0
+## 故事顺序的三扇窗和它们在地图上的画。
+var _windows: Array[Interactable] = []
+var _window_arts: Array[CanvasItem] = []
+var _window_tweens: Array[Tween] = []
+var _glow_time: float = 0.0
 var _finale_started: bool = false
 var _leaving: bool = false
 var _camera_home_position: Vector2 = Vector2.ZERO
@@ -122,11 +188,30 @@ func _connect_actors() -> void:
 	if _back_pose != null:
 		_back_pose.visible = false
 	_apply_liniang_material()
-	_connect_window(incense_burner_window_path, incense_burner_vignette)
-	_connect_window(wooden_horse_window_path, wooden_horse_vignette)
-	_connect_window(prayer_cloth_window_path, prayer_cloth_vignette)
+	_connect_window(incense_burner_window_path, incense_burner_vignette, incense_burner_window_art_path)
+	_connect_window(wooden_horse_window_path, wooden_horse_vignette, wooden_horse_window_art_path)
+	_connect_window(prayer_cloth_window_path, prayer_cloth_vignette, prayer_cloth_window_art_path)
 	if _fragment_reveal != null and _fragment_reveal.has_signal(&"collected"):
 		_fragment_reveal.connect(&"collected", _on_fragment_collected)
+	if _fragment_reveal != null and _fragment_reveal.has_signal(&"revealed"):
+		_fragment_reveal.connect(&"revealed", _on_fragment_revealed)
+
+
+func _restore_story_state() -> void:
+	_apply_window_order(true)
+
+
+func _process(delta: float) -> void:
+	# 轮到的那扇窗一呼一吸地发亮。
+	if _story_step >= _windows.size() or _leaving:
+		return
+	var art := _window_arts[_story_step]
+	if art == null or (_window_tweens[_story_step] != null and _window_tweens[_story_step].is_running()):
+		return
+	_glow_time += delta
+	var w := TAU / maxf(active_window_glow_seconds, 0.1)
+	var g := 1.0 + active_window_glow * (0.5 - 0.5 * cos(_glow_time * w))
+	art.modulate = Color(g, g, g, 1.0)
 
 
 func _on_story_ready() -> void:
@@ -153,6 +238,16 @@ func get_seen_window_count() -> int:
 	return _seen_windows.size()
 
 
+## 下一扇该看的窗（看完三扇后是 null）。
+func get_next_window() -> Interactable:
+	return _windows[_story_step] if _story_step < _windows.size() else null
+
+
+## 按故事顺序已经看完几扇。
+func get_story_step() -> int:
+	return _story_step
+
+
 ## 是否已经在淡出离场（测试用）。
 func is_leaving() -> bool:
 	return _leaving
@@ -169,17 +264,25 @@ func get_window_focus(window: Node2D, zoom: float) -> Vector2:
 	return _clamp_camera(focus, zoom)
 
 
-func _connect_window(path: NodePath, vignette: PackedScene) -> void:
+func _connect_window(path: NodePath, vignette: PackedScene, art_path: NodePath) -> void:
 	var window := get_node_or_null(path) as Interactable
 	if window == null:
 		push_warning("IncenseMemoryV2Director: 找不到花窗 '%s'。" % path)
 		return
+	_windows.append(window)
+	_window_arts.append(get_node_or_null(art_path) as CanvasItem)
+	_window_tweens.append(null)
 	window.interacted.connect(_on_window_interacted.bind(window, vignette))
 
 
 func _on_window_interacted(player: Node, window: Interactable, vignette: PackedScene) -> void:
 	if _playing or _peep == null or vignette == null:
 		return
+	var step := _windows.find(window)
+	if step < 0 or step > _story_step:
+		return
+	# 第一次看这一段：放对白、旁白；再看：只看画。
+	var first_time := step == _story_step
 	_playing = true
 	_begin_lock(player)
 	var original_fade_color := _fade.color if _fade != null else Color.BLACK
@@ -190,7 +293,12 @@ func _on_window_interacted(player: Node, window: Interactable, vignette: PackedS
 
 	await _zoom_and_whiten(window)
 	_peep.open(vignette)
+	if first_time and _line_player != null:
+		_peep.call(&"set_dismiss_enabled", false)
 	await _fade_in()
+	if first_time and _line_player != null:
+		await _line_player.call(&"play", _lines_for(step), _peep.get_content())
+		_peep.call(&"set_dismiss_enabled", true)
 	if not _peep.is_dismiss_requested():
 		await _peep.dismiss_requested
 
@@ -198,15 +306,159 @@ func _on_window_interacted(player: Node, window: Interactable, vignette: PackedS
 	_peep.close()
 	_reset_camera()
 	_set_back_pose(false)
-	_set_prompt_hidden(false)
-	await _fade_in()
+	if first_time:
+		await _show_narration(NARRATIONS[step] if step < NARRATIONS.size() else "")
+	else:
+		await _fade_in()
 	if _fade != null:
 		_fade.color = original_fade_color
+	if first_time and step == 0:
+		await _show_dialogue(ADULT_ECHO_TEXT, ADULT_LINIANG)
+	_set_prompt_hidden(false)
 	_end_lock(player)
 	_playing = false
 	_seen_windows[window.name] = true
-	if _seen_windows.size() >= 3:
+	if first_time:
+		_story_step += 1
+		_apply_window_order()
+	if _story_step >= WINDOW_COUNT:
 		_start_finale()
+
+
+## 三段回忆的对白（沿用原关卡，见文件头）。配音序号对应 young_liniang_voices。
+func _lines_for(step: int) -> Array:
+	match step:
+		0:
+			return [
+				_line(CHILD_LINIANG, "春香，死人还会回来吗？", 0),
+				_line(CHILD_CHUNXIANG, "不会呀。"),
+				_line(CHILD_LINIANG, "可香一点，她就来了。\n\n香灭了，就又不见了。", 1),
+			]
+		1:
+			return [
+				_line(CHILD_CHUNXIANG, "她陪你做什么？"),
+				_line(CHILD_LINIANG, "她量我有多高，陪我骑马。\n\n还讲江州的雨，岷山的雪。", 2, &"ride"),
+				_line(CHILD_CHUNXIANG, "她是谁呀？", -1, &"still"),
+				_line("", "幼年丽娘想了很久。"),
+				_line(CHILD_LINIANG, "我不知道。", 3),
+				_line(CHILD_LINIANG, "可她认得我。", 4, &"soft", 0.7),
+			]
+		2:
+			return [
+				_line(CHILD_CHUNXIANG, "明年，她还来吗？"),
+				_line(CHILD_LINIANG, "不来了。", 5, &"gust"),
+				_line(CHILD_CHUNXIANG, "为什么？"),
+				_line(CHILD_LINIANG,
+					"她说，不能老在梦里待着。\n\n还说，看得见也好，看不见也好……\n\n我好好的，她就放心了。", 6),
+			]
+	return []
+
+
+func _line(speaker: String, text: String, voice_index: int = -1,
+		cue: StringName = &"", pause: float = 0.0) -> Dictionary:
+	var line := {"speaker": speaker, "text": text, "cue": cue, "pause": pause}
+	if voice_index >= 0 and voice_index < young_liniang_voices.size():
+		line["voice"] = young_liniang_voices[voice_index]
+	return line
+
+
+## 渐白之后接旁白白幕：先在全白下点亮旁白的白底，再撤掉渐白（白接白看不出），
+## 放完旁白，旁白白幕自己淡出露出水院。没有旁白时照常从白里亮起。
+func _show_narration(text: String) -> void:
+	if _narration == null or text.strip_edges().is_empty():
+		await _fade_in()
+		return
+	await _narration.call(&"begin_session")
+	if _fade != null:
+		_fade.set_opaque(false)
+	await _narration.call(&"show_line", text)
+	await _narration.call(&"end_session")
+
+
+## 立绘对话框说一句，等玩家关掉。
+func _show_dialogue(text: String, speaker: String) -> void:
+	if _dialogue == null or not _dialogue.has_method(&"show_text"):
+		return
+	_dialogue.call(&"show_text", text, null, speaker)
+	await Signal(_dialogue, &"closed")
+
+
+## 按 _story_step 摆好三扇窗：看过的照常亮、可以再看；轮到的可以调查、轻轻发亮；
+## 没轮到的淡在墙里、不能调查。`instant` 时不做过渡（进关 / 读档）。
+func _apply_window_order(instant: bool = false) -> void:
+	for i in _windows.size():
+		var enabled := i <= _story_step
+		_set_window_enabled(_windows[i], enabled)
+		var art := _window_arts[i]
+		if art == null:
+			continue
+		var target := Color(1, 1, 1, 1.0 if enabled else locked_window_alpha)
+		if _window_tweens[i] != null and _window_tweens[i].is_valid():
+			_window_tweens[i].kill()
+		_window_tweens[i] = null
+		if instant or window_state_fade_seconds <= 0.0:
+			art.modulate = target
+		else:
+			var tween := create_tween()
+			tween.tween_property(art, "modulate", target, window_state_fade_seconds)
+			_window_tweens[i] = tween
+	_glow_time = 0.0
+	_update_fish_guide(instant)
+	_refresh_player_detector()
+
+
+## 重新让鱼群围到下一扇该看的窗下（测试把鱼放开之后用）。
+func refresh_fish_guide() -> void:
+	_update_fish_guide(true)
+
+
+## 鱼群围到下一扇该看的窗下绕圈：还没聚就直接游过去聚，已经聚着就整圈平移过去。
+## 三扇都看完后不动，交给碎片组件从这里领去木板。
+func _update_fish_guide(instant: bool) -> void:
+	if not fish_guide_enabled or _fish_school == null or not _fish_school.has_method(&"gather_at"):
+		return
+	if _story_step >= _windows.size() or _windows[_story_step] == null:
+		return
+	var target := get_fish_guide_point()
+	var local := _fish_school.to_local(target)
+	var gathering := bool(_fish_school.call(&"is_gathering"))
+	if instant or not gathering or not _fish_school.has_method(&"glide_gather_to"):
+		_fish_school.call(&"gather_at", local)
+		return
+	var from: Vector2 = _fish_school.to_global(_fish_school.call(&"get_gather_point"))
+	_fish_school.call(&"glide_gather_to", local, from.distance_to(target) / maxf(fish_guide_speed, 1.0))
+
+
+## 下一扇窗下鱼群绕圈的位置（世界坐标）；看完三扇后是木板的位置。
+func get_fish_guide_point() -> Vector2:
+	var y := fish_guide_y
+	var reveal_2d := _fragment_reveal as Node2D
+	if y < 0.0:
+		y = reveal_2d.global_position.y if reveal_2d != null else 548.0
+	if _story_step >= _windows.size() or _windows[_story_step] == null:
+		return reveal_2d.global_position if reveal_2d != null else Vector2.ZERO
+	return Vector2(_windows[_story_step].global_position.x, y)
+
+
+func _set_window_enabled(window: Interactable, enabled: bool) -> void:
+	if window == null:
+		return
+	window.set_deferred(&"monitoring", enabled)
+	window.set_deferred(&"monitorable", enabled)
+	var shape := window.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if shape != null:
+		shape.set_deferred(&"disabled", not enabled)
+
+
+## 碰撞开关不一定补发 area_entered / exited：等两帧物理让玩家的交互检测重新对一次。
+func _refresh_player_detector() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var detector := _player.get_node_or_null(^"InteractionDetector") if _player != null else null
+	if detector != null and detector.has_method(&"refresh_overlaps"):
+		detector.call(&"refresh_overlaps")
 
 
 ## 三扇都看过：还没拿碎片就让鱼群引出木板；拿过了就直接离场。只跑一次。
@@ -220,6 +472,12 @@ func _start_finale() -> void:
 	_fragment_reveal.call(&"start")
 
 
+## 木板浮稳：下黑边一句心声（丽娘不锁，可以直接走过去）。
+func _on_fragment_revealed() -> void:
+	if _dialogue != null and _dialogue.has_method(&"show_subtitle"):
+		_dialogue.call(&"show_subtitle", FRAGMENT_FOUND_TEXT, 2.4)
+
+
 ## 画中画收下之后：记下碎片 → 下黑边一句 → 淡出离场。
 func _on_fragment_collected(_player_node: Node) -> void:
 	_begin_lock(_player, LEAVE_LOCK)
@@ -228,6 +486,8 @@ func _on_fragment_collected(_player_node: Node) -> void:
 	StoryFlagManager.set_flag(FLAG_BOX_FRAGMENT_TAKEN)
 	MemoryManager.advance_memory(MEMORY_TRUNK_FRAGMENT)
 	if _dialogue != null and _dialogue.has_method(&"show_subtitle") and taken_text_seconds > 0.0:
+		# 浮上来那句可能还挂着；show_subtitle 在面板开着时不换字，先清掉。
+		_dialogue.call(&"clear_subtitle")
 		_dialogue.call(&"show_subtitle", FRAGMENT_TAKEN_TEXT, taken_text_seconds)
 	if taken_text_seconds > 0.0:
 		await get_tree().create_timer(taken_text_seconds).timeout
