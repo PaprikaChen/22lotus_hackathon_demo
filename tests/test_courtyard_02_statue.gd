@@ -6,7 +6,8 @@ extends Node2D
 ##   · 中途离开 → 画中画收起、还输入，暗格还合着
 ##   · 眉心外圈有提示光圈；点眉心 → 光圈收掉、下巴滑下去停住（不消失）、暗格露出 →
 ##     点纸卷 → 画中画收起、还输入 →
-##     对白放笔记原文、铺纸张图、写 Flag；对白关掉后纸张图收起
+##     对白放笔记原文（“”引号）、铺纸张图（前两句第一页、第三句翻第二页）、写 Flag；
+##     对白关掉后纸张图收起、复位，之后别的对白不再翻页
 ##   · 读过之后再看：画中画直接是打开的样子
 ##   · 读档恢复：Flag 在 → 新开关卡暗格就是开的；Flag 不在 → 合着
 ##
@@ -50,8 +51,10 @@ func _test_full_flow() -> void:
 	var overlay: Control = level.get_node("PaperOverlay/Root")
 	var statue: Interactable = level.get_node("Props/StatueCompartment")
 	var view: CanvasLayer = statue.call("get_inset_view")
+	var eyes_open: CanvasItem = level.get_node("Background/StatuesEyesOpen")
 	_check(level.get_node_or_null("Props/notebook") == null, "旧的花旁纸片已换成石像暗格")
 	_check(not bool(statue.call("is_revealed")), "新开局暗格合着")
+	_check(not eyes_open.visible, "新开局石像闭着眼")
 
 	# 站到石像前，交互检测选中的应该是石像。
 	p.global_position = Vector2(statue.global_position.x - 20.0, 559.0)
@@ -74,6 +77,7 @@ func _test_full_flow() -> void:
 	_check(not p.is_input_locked(), "离开后还输入")
 	_check(not bool(statue.call("is_revealed")) and not StoryFlagManager.has_flag(FLAG_NOTE),
 		"没按眉心就离开：暗格还合着、不写 Flag")
+	_check(not eyes_open.visible, "没读笔记就离开：石像还闭着眼")
 
 	# --- 点眉心 → 暗格 → 纸卷 ---
 	statue.interact(p)
@@ -85,7 +89,10 @@ func _test_full_flow() -> void:
 		"点眉心：机关按下，下巴开始滑")
 	var chin: Control = view.get_node("Root/Frame/ChinCover")
 	var glow: CanvasItem = view.get_node("Root/Frame/BrowGlow")
-	await _wait_seconds(2.0)
+	_check(not bool(view.call("is_chin_sound_playing")), "刚按眉心：下巴还没动，石头声还没响")
+	await _wait_seconds(0.75)
+	_check(bool(view.call("is_chin_sound_playing")), "下巴起滑：石头摩擦声在放")
+	await _wait_seconds(1.25)
 	_check(opened[0] and bool(view.call("is_revealed")), "下巴滑完，暗格露出来")
 	_check(chin.visible and chin.modulate.a > 0.99 and chin.position.y >= CHIN_HOME_Y + 100.0,
 		"下巴滑下去停在下面，没有消失")
@@ -99,13 +106,46 @@ func _test_full_flow() -> void:
 		"对白接上药圃笔记原文")
 	_check(overlay.visible, "铺上笔记纸张图")
 	_check(StoryFlagManager.has_flag(FLAG_NOTE), "写入 courtyard_02.herb_note_found")
+	_check(not eyes_open.visible, "看笔记的时候石像还闭着眼（纸张图收起才换）")
+	var page1: CanvasItem = level.get_node("PaperOverlay/Root/PaperNote")
+	var page2: CanvasItem = level.get_node("PaperOverlay/Root/PaperNotePage2")
+	var page_sound: AudioStreamPlayer = level.get_node("PaperOverlay/PageTurnSound")
+	_check(page_sound.stream != null, "翻页声挂上了素材")
+	_check(_is_front(page1, page2), "第一句配笔记第一页，叠在最上面")
+	_check(page2.visible and page2.modulate.r < 0.9, "第二页压暗垫在后面，提示有两页")
+	_check(not page_sound.playing, "刚铺纸张图不响翻页声")
+	dialogue.advance()
+	await _wait_frames(2)
+	var line2: String = dialogue.get_current_text()
+	_check(line2.begins_with("“怀瑾") and line2.ends_with("”") and not line2.contains("【"),
+		"第二句是第一页原文，用“”引号")
+	_check(_is_front(page1, page2) and not page_sound.playing, "第二句还是第一页，不响翻页声")
+	dialogue.advance()
+	await _wait_frames(2)
+	var line3: String = dialogue.get_current_text()
+	_check(line3.begins_with("“吾素爱") and line3.ends_with("——云游”") and not line3.contains("【"),
+		"第三句是第二页原文，用“”引号")
+	_check(_is_front(page2, page1), "第三句翻到笔记第二页，叠到最上面")
+	_check(page1.visible and page1.modulate.r < 0.9, "第一页换到后面压暗垫着")
+	_check(page_sound.playing, "翻到第二页时响翻页声")
+	_check(not eyes_open.visible, "最后一句还没关时石像仍闭眼")
 	for i in 20:
 		if not dialogue.is_showing():
 			break
 		dialogue.advance()
 		await _wait_frames(2)
 	_check(not dialogue.is_showing() and not overlay.visible, "笔记读完，纸张图一并收起")
+	_check(_is_front(page1, page2), "收起后纸张图复位到第一页在上")
+	_check(eyes_open.visible, "笔记读完回到场景：石像睁眼了")
+	dialogue.show_text("别的对白\n第二句\n第三句")
+	dialogue.advance()
+	dialogue.advance()
+	await _wait_frames(2)
+	_check(not overlay.visible and _is_front(page1, page2), "之后别的对白不会再翻笔记的页")
+	dialogue.hide_box()
+	await _wait_frames(2)
 	_check(not p.is_input_locked(), "读完笔记玩家能动")
+	_check(eyes_open.visible, "别的对白关掉后石像还睁着眼")
 
 	# --- 再看一次：直接是打开的样子 ---
 	await _wait_physics(3)
@@ -131,8 +171,17 @@ func _test_restored(found: bool) -> void:
 	_check(bool(statue.call("is_revealed")) == found,
 		"读档恢复：%s" % ("读过笔记 → 暗格开着" if found else "没读过 → 暗格合着"))
 	_check(not overlay.visible, "读档恢复：纸张图收着")
+	var eyes_open: CanvasItem = level.get_node("Background/StatuesEyesOpen")
+	_check(eyes_open.visible == found,
+		"读档恢复：%s" % ("读过笔记 → 石像睁眼" if found else "没读过 → 石像闭眼"))
 	level.queue_free()
 	await _wait_frames(2)
+
+
+## front 叠在 back 上面：两页都铺着，front 层级高、原样颜色。
+func _is_front(front: CanvasItem, back: CanvasItem) -> bool:
+	return front.visible and back.visible and front.z_index > back.z_index \
+		and front.modulate.is_equal_approx(Color.WHITE)
 
 
 func _check(condition: bool, label: String) -> void:

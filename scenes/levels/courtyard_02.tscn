@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3 uid="uid://dvlxsjofe6vxh"]
+[gd_scene load_steps=32 format=3 uid="uid://dvlxsjofe6vxh"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -16,7 +16,10 @@
 [ext_resource type="Texture2D" uid="uid://cryo57emvmte6" path="res://assets/art/sprites/interactables/courtyard_02/flower.png" id="20"]
 [ext_resource type="Script" uid="uid://1ae1yvf4cf7" path="res://scripts/components/flower_rig.gd" id="21"]
 [ext_resource type="Script" uid="uid://bswade5nnn6pd" path="res://scripts/components/text_interactable.gd" id="22"]
-[ext_resource type="Texture2D" uid="uid://dcr2a11i2js6w" path="res://assets/art/sprites/interactables/courtyard_02/note.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/herb_note_page_1.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/herb_note_page_2.png" id="herb_note_page_2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statues_eyes_open.png" id="statues_eyes_open"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/paper/paper_page_turn.wav" id="paper_page_turn"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="24"]
 [ext_resource type="PackedScene" path="res://scenes/components/box_fragment_pickup.tscn" id="fragment_pickup"]
 [ext_resource type="Texture2D" uid="uid://buwjarpaesjea" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_01.png" id="inset_01"]
@@ -68,6 +71,14 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("16")
 centered = false
 script = ExtResource("14")
+
+[node name="StatuesEyesOpen" type="Sprite2D" parent="Background"]
+visible = false
+z_index = -1
+position = Vector2(3397.8, 324.6)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("statues_eyes_open")
+centered = false
 
 [node name="FrontParallax" type="Parallax2D" parent="Background"]
 z_index = 1
@@ -237,8 +248,8 @@ shape = SubResource("InteractShape")
 [node name="StatueCompartment" parent="Props" instance=ExtResource("statue_compartment")]
 position = Vector2(3700, 560)
 display_text = "捡到了某人的笔记。
-【怀瑾见我久病枯坐，特将天山所得异花移至窗前。其茎纤长，风来若浮空无所依，故名“浮游花”。】
-【吾素爱奇花异草，见之甚喜。虽不能远行，抬眼见之，如邀天山之风入院中。——云岫】"
+“怀瑾见我久病枯坐，特将天山所得异花移至窗前。其茎纤长，风来若浮空无所依，故名‘浮游花’。”
+“吾素爱奇花异草，见之甚喜。虽不能远行，抬眼见之，如邀天山之风入院中。——云游”"
 
 [node name="BoxFragment" parent="Props" instance=ExtResource("fragment_pickup")]
 position = Vector2(2600, 588)
@@ -308,6 +319,22 @@ mouse_filter = 2
 texture = ExtResource("23")
 expand_mode = 1
 stretch_mode = 3
+
+[node name="PaperNotePage2" type="TextureRect" parent="PaperOverlay/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("herb_note_page_2")
+expand_mode = 1
+stretch_mode = 3
+
+[node name="PageTurnSound" type="AudioStreamPlayer" parent="PaperOverlay"]
+stream = ExtResource("paper_page_turn")
 
 [node name="UI" type="CanvasLayer" parent="."]
 

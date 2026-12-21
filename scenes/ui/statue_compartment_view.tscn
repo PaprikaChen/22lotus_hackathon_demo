@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/statue_compartment_view.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statue_compartment/statue_inset.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statue_compartment/chin_cover.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statue_compartment/brow_button.png" id="4"]
 [ext_resource type="Shader" path="res://assets/shaders/hint_ring_glow.gdshader" id="5"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/stone/stone_chin_slide.wav" id="6"]
 
 [sub_resource type="ShaderMaterial" id="BrowGlowMaterial"]
 shader = ExtResource("5")
@@ -105,3 +106,6 @@ theme_override_font_sizes/font_size = 16
 text = "鼠标点击查看 · 按 E 离开"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ChinSlideSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6")

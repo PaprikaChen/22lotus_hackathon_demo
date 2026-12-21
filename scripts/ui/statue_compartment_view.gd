@@ -62,6 +62,8 @@ signal leave_requested ## 玩家按了离开键
 @onready var _brow_hotspot: Control = $Root/Frame/BrowHotspot
 @onready var _scroll_hotspot: Control = $Root/Frame/ScrollHotspot
 @onready var _hint: Label = $Root/Hint
+## 下巴开始下滑时放的石头摩擦声（录音，见 `assets/audio/sfx/stone/SOURCES.md`）。没有就不响。
+@onready var _chin_sound: AudioStreamPlayer = get_node_or_null(^"ChinSlideSound") as AudioStreamPlayer
 
 var _open: bool = false
 var _view_time: float = 0.0
@@ -143,6 +145,7 @@ func press_brow() -> void:
 	_mechanism_tween.parallel().tween_property(_brow, "modulate", brow_pressed_tint, brow_press_seconds)
 	_mechanism_tween.parallel().tween_property(_brow_glow, "modulate:a", 0.0, brow_glow_fade_seconds)
 	_mechanism_tween.tween_interval(chin_delay_seconds)
+	_mechanism_tween.tween_callback(_play_chin_sound)
 	_mechanism_tween.tween_property(_chin, "position:y", _chin_home.y + chin_drop_pixels,
 		chin_drop_seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	_mechanism_tween.tween_callback(_finish_reveal)
@@ -231,6 +234,20 @@ func _kill_mechanism() -> void:
 	if _mechanism_tween != null and _mechanism_tween.is_valid():
 		_mechanism_tween.kill()
 	_mechanism_tween = null
+	# 机关停在半路（滑到一半就离开），声音也跟着停。
+	if _chin_sound != null and _chin_sound.playing:
+		_chin_sound.stop()
+
+
+## 石头摩擦声在下巴起滑的同一刻开始；素材 0.9 秒处那下“落定”对着下巴滑到底。
+func _play_chin_sound() -> void:
+	if _chin_sound != null and _chin_sound.stream != null:
+		_chin_sound.play()
+
+
+## 测试用：石头摩擦声是不是正在放。
+func is_chin_sound_playing() -> bool:
+	return _chin_sound != null and _chin_sound.playing
 
 
 func _layout() -> void:
