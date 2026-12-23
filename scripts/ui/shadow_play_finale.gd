@@ -2,9 +2,14 @@ class_name ShadowPlayFinale
 extends CanvasLayer
 ## Interior_02 终幕字幕与制作人员名单的纯表现组件。
 ##
-## 调用方只需 `play()`；本组件不读取输入、不操作 Player、不切换关卡。
+## 调用方只需 `play()`；全部放完后出现「回到主菜单」按钮，点了发
+## `main_menu_requested`，由关卡负责切场景。本组件不操作 Player、不切换关卡。
 
 signal finished
+signal main_menu_requested
+
+const BUTTON_SIZE: Vector2 = Vector2(220.0, 64.0)
+const BUTTON_CENTER: Vector2 = Vector2(736.0, 710.0)
 
 @export var title_path: NodePath
 @export var credit_path: NodePath
@@ -28,6 +33,7 @@ var _thanks: Label = null
 var _tween: Tween = null
 var _running: bool = false
 var _complete: bool = false
+var _menu_button: StartSeal = null
 
 
 func _ready() -> void:
@@ -56,7 +62,33 @@ func play() -> void:
 	await _fade_to(_thanks, 1.0)
 	_running = false
 	_complete = true
+	_show_menu_button()
 	finished.emit()
+
+
+## 和"开演"同一种朱红印章；鼠标点、回车 / 空格都可以。
+func _show_menu_button() -> void:
+	_menu_button = StartSeal.new()
+	_menu_button.name = "MainMenuButton"
+	_menu_button.text = "回到主菜单"
+	_menu_button.add_theme_font_size_override(&"font_size", 28)
+	_menu_button.focus_mode = Control.FOCUS_ALL
+	add_child(_menu_button)
+	_menu_button.size = BUTTON_SIZE
+	_menu_button.pivot_offset = BUTTON_SIZE * 0.5
+	_menu_button.position = BUTTON_CENTER - BUTTON_SIZE * 0.5
+	_menu_button.pressed.connect(_on_menu_button_pressed)
+	_menu_button.appear()
+	_menu_button.grab_focus()
+
+
+func _on_menu_button_pressed() -> void:
+	_menu_button.disabled = true # 只认一次，黑幕过程中再点没用
+	main_menu_requested.emit()
+
+
+func get_menu_button() -> Button:
+	return _menu_button
 
 
 func is_running() -> bool:

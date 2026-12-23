@@ -1,37 +1,27 @@
 class_name FlowerRig
-extends Node2D
-## Lightweight decorative animation for a small Skeleton2D flower rig.
-## It only moves its authored Bone2D branches; it has no collision, gameplay,
-## or interaction responsibilities.
+extends Sprite2D
+## 药圃和桥前的浮游花用同一条风曲线，按真实时间摆动，只负责表现。
 
-@export var bone_paths: Array[NodePath] = []
-@export_range(0.0, 8.0, 0.1, "suffix:deg") var sway_degrees: float = 2.4
-@export_range(0.1, 4.0, 0.05, "suffix:s") var sway_speed: float = 1.15
-@export_range(0.0, 20.0, 0.1, "suffix:px") var float_amplitude: float = 6.0
+const WIND := preload("res://assets/shaders/flower_wind.gdshader")
 
-var _bones: Array[Bone2D] = []
-var _base_positions: Array[Vector2] = []
-var _base_rotations: Array[float] = []
+@export_range(0.0, 60.0, 1.0, "suffix:px") var tip_sway: float = 34.0
+@export_range(0.1, 4.0, 0.05) var sway_speed: float = 1.15
+## 原贴图像素坐标，x 是风的起点，y 以下的花根不动。默认值对应药圃长卷。
+@export var wind_origin := Vector2(5600, 920)
+@export_range(1.0, 2048.0, 1.0, "suffix:px") var sway_height: float = 820.0
+
+var _wind := ShaderMaterial.new()
 var _time: float = 0.0
 
 
 func _ready() -> void:
-	for path in bone_paths:
-		var bone := get_node_or_null(path) as Bone2D
-		if bone == null:
-			push_warning("FlowerRig: missing Bone2D at '%s'." % path)
-			continue
-		_bones.append(bone)
-		_base_positions.append(bone.position)
-		_base_rotations.append(bone.rotation)
+	_wind.shader = WIND
+	_wind.set_shader_parameter(&"tip_sway", tip_sway)
+	_wind.set_shader_parameter(&"wind_origin", wind_origin)
+	_wind.set_shader_parameter(&"sway_height", sway_height)
+	material = _wind
 
 
 func _process(delta: float) -> void:
-	_time += delta
-	for index in _bones.size():
-		var phase := float(index) * 1.713
-		var sway := sin(_time * sway_speed * (0.83 + index * 0.09) + phase)
-		var drift := sin(_time * sway_speed * 0.57 + phase * 1.91)
-		var bone := _bones[index]
-		bone.rotation = _base_rotations[index] + deg_to_rad(sway_degrees) * (sway + drift * 0.32)
-		bone.position = _base_positions[index] + Vector2(drift * float_amplitude * 0.22, sway * float_amplitude)
+	_time += delta * sway_speed
+	_wind.set_shader_parameter(&"phase", _time)

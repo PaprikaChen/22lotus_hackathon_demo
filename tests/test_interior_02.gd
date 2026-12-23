@@ -63,9 +63,30 @@ func _grab_point(piece: CollagePiece) -> Vector2:
 	return piece.global_position
 
 
-func _cut_bases() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ShadowPlayCollageLevel.MANIFEST_PATH))
-	return (parsed as Dictionary).get("bases", {}) if parsed is Dictionary else {}
+## 清单里第 number 幕的固定布景路径。
+func _scenery_paths(number: int) -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ShadowPlayConfig.MANIFEST_PATH))
+	var acts: Dictionary = (parsed as Dictionary).get("acts", {}) if parsed is Dictionary else {}
+	return (acts.get(str(number), {}) as Dictionary).get("layers", []).map(
+		func(entry: Dictionary) -> String: return String(entry["path"]))
+
+
+## 第 2 幕：一路走上桥再下坡，脚始终贴着 PSD 动线、不被卡住也不悬空。
+func _check_slope(level: Interior02Level, player: Player, data: Dictionary) -> void:
+	var start: Vector2 = player.global_position
+	var top_y: float = start.y
+	var worst: float = 0.0
+	Input.action_press("move_right")
+	for _frame: int in 480:
+		await get_tree().physics_frame
+		if player.global_position.x > 1200.0:
+			break
+		top_y = minf(top_y, player.global_position.y)
+		worst = maxf(worst, absf(player.global_position.y - level._get_ground_y(data, player.global_position.x)))
+	Input.action_release("move_right")
+	_check(player.global_position.x > 1200.0, "第 2 幕能走过整座桥（到 x=%.0f）" % player.global_position.x)
+	_check(start.y - top_y > 80.0 and worst < 6.0,
+		"第 2 幕上坡 %.0f 像素、脚贴着坡面（最大偏差 %.1f）" % [start.y - top_y, worst])
 
 
 func _run_self_test() -> void:
@@ -93,6 +114,9 @@ func _run_self_test() -> void:
 	finale.set("title_hold_duration", 0.0)
 	finale.set("credit_hold_duration", 0.0)
 	finale.set("text_fade_duration", 0.0)
+	_check(is_equal_approx(level.finale_delay, 5.0), "第 10 幕停 5 秒后自动出标题")
+	level.finale_delay = 1.0
+	level.finale_exit_fade = 0.1
 
 	_check(ShadowPlayConfig.get_stage_count() == 10, "集中配置恰好有 10 幕")
 	_check(level.get_current_stage_number() == 1, "从第 1 幕开始")
@@ -106,8 +130,8 @@ func _run_self_test() -> void:
 	_check(level.is_boat_visible(), "第 1 幕显示 boat")
 	_check(not level.is_dad_visible(), "第 1 幕不显示 dad")
 	_check(level.get_player_texture_path().ends_with("mom1.png"), "第 1 幕使用 mom1")
-	_check(is_equal_approx(absf((puppet.get_node("Sprite") as Sprite2D).scale.x), 0.70),
-		"第 1 幕 player_scale=0.70")
+	_check(is_equal_approx(absf((puppet.get_node("Sprite") as Sprite2D).scale.x),
+		(level.get_node("StageVisual") as Node2D).scale.x), "妈妈和布景同一比例（= PSD 里的大小）")
 	_check(caption.text == "姑娘只身千里,岂不惧乎?" and caption.visible,
 		"第 1 幕摆完开演后右上字幕正确")
 
@@ -123,6 +147,7 @@ func _run_self_test() -> void:
 	_check(level.get_current_stage_number() == 2,
 		"进入右侧出口自动且只切到第 2 幕（实际 %d）" % level.get_current_stage_number())
 	_check(not level.is_boat_visible(), "离开第 1 幕后 boat 已清理")
+	await _check_slope(level, player, ShadowPlayConfig.get_stage(1))
 
 	for target_stage: int in range(2, ShadowPlayConfig.get_stage_count()):
 		if level.get_current_stage_number() != target_stage + 1:
@@ -140,33 +165,37 @@ func _run_self_test() -> void:
 			"第 %d 幕 dad 显示规则正确" % number)
 		_check(caption.text == String(data.get("caption", "")),
 			"第 %d 幕字幕随配置切换" % number)
-		# 拼贴版：切过零件的幕 middle 换成去掉零件的底图（切空了就不挂贴图）。
-		var cut_key: String = "act%02d_middle" % number
-		var cut_middle: Variant = _cut_bases().get(cut_key, null)
-		var expected_middle: String = String(cut_middle) if cut_middle != null else String(data.get("middle", ""))
-		_check(expected_middle.is_empty() or loaded.has(expected_middle),
-			"第 %d 幕只引用当前 middle" % number)
-		var previous: Dictionary = ShadowPlayConfig.get_stage(number - 2)
-		if String(previous.get("middle", "")) != String(data.get("middle", "")):
-			_check(not loaded.has(String(previous.get("middle", ""))),
-				"第 %d 幕不再引用上一幕 middle" % number)
+		if not caption.text.is_empty():
+			_check(caption.size.is_equal_approx(data["caption_size"])
+				and caption.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y,
+				"第 %d 幕字幕框没被撑大、完整在屏幕里（%s）" % [number, caption.get_global_rect()])
+		# 第 3 幕全部布景都要玩家摆，所以固定布景可以是空的。
+		var scenery: Array = _scenery_paths(number)
+		_check((number == 3 or not scenery.is_empty())
+			and scenery.all(func(path: String) -> bool: return loaded.has(path)),
+			"第 %d 幕固定布景全部加载" % number)
+		_check(_scenery_paths(number - 1).all(func(path: String) -> bool:
+			return scenery.has(path) or not loaded.has(path)),
+			"第 %d 幕不再引用上一幕布景" % number)
+		_check(absf(player.global_position.y - level._get_ground_y(data, player.global_position.x)) < 2.0,
+			"第 %d 幕妈妈站在地面上" % number)
 		if number == 4:
 			var dad_actor: Node2D = level.get_node("DadPivot/PuppetVisual") as Node2D
 			Input.action_press("move_left")
 			for _frame: int in 6:
 				await get_tree().physics_frame
 			Input.action_release("move_left")
-			_check(dad_actor.scale.x < 0.0, "Player 向左转身时 dad 同步转身")
+			_check(player.get_facing() < 0 and dad_actor.scale.x > 0.0, "Player 向左转身时 dad 仍朝右")
 			_check(absf(dad_actor.rotation) > 0.0001 or absf(dad_actor.position.y) > 0.1,
 				"Player 移动时 dad 同步摇晃")
 			Input.action_press("move_right")
 			for _frame: int in 6:
 				await get_tree().physics_frame
 			Input.action_release("move_right")
-			_check(dad_actor.scale.x > 0.0, "Player 向右转身时 dad 同步转身")
+			_check(dad_actor.scale.x > 0.0, "Player 向右转身时 dad 朝右")
 
 	_check(level.get_current_stage_number() == 10, "可连续推进到第 10 幕")
-	_check(level.get_player_texture_path().ends_with("mom2.png"), "第 10 幕使用 mom2")
+	_check(level.get_player_texture_path().ends_with("mom2_small.png"), "第 10 幕使用 mom2_small")
 	var final_data: Dictionary = ShadowPlayConfig.get_stage(9)
 	var final_spawn := Vector2(
 		float(final_data.get("spawn_x", 0.0)),
@@ -184,18 +213,31 @@ func _run_self_test() -> void:
 	_check(player.global_position.distance_to(final_position) < 0.1,
 		"第 10 幕按移动键也完全不动")
 
-	# 第十幕 Space：章节标题 → 三条名单 → 谢谢体验。测试把时长压成 0。
-	Input.action_press("jump")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	Input.action_release("jump")
-	for _frame: int in 30:
+	# 第十幕什么都不按：章节标题 → 三条名单 → 谢谢体验。测试把时长压短。
+	_check(not bool(finale.call("is_running")) and not bool(finale.call("is_complete")), "时间没到不出标题")
+	for _frame: int in 180:
 		if bool(finale.call("is_complete")):
 			break
-		await get_tree().process_frame
-	_check(bool(finale.call("is_complete")), "第 10 幕按 Space 会完整播放终幕名单")
+		await get_tree().physics_frame
+	_check(bool(finale.call("is_complete")), "第 10 幕不按任何键也会自动放完终幕名单")
 	_check(String(finale.call("get_visible_text")) == "谢谢体验！",
 		"名单结束后显示“谢谢体验！”")
+	var menu_button: Button = finale.call("get_menu_button") as Button
+	_check(menu_button != null and menu_button.visible and menu_button.has_focus(), "结束后出现“回到主菜单”按钮")
+
+	# 真的切一次场景：先把关卡变成当前场景，切走时只释放它，测试节点留着看结果。
+	remove_child(level)
+	get_tree().root.add_child(level)
+	get_tree().current_scene = level
+	menu_button.pressed.emit()
+	for _frame: int in 120:
+		await get_tree().physics_frame
+		var current: Node = get_tree().current_scene
+		if current != null and current.scene_file_path == Interior02Level.MAIN_MENU_PATH:
+			break
+	_check(get_tree().current_scene != null
+		and get_tree().current_scene.scene_file_path == Interior02Level.MAIN_MENU_PATH
+		and not is_instance_valid(level) and not get_tree().paused, "点了按钮回到主菜单，关卡已释放")
 
 	print("[TEST:interior_02] --- done: %d passed, %d failed ---"
 		% [_pass_count, _fail_count])

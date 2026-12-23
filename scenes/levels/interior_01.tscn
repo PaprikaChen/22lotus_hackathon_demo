@@ -1,4 +1,4 @@
-[gd_scene load_steps=56 format=3 uid="uid://b0bgx1fq0mdtw"]
+[gd_scene load_steps=68 format=3 uid="uid://b0bgx1fq0mdtw"]
 
 [ext_resource type="Script" uid="uid://bm6616met14v0" path="res://scenes/levels/interior_01.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -6,8 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://c6xp5gugdegtg" path="res://scenes/ui/dialogue_box.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/frame_bars.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="6"]
-[ext_resource type="Texture2D" uid="uid://dktx868pkorrr" path="res://assets/art/sprites/interactables/interior_01/bowl1.png" id="6_bowl1"]
-[ext_resource type="Texture2D" uid="uid://dfgxveuxjocc2" path="res://assets/art/sprites/interactables/interior_01/medicine.png" id="6_medicine"]
+[ext_resource type="Texture2D" uid="uid://d3d781vnomf0o" path="res://assets/art/sprites/interactables/interior_01/medicine_desk.png" id="6_medicine"]
 [ext_resource type="Texture2D" uid="uid://b6k0gb8w0rfup" path="res://assets/art/sprites/interactables/interior_01/stone1.png" id="6_stone1"]
 [ext_resource type="Texture2D" uid="uid://bit2j6x7x4ux3" path="res://assets/art/sprites/interactables/interior_01/stone2.png" id="6_stone2"]
 [ext_resource type="Texture2D" uid="uid://tv7qq213bpn8" path="res://assets/art/backgrounds/middle/interior_01_middle.png" id="7"]
@@ -27,18 +26,31 @@
 [ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="21"]
 [ext_resource type="Script" uid="uid://c51o7nugve5oc" path="res://scripts/components/sequence_puzzle_item.gd" id="22"]
 [ext_resource type="Script" uid="uid://dktndkllmswfv" path="res://scripts/components/sequence_puzzle.gd" id="23"]
-[ext_resource type="Texture2D" uid="uid://yaeeqnytf7l0" path="res://assets/art/sprites/interactables/interior_01/shelf.png" id="24"]
+[ext_resource type="Texture2D" uid="uid://cwh3vk7po3j61" path="res://assets/art/sprites/interactables/interior_01/shelf_ornaments_swapped.png" id="24"]
 [ext_resource type="Texture2D" uid="uid://8j402xn2w3a1" path="res://assets/art/sprites/interactables/interior_01/1.png" id="25"]
 [ext_resource type="Texture2D" uid="uid://bs0dc3stohar4" path="res://assets/art/sprites/interactables/interior_01/2.png" id="26"]
 [ext_resource type="Texture2D" uid="uid://lkmnny8omfff" path="res://assets/art/sprites/interactables/interior_01/3.png" id="27"]
 [ext_resource type="Texture2D" uid="uid://b5ltd7h74qda1" path="res://assets/art/sprites/interactables/interior_01/4.png" id="28"]
 [ext_resource type="Texture2D" uid="uid://ciqm6ikdm6v47" path="res://assets/art/sprites/interactables/interior_01/5.png" id="29"]
-[ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="30"]
 [ext_resource type="SpriteFrames" uid="uid://djv7pvsg4r20v" path="res://resources/sprite_frames/liniang_candle.tres" id="31"]
 [ext_resource type="AudioStream" uid="uid://dnypsudfy436b" path="res://assets/audio/music/06定格动画.mp3" id="bgm_memory"]
+[ext_resource type="AudioStream" uid="uid://bpiw7x5ixxoa2" path="res://assets/audio/music/02memory.mp3" id="bgm_truth"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://wgnemfbg7hon" path="res://assets/audio/music/07interior_01.wav" id="bgm_stream"]
-[ext_resource type="AudioStream" uid="uid://dp5xd783rqtxw" path="res://assets/audio/sfx/25锁.mp3" id="cue_lock"]
+[ext_resource type="Script" uid="uid://mb84gl36bf7v" path="res://scripts/components/mirror_glint.gd" id="mirror_glint"]
+[ext_resource type="PackedScene" path="res://scenes/ui/keyframe_inset_view.tscn" id="mirror_view"]
+[ext_resource type="Texture2D" uid="uid://c8jcfdd2t2ehi" path="res://assets/art/sprites/interactables/interior_01/mirror_inset/mirror_inset_1.png" id="mirror_f1"]
+[ext_resource type="Texture2D" uid="uid://b7325ysxw8866" path="res://assets/art/sprites/interactables/interior_01/mirror_inset/mirror_inset_2.png" id="mirror_f2"]
+[ext_resource type="Script" path="res://scripts/components/incense_burner_art.gd" id="incense_art"]
+[ext_resource type="PackedScene" path="res://scenes/ui/bowl_inspect_view.tscn" id="bowl_view"]
+[ext_resource type="PackedScene" path="res://scenes/ui/portrait_inspect_view.tscn" id="portrait_view"]
+[ext_resource type="Script" path="res://scripts/narrative/mother_wall_truth_cutscene.gd" id="wall_truth"]
+[ext_resource type="Script" path="res://scripts/narrative/mother_monologue.gd" id="mother_monologue"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/street/street_market_far.ogg" id="street_far"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/street/street_market_open.ogg" id="street_open"]
+[ext_resource type="Script" path="res://scripts/components/keepsake_glow.gd" id="keepsake_glow"]
+[ext_resource type="Script" path="res://scripts/ui/lid_gap_view.gd" id="lid_gap"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_03.png" id="lid_inset"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(5845, 200)
@@ -49,14 +61,17 @@ size = Vector2(64, 800)
 [sub_resource type="CircleShape2D" id="InvestigationShape"]
 radius = 78.0
 
-[sub_resource type="RectangleShape2D" id="ScreenPassageShape"]
-size = Vector2(180, 320)
-
 [sub_resource type="RectangleShape2D" id="LetterPointShape"]
 size = Vector2(200, 300)
 
 [sub_resource type="RectangleShape2D" id="ShelfTriggerShape"]
 size = Vector2(380, 300)
+
+[sub_resource type="RectangleShape2D" id="MirrorPointShape"]
+size = Vector2(150, 300)
+
+[sub_resource type="RectangleShape2D" id="IncenseBurnerShape"]
+size = Vector2(140, 260)
 
 [sub_resource type="RectangleShape2D" id="Item1Shape"]
 size = Vector2(95, 78)
@@ -248,18 +263,6 @@ position = Vector2(112, -273)
 position = Vector2(128, -65)
 shape = SubResource("InvestigationShape")
 
-[node name="ScreenPassage" type="Area2D" parent="Props"]
-position = Vector2(3500, 420)
-script = ExtResource("30")
-target_scene = "res://scenes/levels/interior_02.tscn"
-prompt_text = "绕到屏风后面"
-
-[node name="EyeAnchor" type="Marker2D" parent="Props/ScreenPassage"]
-position = Vector2(0, -190)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/ScreenPassage"]
-shape = SubResource("ScreenPassageShape")
-
 [node name="LetterPoint" type="Area2D" parent="Props"]
 position = Vector2(4937, 347)
 script = ExtResource("21")
@@ -302,6 +305,55 @@ position = Vector2(0, -39)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/Books"]
 position = Vector2(-11, 152)
 shape = SubResource("InvestigationShape")
+
+[node name="ScreenPortrait" type="Area2D" parent="Props"]
+position = Vector2(3500, 505)
+script = ExtResource("21")
+prompt_text = "查看画卷"
+inspected_flag = &"interior_01.inspected.screen_portrait"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/ScreenPortrait"]
+position = Vector2(0, -330)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/ScreenPortrait"]
+position = Vector2(0, -55)
+shape = SubResource("InvestigationShape")
+
+[node name="MirrorPoint" type="Area2D" parent="Props"]
+position = Vector2(4754, 420)
+script = ExtResource("21")
+prompt_text = "查看铜镜"
+inspected_flag = &"interior_01.inspected.mirror"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/MirrorPoint"]
+position = Vector2(0, -275)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/MirrorPoint"]
+shape = SubResource("MirrorPointShape")
+
+[node name="IncenseBurner" type="Node2D" parent="Props"]
+z_index = -1
+position = Vector2(4888, 436)
+scale = Vector2(0.6, 0.6)
+script = ExtResource("incense_art")
+
+[node name="IncenseBurnerPoint" type="Area2D" parent="Props"]
+position = Vector2(4932, 494)
+script = ExtResource("21")
+prompt_text = "调查香炉"
+inspected_flag = &"interior_01.inspected.incense_burner"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/IncenseBurnerPoint"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/IncenseBurnerPoint"]
+position = Vector2(0, -64)
+shape = SubResource("IncenseBurnerShape")
+
+[node name="MirrorGlint" type="Node2D" parent="Props"]
+position = Vector2(4754, 224)
+script = ExtResource("mirror_glint")
+player_path = NodePath("../../Player")
+seen_flag = &"interior_01.mirror_glint_seen"
 
 [node name="ShelfPuzzle" type="Node2D" parent="."]
 
@@ -468,6 +520,11 @@ energy = 1.2
 texture = SubResource("CandleLightTexture")
 texture_scale = 1.76667
 
+[node name="KeepsakeGlow" type="PointLight2D" parent="Player"]
+position = Vector2(0, -122)
+color = Color(1, 0.68, 0.28, 1)
+script = ExtResource("keepsake_glow")
+
 [node name="FollowCamera2D" type="Camera2D" parent="."]
 script = ExtResource("3")
 target_path = NodePath("../Player")
@@ -549,30 +606,31 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
 
-[node name="BowlImage" type="TextureRect" parent="MedicineOverlay/Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("6_bowl1")
-expand_mode = 1
-stretch_mode = 3
-
 [node name="MedicineImage" type="TextureRect" parent="MedicineOverlay/Root"]
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 90.0
+offset_bottom = -90.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("6_medicine")
 expand_mode = 1
-stretch_mode = 3
+stretch_mode = 5
+
+[node name="BowlInspectView" parent="." instance=ExtResource("bowl_view")]
+
+[node name="PortraitInspectView" parent="." instance=ExtResource("portrait_view")]
+
+[node name="MirrorInsetView" parent="." instance=ExtResource("mirror_view")]
+frames = Array[Texture2D]([ExtResource("mirror_f1"), ExtResource("mirror_f2")])
+
+[node name="LidGapView" parent="." instance=ExtResource("mirror_view")]
+script = ExtResource("lid_gap")
+frames = Array[Texture2D]([ExtResource("lid_inset")])
+source_top_y = 160.0
 
 [node name="MemoryFade" parent="." instance=ExtResource("14")]
 
@@ -590,6 +648,9 @@ captions = PackedStringArray("为慰深闺移异卉，浮游初放笑临窗。",
 [node name="MemoryNarration" parent="." instance=ExtResource("20")]
 backdrop_color = Color(0, 0, 0, 1)
 text_color = Color(0.92, 0.9, 0.87, 1)
+
+[node name="IncenseFade" parent="." instance=ExtResource("14")]
+color = Color(1, 1, 1, 1)
 
 [node name="LetterOverlay" parent="." instance=ExtResource("20")]
 backdrop_color = Color(0.93, 0.9, 0.83, 1)
@@ -613,8 +674,17 @@ script = ExtResource("12")
 subject_path = NodePath("../Player")
 target_paths = Array[NodePath]([NodePath("../Player/PlayerVisual/Sprite")])
 
-[node name="CueSound" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("cue_lock")
+[node name="Cutscenes" type="Node" parent="."]
+
+[node name="MotherMonologue" type="Node" parent="Cutscenes"]
+script = ExtResource("mother_monologue")
+street_far = ExtResource("street_far")
+street_open = ExtResource("street_open")
+
+[node name="WallTruth" type="Node" parent="Cutscenes"]
+script = ExtResource("wall_truth")
+mourning_hold = 3.6
+player_path = NodePath("../../Player")
 
 [node name="StoryDirector" type="Node" parent="."]
 script = ExtResource("11")
@@ -626,6 +696,12 @@ script = ExtResource("bgm_script")
 [node name="MemoryBgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_memory")
 script = ExtResource("bgm_script")
+autoplay_on_ready = false
+
+[node name="TruthBgm" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bgm_truth")
+script = ExtResource("bgm_script")
+bgm_volume_db = -13.0
 autoplay_on_ready = false
 
 [editable path="Player"]

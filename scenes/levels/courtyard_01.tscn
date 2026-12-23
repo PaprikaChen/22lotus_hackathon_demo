@@ -1,4 +1,4 @@
-[gd_scene load_steps=65 format=3 uid="uid://cqd0o6acg8kw0"]
+[gd_scene load_steps=71 format=3 uid="uid://cqd0o6acg8kw0"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -23,8 +23,9 @@
 [ext_resource type="Texture2D" uid="uid://53j2rtlbk5t0" path="res://assets/art/sprites/interactables/courtyard_01/grass.png" id="25"]
 [ext_resource type="Texture2D" uid="uid://cbntpb8h5panq" path="res://assets/art/sprites/interactables/courtyard_01/horse.png" id="26"]
 [ext_resource type="Texture2D" uid="uid://c88dfgow8s7hf" path="res://assets/art/sprites/interactables/courtyard_01/xianglu.png" id="27"]
-[ext_resource type="Texture2D" uid="uid://grj4r7ke8kfc" path="res://assets/art/sprites/interactables/courtyard_01/paper_note_placeholder.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/incense_note.png" id="28"]
 [ext_resource type="Script" uid="uid://t483a1vbwnvy" path="res://scripts/components/animated_text_interactable.gd" id="29"]
+[ext_resource type="Script" uid="uid://1fw507wwlo42" path="res://scripts/components/choice_text_interactable.gd" id="choice_text"]
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="30"]
 [ext_resource type="AudioStream" uid="uid://dckkp5pwx3utc" path="res://assets/audio/sfx/1拔草.mp3" id="31"]
 [ext_resource type="AudioStream" uid="uid://bso8xkrl5kvib" path="res://assets/audio/sfx/16木马摇一摇.mp3" id="32"]
@@ -57,6 +58,11 @@
 [ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="wall_interactable"]
 [ext_resource type="Texture2D" uid="uid://bvvvpf3wbhiku" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_01.png" id="wall_wood_01"]
 [ext_resource type="Texture2D" uid="uid://b5twydvu04n77" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_02.png" id="wall_wood_02"]
+[ext_resource type="PackedScene" path="res://scenes/components/lock_clue_glow.tscn" id="lock_clue_glow"]
+[ext_resource type="PackedScene" path="res://scenes/ui/keyframe_inset_view.tscn" id="keyframe_inset"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/moon_gate_plaque.png" id="moon_gate_plaque"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/gate_knocker_01.png" id="gate_knocker_01"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/gate_knocker_02.png" id="gate_knocker_02"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(9884, 200)
@@ -140,6 +146,8 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("20_before")
 centered = false
 script = ExtResource("13")
+
+[node name="LockClueGlow" parent="Background" instance=ExtResource("lock_clue_glow")]
 
 [node name="MiddleAmbient" type="Node2D" parent="Background"]
 z_index = -1
@@ -270,14 +278,14 @@ centered = false
 [node name="Ground" type="StaticBody2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
-position = Vector2(4910, 660)
+position = Vector2(4910, 700)
 shape = SubResource("GroundShape")
 
 [node name="Terrain" type="Node2D" parent="."]
 
 [node name="Bridge" type="StaticBody2D" parent="Terrain"]
 visible = false
-position = Vector2(3100, 567.135)
+position = Vector2(3100, 607.135)
 script = ExtResource("14")
 arch_height = 60.0
 thickness = 180.0
@@ -320,7 +328,7 @@ position = Vector2(9852, 360)
 shape = SubResource("EdgeWallShape")
 
 [node name="SpawnPoint" type="Marker2D" parent="."]
-position = Vector2(1750, 560)
+position = Vector2(1750, 600)
 
 [node name="Props" type="Node2D" parent="."]
 
@@ -328,7 +336,7 @@ position = Vector2(1750, 560)
 position = Vector2(350, 560)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WindowListeningTrigger"]
-position = Vector2(0, -130)
+position = Vector2(0, -90)
 shape = SubResource("WindowListenShape")
 
 [node name="ListeningSfx" type="AudioStreamPlayer" parent="Props/WindowListeningTrigger"]
@@ -348,7 +356,7 @@ inspected_flag = &"courtyard_01.inspected.wooden_horse"
 position = Vector2(2, -93)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenHorse"]
-position = Vector2(0, -70)
+position = Vector2(0, -30)
 shape = SubResource("InteractShape")
 
 [node name="SwaySfx" type="AudioStreamPlayer" parent="Props/WoodenHorse"]
@@ -380,7 +388,7 @@ inspected_flag = &"courtyard_01.inspected.prayer_cloth"
 position = Vector2(8.02, -145.77)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/PrayerCloth"]
-position = Vector2(2, -122)
+position = Vector2(2, -82)
 shape = SubResource("InteractShape")
 
 [node name="TreeMarks" type="Area2D" parent="Props"]
@@ -399,15 +407,18 @@ inspected_flag = &"courtyard_01.inspected.tree_marks"
 position = Vector2(3, -307)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/TreeMarks"]
-position = Vector2(-3, -86)
+position = Vector2(-3, -46)
 shape = SubResource("InteractShape")
 
 [node name="IncenseBurner" type="Area2D" parent="Props"]
 position = Vector2(4464, 560)
-script = ExtResource("29")
-display_text = "【南中有香。旅人久别故土，多焚于枕畔，俗谓之“引魂入梦”。】
+script = ExtResource("choice_text")
+display_text = "一只精美的香炉，不知有什么作用。
+香灰里似乎有什么东西。"
+options = PackedStringArray("拿出来看看", "算了")
+option_texts = PackedStringArray("【南中有赤木，焚之烟如缕，终日不散。旅人枕畔焚之，梦中尽见旧时山川故人，俗谓“引魂入梦”。】
 【江州偶得。】
-落款只剩两个尚能辨认的字：云岫。"
+落款只剩两个尚能辨认的字：云游。", "")
 prompt_text = "调查香炉"
 inspected_flag = &"courtyard_01.inspected.incense_burner"
 
@@ -415,7 +426,7 @@ inspected_flag = &"courtyard_01.inspected.incense_burner"
 position = Vector2(44, -62.87)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/IncenseBurner"]
-position = Vector2(43, -30)
+position = Vector2(43, 10)
 shape = SubResource("InteractShape")
 
 [node name="ArtPivot" type="Node2D" parent="Props/IncenseBurner"]
@@ -456,7 +467,7 @@ prompt_text = "查看杂草"
 position = Vector2(0, -200)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WeedsGate"]
-position = Vector2(0, -28)
+position = Vector2(0, 12)
 shape = SubResource("InteractShape")
 
 [node name="Visual" type="Node2D" parent="Props/WeedsGate"]
@@ -485,13 +496,36 @@ inspected_flag = &"courtyard_01.inspected.gate_spot"
 position = Vector2(121, -198)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/GateSpot"]
-position = Vector2(175, -30)
+position = Vector2(175, 10)
 shape = SubResource("InteractShape")
 
 [node name="Visual" type="Polygon2D" parent="Props/GateSpot"]
 visible = false
 color = Color(0.55, 0.44, 0.3, 1)
 polygon = PackedVector2Array(-26, -150, 26, -150, 26, 0, -26, 0)
+
+[node name="InsetView" parent="Props/GateSpot" instance=ExtResource("keyframe_inset")]
+frames = Array[Texture2D]([ExtResource("gate_knocker_01"), ExtResource("gate_knocker_02")])
+source_top_y = 135.0
+hold_seconds = 0.9
+crossfade_seconds = 0.6
+
+[node name="MoonGatePlaque" type="Area2D" parent="Props"]
+position = Vector2(8300, 560)
+script = ExtResource("4")
+display_text = "牌匾上写着翻转了的……梦乡二字？"
+prompt_text = "查看牌匾"
+inspected_flag = &"courtyard_01.inspected.moon_gate_plaque"
+
+[node name="EyeAnchor" type="Marker2D" parent="Props/MoonGatePlaque"]
+position = Vector2(0, -434)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/MoonGatePlaque"]
+position = Vector2(0, -6)
+shape = SubResource("InteractShape")
+
+[node name="InsetView" parent="Props/MoonGatePlaque" instance=ExtResource("keyframe_inset")]
+frames = Array[Texture2D]([ExtResource("moon_gate_plaque")])
 
 [node name="ToNextLevel" type="Area2D" parent="Props"]
 position = Vector2(9000, 560)
@@ -505,7 +539,7 @@ blocked_prompt_text = "拨弄门上的三重旋锁"
 position = Vector2(30, -240)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/ToNextLevel"]
-position = Vector2(0, -100)
+position = Vector2(0, -60)
 shape = SubResource("ExitShape")
 
 [node name="Visual" type="Polygon2D" parent="Props/ToNextLevel"]
@@ -526,7 +560,7 @@ reset_text = "她明明一直往西走。
 position = Vector2(2150, 560)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/CatTrigger"]
-position = Vector2(0, -130)
+position = Vector2(0, -90)
 shape = SubResource("CatTriggerShape")
 
 [node name="Shadow" type="Polygon2D" parent="Props/CatTrigger"]
@@ -574,7 +608,7 @@ prompt_text = "墙下的大木板"
 position = Vector2(0, -110)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BigFragment"]
-position = Vector2(0, -30)
+position = Vector2(0, 10)
 shape = SubResource("InteractShape")
 
 [node name="Visual" type="Sprite2D" parent="Props/WestWall/BigFragment"]
@@ -603,7 +637,7 @@ inspected_flag = &"courtyard_01.inspected.wall_spot"
 position = Vector2(0, -220)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/WallSpot"]
-position = Vector2(0, -60)
+position = Vector2(0, -20)
 shape = SubResource("InteractShape")
 
 [node name="Lanterns" type="Node2D" parent="."]
@@ -682,9 +716,11 @@ color = Color(0, 0, 0, 0.5)
 
 [node name="PaperNote" type="TextureRect" parent="PaperOverlay/Root"]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = -1
+anchor_left = 0.1
+anchor_top = 0.1
+anchor_right = 0.9
+anchor_bottom = 0.9
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2

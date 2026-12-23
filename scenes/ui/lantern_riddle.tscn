@@ -1,0 +1,192 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/lantern_riddle.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/strip_animation.gd" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/paper/paper_page_turn.wav" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/lantern_puzzle.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ui/lantern_photo.gd" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/lantern_riddle/photo_1.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/lantern_riddle/photo_2.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/lantern_riddle/photo_3.png" id="8"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/scare/riddle_face_sting.wav" id="9"]
+[ext_resource type="Shader" path="res://assets/shaders/riddle_backdrop.gdshader" id="10"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/lantern_riddle/face_blood_tears.png" id="11"]
+
+[sub_resource type="ShaderMaterial" id="Backdrop"]
+shader = ExtResource("10")
+
+[node name="LanternRiddle" type="CanvasLayer"]
+layer = 45
+
+[node name="View" type="Control" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -736.0
+offset_top = -414.0
+offset_right = 736.0
+offset_bottom = 414.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+pot_outline = PackedVector2Array(219, 254, 306, 255, 307, 263, 301, 267, 302, 274, 325, 280, 337, 289, 345, 304, 347, 321, 341, 335, 327, 353, 309, 375, 297, 385, 284, 388, 235, 388, 220, 384, 207, 371, 191, 350, 181, 332, 178, 317, 181, 300, 189, 287, 202, 280, 225, 275, 226, 268, 219, 263)
+burner_outline = PackedVector2Array(472, 305, 487, 305, 486, 295, 493, 287, 500, 286, 507, 296, 510, 289, 517, 288, 520, 282, 529, 282, 532, 296, 543, 292, 552, 297, 558, 284, 566, 285, 569, 297, 575, 298, 575, 305, 585, 304, 590, 309, 589, 317, 584, 319, 597, 327, 605, 339, 607, 354, 603, 366, 593, 377, 581, 382, 587, 391, 586, 396, 578, 396, 568, 387, 540, 387, 539, 398, 526, 398, 524, 387, 498, 387, 486, 396, 477, 395, 479, 389, 483, 382, 469, 374, 460, 364, 457, 352, 459, 338, 465, 328, 479, 320, 472, 317, 470, 311)
+front_vase_outline = PackedVector2Array(396, 115, 419, 113, 445, 115, 445, 132, 447, 159, 453, 176, 473, 199, 481, 216, 481, 305, 477, 322, 466, 329, 459, 342, 460, 357, 467, 368, 456, 379, 441, 383, 398, 383, 383, 378, 372, 367, 365, 347, 362, 322, 362, 233, 366, 209, 376, 193, 392, 174, 397, 153)
+back_vase_outline = PackedVector2Array(327, 52, 380, 51, 382, 60, 376, 65, 371, 81, 368, 109, 370, 135, 378, 154, 395, 173, 381, 191, 371, 204, 365, 225, 365, 323, 370, 348, 364, 377, 342, 377, 334, 343, 344, 326, 343, 306, 334, 290, 324, 282, 310, 277, 302, 255, 297, 225, 301, 198, 311, 178, 331, 155, 338, 138, 341, 110, 338, 80, 332, 66, 326, 62)
+
+[node name="Window" type="Control" parent="View"]
+visible = false
+clip_contents = true
+layout_mode = 0
+offset_left = 260.0
+offset_top = 148.0
+offset_right = 1212.0
+offset_bottom = 680.0
+mouse_filter = 2
+
+[node name="Smoke" type="Sprite2D" parent="View/Window"]
+visible = false
+centered = false
+script = ExtResource("2")
+playing = false
+hide_when_stopped = true
+loop_from_frame = 4
+
+[node name="Hint" type="Label" parent="View"]
+visible = false
+layout_mode = 0
+offset_left = 320.0
+offset_top = 692.0
+offset_right = 1152.0
+offset_bottom = 734.0
+theme_override_colors/font_color = Color(0.94, 0.89, 0.81, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Photo" type="Control" parent="View"]
+visible = false
+layout_mode = 0
+offset_left = 1240.0
+offset_top = 300.0
+offset_right = 1430.0
+offset_bottom = 526.0
+rotation = 0.05
+mouse_filter = 2
+script = ExtResource("5")
+pieces = Array[Texture2D]([ExtResource("6"), ExtResource("7"), ExtResource("8")])
+
+[node name="Puzzle" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -736.0
+offset_top = -324.0
+offset_right = 736.0
+offset_bottom = 324.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="Backdrop" type="ColorRect" parent="Puzzle"]
+material = SubResource("Backdrop")
+layout_mode = 0
+offset_left = -40.0
+offset_top = -100.0
+offset_right = 1512.0
+offset_bottom = 748.0
+mouse_filter = 2
+
+[node name="Stage" type="Control" parent="Puzzle"]
+layout_mode = 0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Photo" type="Control" parent="Puzzle"]
+layout_mode = 0
+offset_left = 1306.0
+offset_top = 438.0
+offset_right = 1430.0
+offset_bottom = 585.5
+rotation = 0.06
+mouse_filter = 2
+script = ExtResource("5")
+pieces = Array[Texture2D]([ExtResource("6"), ExtResource("7"), ExtResource("8")])
+
+[node name="Tags" type="Control" parent="Puzzle"]
+layout_mode = 0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Black" type="ColorRect" parent="Puzzle"]
+visible = false
+layout_mode = 0
+offset_left = -400.0
+offset_top = -400.0
+offset_right = 1872.0
+offset_bottom = 1228.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Face" type="TextureRect" parent="Puzzle"]
+visible = false
+layout_mode = 0
+offset_right = 566.0
+offset_bottom = 871.0
+mouse_filter = 2
+texture = ExtResource("11")
+
+[node name="Caption" type="Label" parent="Puzzle"]
+visible = false
+layout_mode = 0
+offset_left = 336.0
+offset_top = 552.0
+offset_right = 1136.0
+offset_bottom = 594.0
+theme_override_colors/font_color = Color(0.9, 0.85, 0.87, 1)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="Puzzle"]
+visible = false
+layout_mode = 0
+offset_left = 336.0
+offset_top = 600.0
+offset_right = 1136.0
+offset_bottom = 634.0
+theme_override_colors/font_color = Color(0.85, 0.8, 0.84, 0.62)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Back" type="Label" parent="Puzzle"]
+visible = false
+layout_mode = 0
+offset_left = 1280.0
+offset_top = 600.0
+offset_right = 1432.0
+offset_bottom = 634.0
+theme_override_colors/font_color = Color(0.85, 0.8, 0.84, 0.62)
+theme_override_font_sizes/font_size = 20
+text = "E　离开"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Rustle" type="AudioStreamPlayer" parent="Puzzle"]
+stream = ExtResource("3")
+volume_db = -6.0
+
+[node name="FaceSting" type="AudioStreamPlayer" parent="Puzzle"]
+stream = ExtResource("9")
+volume_db = -7.0

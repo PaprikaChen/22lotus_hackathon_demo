@@ -55,7 +55,7 @@ const TREMBLE_EFFECT := preload("res://scripts/ui/text_tremble_effect.gd")
 ## 别的关卡里点鼠标不该把字翻掉）。
 @export var advance_on_click: bool = false
 ## 这些说话人用黑底白字的对话框（Boss 感）。按关卡配置：同名的普通家丁
-## 在别的关卡仍用常规样式，只有追逐关把“家丁”列进来。
+## 在别的关卡仍用常规样式，只有追逐关和 c03（回程墙下那句「小姐，找到您了……」）把“家丁”列进来。
 @export var boss_speakers: PackedStringArray = PackedStringArray()
 ## 同关卡里的 FrameBars（默认取同级节点）。只用来问下边框多高——
 ## 旁白字幕要摆在那条黑边里。找不到就走 SUBTITLE_BAND_FALLBACK。
@@ -67,6 +67,7 @@ const TREMBLE_EFFECT := preload("res://scripts/ui/text_tremble_effect.gd")
 @onready var _margin: MarginContainer = $Root/Panel/Margin
 @onready var _content_row: HBoxContainer = $Root/Panel/Margin/HBox
 @onready var _portrait: TextureRect = $Root/Portrait
+@onready var _text_column: Control = $Root/Panel/Margin/HBox/TextColumn
 @onready var _speaker_label: Label = $Root/Panel/Margin/HBox/TextColumn/SpeakerLabel
 @onready var _text_label: Label = $Root/Panel/Margin/HBox/TextColumn/TextLabel
 @onready var _base_text_size_override: int = (
@@ -229,6 +230,14 @@ func ask(text: String, options: PackedStringArray,
 	_options = options
 	if _lines.is_empty():
 		# 没有文字可放，直接进选择态（show_text 这时没开框，得自己开）。
+		# 正文列收起来，选项自己居中；上一段的字和立绘也要清掉。
+		clear_subtitle()
+		_apply_presentation(false)
+		_text_column.hide()
+		_content_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_text_label.text = ""
+		_speaker_label.hide()
+		_portrait.hide()
 		_set_dialogue_visible(true)
 		_lock_player()
 		_enter_choice_mode()
@@ -355,7 +364,10 @@ func _enter_choice_mode() -> void:
 	_choosing = true
 	_choice_index = 0
 	_continue_hint.text = "W/S 选择   空格 确定"
+	# 先摘下再 queue_free：上一轮的选项 Label 要到帧末才真正删掉，还挂着的话
+	# _refresh_choice_labels() 会把它们也数进去，按下标取 _options 越界。
 	for child in _choice_list.get_children():
+		_choice_list.remove_child(child)
 		child.queue_free()
 	# 选项按 options 现场生成而不是在场景里摆死几个 Label：选项数量是调用方的
 	# 事，两项三项都得能用。
@@ -375,6 +387,7 @@ func _exit_choice_mode() -> void:
 	_options = PackedStringArray()
 	_choice_list.visible = false
 	for child in _choice_list.get_children():
+		_choice_list.remove_child(child)
 		child.queue_free()
 
 
@@ -485,6 +498,7 @@ func _get_speaker_color(speaker: String) -> Color:
 ## same DialogueBox, so interaction flow and input locking remain unchanged.
 func _apply_presentation(spoken: bool) -> void:
 	_is_spoken_dialogue = spoken
+	_text_column.show()
 	_speech_frame.visible = spoken
 	_refresh_world_dimmer()
 	if spoken:

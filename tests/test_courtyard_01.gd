@@ -7,10 +7,12 @@ extends Node2D
 ##   · 相机：人物居中；到左右边缘画面停住、人物继续走
 ##   · 场景边界墙挡住人物
 ##   · E 调查走共用对话框、提示语上屏
+##   · 香炉：第一句只说香炉，第二句“香灰里似乎有什么东西”和选项同时出；选“拿出来看看”才出纸条，
+##     选“算了”下次再问；拿出来过之后直接看纸条；读档两种
 ##   · 尾部小关卡：x>=7900 一次性激活、x<=7800 黑幕重置回 x=8300、解锁后失效
 ##   · 三重旋锁：三层命中不互抢、45° 档位 / 半档回弹 / 跨 ±180°
 ##   · 原点是顺时针硬停点：只拨得动逆时针，拨回来停在原点
-##   · 锁的判定：点「解锁」才结算；顺序错→归位+提示，次数错→静默归位
+##   · 锁的判定：点「解锁」才结算；不分先后，格数错→静默归位
 ##   · 门后始终有实体阻挡；开锁 = 自动跳转 courtyard_02，不靠徒步走过去
 ##   · 出口门槛：锁没开走不了；开锁后按 E 走向 courtyard_02（含读档恢复）
 ##   · 前情提要：逐段推进、最后一段之后发 finished
@@ -48,6 +50,9 @@ func _run_self_test() -> void:
 	await _test_camera()
 	await _test_camera_left_gate_latch()
 	await _test_interaction_and_memory()
+	await _test_incense_paper_overlay()
+	await _test_moon_gate_plaque()
+	await _test_gate_inset()
 	await _test_choice_layout()
 	await _test_exit_gate()
 	await _test_exit_gate_restored()
@@ -56,6 +61,7 @@ func _run_self_test() -> void:
 	await _test_origin_clockwise_stop()
 	await _test_rotary_lock_solution()
 	await _test_unlock_button_click()
+	await _test_lock_hints()
 	await _test_gate_blocker()
 	await _test_new_game_flow()
 	await _test_prologue()
@@ -79,6 +85,11 @@ func _load_level() -> Node:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	return level
+
+
+func _wait_frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
 
 
 func _drop(node: Node) -> void:
@@ -265,7 +276,121 @@ func _test_interaction_and_memory() -> void:
 	await _drop(level)
 
 
+func _test_incense_paper_overlay() -> void:
+	const FLAG_READ := &"courtyard_01.incense_note_read"
+	const FLAG_SEEN := &"courtyard_01.inspected.incense_burner"
+	const NOTE_FIRST := "【南中有赤木"
+	StoryFlagManager.clear_flag(FLAG_READ)
+	StoryFlagManager.clear_flag(FLAG_SEEN)
+	var level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var box = level.get_node("DialogueBox")
+	var burner: Interactable = level.get_node("Props/IncenseBurner")
+	var paper: Control = level.get_node("PaperOverlay/Root")
+
+	# --- 看香炉 → 香灰里有东西 + 选项 → 算了 ---
+	burner.interact(p)
+	await _wait_frames(2)
+	_check(String(box.get_current_text()) == "一只精美的香炉，不知有什么作用。" and not box.is_choosing(),
+		"香炉第一句只说香炉，还没有选项")
+	box.advance()
+	await _wait_frames(2)
+	_check(String(box.get_current_text()) == "香灰里似乎有什么东西。" and bool(box.is_choosing()),
+		"第二句“香灰里似乎有什么东西”和选项同时出现")
+	_check(not paper.visible, "还没选，纸条不出来")
+	box.select_choice(1)
+	await _wait_frames(2)
+	_check(not box.is_showing() and not paper.visible and not p.is_input_locked(), "选“算了”：收框、没有纸条、还输入")
+	_check(not StoryFlagManager.has_flag(FLAG_READ), "选“算了”不算看过纸条")
+	_check(burner.get_inspect_state() == Interactable.InspectState.UPDATED, "选“算了”后眼睛提示仍表示还有东西")
+
+	# 第一句就关掉：不该去翻下一段无关对话的页，也不该挂出纸条。
+	burner.interact(p)
+	box.hide_box()
+	var gate: Interactable = level.get_node("Props/GateSpot")
+	gate.interact(p)
+	var gate_line := String(box.get_current_text())
+	await _wait_frames(2)
+	_check(String(box.get_current_text()) == gate_line and not paper.visible, "香炉说明提前关掉后，别的对话不受影响")
+	while bool(box.is_showing()):
+		box.advance()
+
+	# --- 再看 → 拿出来看看 → 纸条 ---
+	burner.interact(p)
+	box.advance()
+	await _wait_frames(2)
+	_check(bool(box.is_choosing()), "再调查还会问")
+	box.select_choice(0)
+	await _wait_frames(2)
+	_check(paper.visible and String(box.get_current_text()).begins_with(NOTE_FIRST), "选“拿出来看看”：纸条和文字一起出现")
+	_check(StoryFlagManager.has_flag(FLAG_READ), "写入 courtyard_01.incense_note_read")
+	while bool(box.is_showing()):
+		box.advance()
+	_check(not paper.visible and not p.is_input_locked(), "读完纸条收起、还输入")
+	_check(burner.get_inspect_state() == Interactable.InspectState.SEEN, "读完后眼睛提示变淡")
+
+	# --- 拿出来过：直接看纸条 ---
+	burner.interact(p)
+	await _wait_frames(2)
+	_check(paper.visible and not box.is_choosing() and String(box.get_current_text()).begins_with(NOTE_FIRST),
+		"拿出来过之后再调查：直接看纸条，不再问")
+	while bool(box.is_showing()):
+		box.advance()
+	await _drop(level)
+
+	# --- 读档 ---
+	level = await _load_level()
+	burner = level.get_node("Props/IncenseBurner")
+	burner.interact(level.get_node("Player"))
+	await _wait_frames(2)
+	_check(level.get_node("PaperOverlay/Root").visible, "读档（拿出来过）：直接看纸条")
+	await _drop(level)
+	StoryFlagManager.clear_flag(FLAG_READ)
+	StoryFlagManager.set_value(FLAG_SEEN, 3, true)
+	level = await _load_level()
+	burner = level.get_node("Props/IncenseBurner")
+	_check(burner.get_inspect_state() == Interactable.InspectState.UPDATED, "读档（看过没拿）：眼睛提示还在")
+	await _drop(level)
+	StoryFlagManager.clear_flag(FLAG_SEEN)
+
+
 ## 选项自成侧边一列：必须整块落在对话框面板内（塞在正文下面时会被挤出去）。
+func _test_moon_gate_plaque() -> void:
+	print("--- 月洞门牌匾 ---")
+	var level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var plaque: Interactable = level.get_node("Props/MoonGatePlaque")
+	var view = plaque.get_node("InsetView")
+	var dialogue = level.get_node("DialogueBox")
+	_check(not view.is_open(), "没调查时牌匾图不显示")
+	for i in 2:
+		plaque.interact(p)
+		await get_tree().process_frame
+		_check(view.is_open() and p.is_input_locked(), "调查牌匾：图和字一起出，玩家被锁")
+		dialogue.advance()
+		_check(not view.is_open() and not p.is_input_locked(), "字关掉：图一起收，玩家解锁")
+	await _drop(level)
+
+
+func _test_gate_inset() -> void:
+	print("--- 大门门环图 ---")
+	var level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var view = level.get_node("Props/GateSpot/InsetView")
+	var dialogue = level.get_node("DialogueBox")
+	level.get_node("Props/GateSpot").interact(p)
+	await get_tree().process_frame
+	_check(view.is_open() and view.get_frame_index() == 0, "调查大门：先出门环那格")
+	await get_tree().create_timer(2.3).timeout
+	_check(view.get_frame_index() == 1, "随后浮出手握门环那格")
+	dialogue.advance()
+	_check(view.is_open(), "翻到第二句时图还在")
+	dialogue.advance()
+	dialogue.advance()
+	_check(not view.is_open() and not p.is_input_locked(), "三句看完：图收起，玩家解锁")
+	await _drop(level)
+
+
 func _test_choice_layout() -> void:
 	var level = await _load_level()
 	var box = level.get_node("DialogueBox")
@@ -339,7 +464,7 @@ func _test_exit_gate() -> void:
 	# 输完正确序列 → Director 写 Flag、门槛放开
 	lock.open()
 	await _solve_lock(lock)
-	_check(StoryFlagManager.has_flag(UNLOCK_FLAG), "正确序列 → 写下门已解锁的 Flag")
+	_check(StoryFlagManager.has_flag(UNLOCK_FLAG), "格数都对 → 写下门已解锁的 Flag")
 	_check(not lock.is_open(), "成功后界面自动关闭")
 	_check(exit_node.is_open(), "解锁后出口打开")
 	_check(left.size() == 1 and left[0].ends_with("courtyard_02.tscn"),
@@ -488,7 +613,14 @@ func _wait_settled(ring: RotaryLockRing) -> void:
 		await get_tree().process_frame
 
 
-## 按谜底输入完整正确序列，然后点「解锁」。谜底改了这里不用改——读同一份配置。
+## 答错的抖动播完、三层归位。
+func _wait_rejected(lock: RotaryLockUI) -> void:
+	await get_tree().create_timer(InnerGateLockConfig.FAILURE_SECONDS + 0.1).timeout
+	for step in InnerGateLockConfig.SOLUTION:
+		await _wait_settled(lock.get_ring(step["layer"]))
+
+
+## 按谜底把三层转到位，然后点「解锁」。谜底改了这里不用改——读同一份配置。
 func _solve_lock(lock: RotaryLockUI) -> void:
 	for step in InnerGateLockConfig.SOLUTION:
 		await _turn(lock, step["layer"], int(step["steps"]))
@@ -514,17 +646,19 @@ func _test_rotary_lock() -> void:
 	_check(outer != null and middle != null and inner != null, "三层都在场上")
 	var center: Vector2 = (outer.get_parent() as Control).global_position
 
+	# 锁体整体缩放过（给背板让位），下面的点按素材像素写，再乘缩放。
+	var fit: Vector2 = (outer.get_parent() as Control).scale
 	# 命中区域：外层从中层外缘接管到自己的大半径，不会无限扩张。
-	_check(inner.contains_point(center + Vector2(20, 0)), "锁心附近命中内层")
-	_check(not middle.contains_point(center + Vector2(20, 0)), "内层的点不属于中层")
-	_check(not outer.contains_point(center + Vector2(20, 0)), "内层的点不属于外层")
+	_check(inner.contains_point(center + Vector2(20, 0) * fit), "锁心附近命中内层")
+	_check(not middle.contains_point(center + Vector2(20, 0) * fit), "内层的点不属于中层")
+	_check(not outer.contains_point(center + Vector2(20, 0) * fit), "内层的点不属于外层")
 	# 半径按正式素材实测：瓶子 109 / 圆环 109-226 / 四叶草 226-408
-	_check(middle.contains_point(center + Vector2(160, 0)), "中环命中中层")
-	_check(not outer.contains_point(center + Vector2(160, 0)), "中环的点不属于外层")
-	_check(not inner.contains_point(center + Vector2(160, 0)), "中环的点不属于内层")
-	_check(outer.contains_point(center + Vector2(0, -320)), "四叶草圈命中外层")
-	_check(not middle.contains_point(center + Vector2(0, -320)), "外圈的点不属于中层")
-	_check(not outer.contains_point(center + Vector2(0, -430)), "素材最外缘之外不命中")
+	_check(middle.contains_point(center + Vector2(160, 0) * fit), "中环命中中层")
+	_check(not outer.contains_point(center + Vector2(160, 0) * fit), "中环的点不属于外层")
+	_check(not inner.contains_point(center + Vector2(160, 0) * fit), "中环的点不属于内层")
+	_check(outer.contains_point(center + Vector2(0, -320) * fit), "四叶草圈命中外层")
+	_check(not middle.contains_point(center + Vector2(0, -320) * fit), "外圈的点不属于中层")
+	_check(not outer.contains_point(center + Vector2(0, -430) * fit), "素材最外缘之外不命中")
 
 	# 档位：不足半档回弹、不计数
 	var steps: Array[int] = []
@@ -582,7 +716,7 @@ func _test_origin_clockwise_stop() -> void:
 	_check(ring.get_detent_index() == 0, "原点顺时针拨不动（档位停在 0）")
 	_check(steps[0] == 0, "原点顺时针拨不产生档位输入")
 	_check(absf(ring.rotation_degrees) < 0.01, "原点顺时针拨不动（角度也没变）")
-	_check(lock.get_input_log().is_empty(), "原点顺时针拨不进输入序列")
+	_check(ring.get_cells_turned() == 0, "原点顺时针拨不计格数")
 
 	# 逆时针照常
 	await _drag_ring(ring, -InnerGateLockConfig.DETENT_DEGREES * 2.0)
@@ -599,6 +733,58 @@ func _test_origin_clockwise_stop() -> void:
 	StoryFlagManager.clear_flag(UNLOCK_FLAG)
 
 
+## 转错之后一步步给的提示：念头 → 门口发光 → 跳过按钮亮一次。
+func _test_lock_hints() -> void:
+	print("--- 旋锁转错提示 ---")
+	StoryFlagManager.clear_flag(UNLOCK_FLAG)
+	var level = await _load_level()
+	var lock: RotaryLockUI = level.get_node("RotaryLock")
+	var glow: Node2D = level.get_node("Background/LockClueGlow")
+	var thought: Label = level.get_node("RotaryLock/Root/ThoughtLabel")
+	var skip: Button = level.get_node("RotaryLock/Root/SkipButton")
+	_check(glow.get_node("Vases").get_child_count() == 4
+		and glow.get_node("Flowers").get_child_count() == 5
+		and glow.get_node("Lanterns").get_child_count() == 2, "发光的瓶 / 花 / 灯笼数量和谜底一致")
+	lock.open()
+	lock.try_unlock()
+	await _wait_rejected(lock)
+	_check(lock.get_failed_attempts() == 0 and not thought.visible, "一层没动就点开锁：不算转错")
+	await _fail_lock(lock)
+	_check(lock.get_failed_attempts() == 1 and thought.visible, "第 1 次转错：锁界面里出念头")
+	lock.close()
+	_check(not thought.visible and not glow.visible, "第 1 次之后关界面：念头收起，门口还不亮")
+	lock.open()
+	await _fail_lock(lock)
+	_check(thought.visible and thought.text == level.get_node("StoryDirector").LOCK_LOOK_AGAIN_THOUGHT
+		and not glow.visible, "第 2 次转错：出念头提醒出去看，界面开着时门口不亮")
+	lock.close()
+	_check(glow.visible, "关掉界面后门口开始发光")
+	var first: CanvasItem = glow.get_node("Vases/Vase1")
+	var second: CanvasItem = glow.get_node("Vases/Vase2")
+	await get_tree().create_timer(0.4).timeout
+	_check(first.self_modulate.a > 0.1 and is_zero_approx(second.self_modulate.a), "一个一个亮，不是一起亮")
+	lock.open()
+	_check(not glow.visible, "再打开锁：光收起")
+	await _fail_lock(lock)
+	_check(skip.modulate == Color.WHITE, "第 3 次：跳过按钮不动")
+	await _fail_lock(lock)
+	await get_tree().create_timer(0.3).timeout
+	_check(skip.modulate.r > 1.05, "第 4 次：跳过按钮亮起")
+	lock.close()
+	_check(glow.visible and skip.modulate == Color.WHITE, "关界面：光回来，按钮颜色复原")
+	StoryFlagManager.set_flag(UNLOCK_FLAG)
+	level.get_node("StoryDirector")._apply_inner_gate_lock()
+	_check(not glow.visible, "开锁后光不再出现")
+	await _drop(level)
+	StoryFlagManager.clear_flag(UNLOCK_FLAG)
+
+
+func _fail_lock(lock: RotaryLockUI) -> void:
+	await _turn(lock, InnerGateLockConfig.LAYER_INNER, 1)
+	lock.try_unlock()
+	await _wait_rejected(lock)
+
+
 func _test_rotary_lock_solution() -> void:
 	StoryFlagManager.clear_flag(UNLOCK_FLAG)
 	var level = await _load_level()
@@ -613,53 +799,72 @@ func _test_rotary_lock_solution() -> void:
 
 	lock.open()
 
-	# 转动本身不结算：把正确序列拨完但**不点解锁**，锁不该开
+	var plate = level.get_node("RotaryLock/Root/LockCenter/Plate")
+
+	# 转动本身不结算：转到位但**不点解锁**，锁不该开
 	await _turn(lock, inner, 4)
 	await _turn(lock, outer, 5)
 	await _turn(lock, middle, 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check(solved[0] == 0, "转到位但没点解锁 → 不结算")
-	_check(lock.get_input_log().size() == 3, "输入序列记成三个阶段")
-	_check(int(lock.get_input_log()[0]["steps"]) == 4, "连续拨同一层并进同一阶段")
-
-	# 顺序错：梅花 → 瓶子 → 圆
+	_check(plate.get_counts() == Vector3(4, 2, 5), "背板圆孔由内到外记下 瓶 4 / 圆 2 / 花 5")
 	lock.close()
+	_check(solved[0] == 0, "没点解锁就收手，不结算")
 	lock.open()
-	await _turn(lock, outer, 5)
-	await _turn(lock, inner, 4)
-	await _turn(lock, middle, 2)
-	lock.try_unlock()
-	_check(solved[0] == 0, "顺序错不能开锁")
-	_check(hint.text == lock.wrong_order_hint, "顺序错弹出提示")
-	_check(lock.get_input_log().is_empty(), "顺序错后清空操作记录")
-	_check(lock.get_ring(inner).get_detent_index() == 0
-		and lock.get_ring(outer).get_detent_index() == 0
-		and lock.get_ring(middle).get_detent_index() == 0,
-		"顺序错后三层归位")
+	_check(plate.get_counts() == Vector3.ZERO and lock.get_ring(outer).get_detent_index() == 0,
+		"重新打开：背板熄灭、三层回起点")
 
-	# 顺序错（换层之后回头拨之前那层）：瓶子 → 梅花 → 瓶子 → 圆
-	await _turn(lock, inner, 4)
-	await _turn(lock, outer, 5)
-	await _turn(lock, inner, 1)
-	await _turn(lock, middle, 2)
-	_check(lock.get_input_log().size() == 4, "回头拨之前那层会多出一个阶段")
-	lock.try_unlock()
-	_check(solved[0] == 0, "回头拨之前那层判成顺序错")
-	_check(hint.text == lock.wrong_order_hint, "同样弹出顺序提示")
+	# 格数错（每一层各错一次）：静默归位
+	for wrong in [[3, 5, 2], [4, 6, 2], [4, 5, 1], [0, 0, 0]]:
+		await _turn(lock, inner, wrong[0])
+		await _turn(lock, outer, wrong[1])
+		await _turn(lock, middle, wrong[2])
+		lock.try_unlock()
+		_check(solved[0] == 0, "格数错不能开锁 %s" % [wrong])
+		_check(lock.get_ring(outer).get_detent_index() == -wrong[1], "先抖，还没归位")
+		await _wait_rejected(lock)
+		_check(hint.text == default_hint, "格数错**不**出任何提示")
+		_check(lock.get_ring(inner).get_detent_index() == 0
+			and lock.get_ring(outer).get_detent_index() == 0
+			and lock.get_ring(middle).get_detent_index() == 0, "格数错后三层归位")
+		_check(plate.get_counts() == Vector3.ZERO, "格数错后背板熄灭")
 
-	# 次数错（顺序对）：瓶子×3 → 梅花×5 → 圆×2，静默归位
-	await _turn(lock, inner, 3)
-	_check(hint.text == default_hint, "重新开始转动后提示复位")
-	await _turn(lock, outer, 5)
-	await _turn(lock, middle, 2)
+	# 不分先后：先圆、再花、后瓶，中间还拨过头退回来、回头补拨之前那层，照样能开
+	await _turn(lock, middle, 1)
+	await _turn(lock, outer, 7)
+	await _turn(lock, outer, -2)
+	await _turn(lock, inner, 4)
+	await _turn(lock, middle, 1)
 	lock.try_unlock()
-	_check(solved[0] == 0, "次数错不能开锁")
-	_check(hint.text == default_hint, "次数错**不**出任何提示")
-	_check(lock.get_input_log().is_empty(), "次数错后同样清空操作记录")
-	_check(lock.get_ring(inner).get_detent_index() == 0, "次数错后也归位")
+	_check(lock.is_solved(), "不分先后：点下解锁当场判定为开")
+	while lock.is_open():
+		await get_tree().process_frame
+	_check(solved[0] == 1, "不分先后，三层格数对就开锁")
+	await _drop(level)
+	StoryFlagManager.clear_flag(UNLOCK_FLAG)
+
+	# 换一关新的，按谜底再走一遍，看失败归位后还能提交、开锁后不能重复提交
+	level = await _load_level()
+	lock = level.get_node("RotaryLock")
+	solved[0] = 0
+	lock.solved.connect(func() -> void: solved[0] += 1)
+	lock.open()
+	# 抖到一半关掉再打开：锁体要回原位，且照样能拖
+	var center := level.get_node("RotaryLock/Root/LockCenter") as Control
+	var home := center.position
+	lock.try_unlock()
+	await get_tree().create_timer(0.1).timeout
+	lock.close()
+	_check(center.position == home, "抖到一半关掉，锁体回到原位")
+	lock.open()
+	lock.try_unlock()
+	await _wait_rejected(lock)
+	_check(center.position.is_equal_approx(home), "抖完锁体回到原位")
 
 	# 归位之后按钮还能继续用：这次输对
 	await _solve_lock(lock)
-	_check(solved[0] == 1, "失败归位后仍可再次提交，正确序列开锁")
+	_check(solved[0] == 1, "失败归位后仍可再次提交，格数对就开锁")
 	_check(lock.is_solved(), "开锁后锁进入已解状态")
 	var unlock_button: Button = level.get_node("RotaryLock/Root/UnlockButton")
 	_check(unlock_button.disabled, "开锁后解锁按钮禁用，防重复提交")

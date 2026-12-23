@@ -311,7 +311,7 @@ E 键调 `interact()`。输入锁激活期间不触发。
 除交互物之外，组件层还有一批**纯表现件**，它们只改自己的变换或材质，
 不读输入、不碰剧情、不碰碰撞：`floating_visual`（上下漂浮）、
 `brightness_pulse`（双正弦亮度脉冲）、`eye_follow_visual`（眼神跟随）、
-`flower_rig`（Skeleton2D 花枝摇曳）、`shadow_puppet_actor`（皮影玩家表现）、
+`flower_rig`（药圃花丛共用 flower_wind 着色器，固定根部、向花梢渐增摆幅）、`shadow_puppet_actor`（皮影玩家表现）、
 `color_zone_x`（按世界 X 分段去色 / 上色）、`arch_bridge`（@tool 拱桥地形，
 运行时按跨度与拱高生成弧面碰撞）。
 
@@ -401,8 +401,8 @@ Interactable / Cutscene / StoryNPC / DialogueBox
 
 | 配置类 | 覆盖 | 谁来执行 |
 | --- | --- | --- |
-| `InnerGateLockConfig` | courtyard_01 尾部三重旋锁：触发区间、黑幕重置坐标、档位手感、谜底顺序、解锁 Flag | `backtrack_trap.gd` / `rotary_lock_ui.gd` / `rotary_lock_ring.gd` / `courtyard_01_story_director.gd` |
-| `ShadowPlayConfig` | interior_02 十幕皮影：每幕贴图路径、舞台尺寸、出口位置、逐幕参数 | `interior_02.gd` / `interior_02_collage.gd` |
+| `InnerGateLockConfig` | courtyard_01 尾部三重旋锁：触发区间、黑幕重置坐标、档位手感、谜底格数、解锁 Flag | `backtrack_trap.gd` / `rotary_lock_ui.gd` / `rotary_lock_ring.gd` / `courtyard_01_story_director.gd` |
+| `ShadowPlayConfig` | interior_02 十幕皮影：人物贴图路径、舞台尺寸、出口位置、逐幕参数（布景清单在 `drama/acts/manifest.json`） | `interior_02.gd` / `interior_02_collage.gd` |
 
 `ShadowPlayConfig` 刻意用 `String` 路径而不是 `preload`：十幕贴图不该在进关时
 同时常驻。`interior_02.gd` 换幕时先清空所有旧 `Texture` 引用，再用
@@ -444,7 +444,8 @@ Interactable / Cutscene / StoryNPC / DialogueBox
 - 剧情推进同一件信物用 `advance_memory(id)` 换阶段，**不要新建重复道具**。
 - 读档容错：未知 id 保留但不显示，越界 stage 自动 clamp，坏的 unread 值
   归零 —— 所以 `.tres` 增删阶段不会让旧档失效。
-- UI 两块，都只监听信号、从不写状态：`memory_box_ui.tscn`（Tab 开关，
+- UI 两块，都只监听信号、从不写状态（条目可由 Director 用 `set_entry_action()` 挂一个动作，
+  点了只发 `entry_action_pressed(id)`）：`memory_box_ui.tscn`（Tab 开关，
   开启时 `get_tree().paused = true` 并锁玩家；会尊重并恢复既有的 pause
   状态）、`memory_toast.tscn`（队列提示）。
 - 注意：梦奁打开时整树暂停，`WorldTimeManager._process` 也随之冻结，

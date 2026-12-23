@@ -80,6 +80,9 @@ func _run_self_test() -> void:
 	_check(fade != null and not fade.is_opaque(), "开场：黑幕已经亮起")
 	_check(player.is_on_floor(), "出生：丽娘站在地面上")
 	_check(absf(player.global_position.y - 483.0) < 2.0, "出生：脚底在 y≈483（站位图脚线）")
+	var bgm: LevelBgm = level.get_node("Bgm") as LevelBgm
+	_check(bgm != null and not bgm.playing and not bool(director.call(&"is_bgm_started")),
+		"配乐：进关时不响（等点开第一扇窗）")
 	# 引路：进关时鱼群就围到第一扇（香炉）窗下面绕圈，和木板同一深度。
 	var guide_school: Node2D = level.get_node("MapBack/Fish")
 	var burner_x: float = (level.get_node("Props/IncenseBurnerWindow") as Node2D).global_position.x
@@ -112,7 +115,12 @@ func _run_self_test() -> void:
 	var viewed := 0
 	for window_name: StringName in WINDOWS:
 		director.set(&"back_pose_texture", null if first else shipped_back)
+		if first:
+			_check(not bgm.playing, "配乐：走动、看鱼、碰墙这些都不会让配乐开始")
 		await _test_window(level, player, director, peep, window_name, WINDOWS[window_name])
+		if first:
+			_check(bgm.playing and bool(director.call(&"is_bgm_started")),
+				"配乐：点开第一扇窗后开始渐入")
 		first = false
 		viewed += 1
 		var next: Interactable = director.call(&"get_next_window")
@@ -943,7 +951,9 @@ func _test_window_order_start(level: Node, player: CharacterBody2D, director: No
 			"顺序：%s 还没轮到，走近没有提示" % name)
 		_check(is_equal_approx((arts[name] as CanvasItem).modulate.a, locked_alpha),
 			"顺序：%s 淡在墙里（不透明度 %.2f）" % [name, (arts[name] as CanvasItem).modulate.a])
+		_check(_window_grey(level, arts[name]) == Vector2.ONE, "顺序：%s 没轮到时是灰的" % name)
 	var burner_art: CanvasItem = arts[&"IncenseBurnerWindow"]
+	_check(_window_grey(level, burner_art) == Vector2.ZERO, "顺序：轮到的香炉窗是原色")
 	var max_glow := 0.0
 	var t := 0.0
 	while t < float(director.get(&"active_window_glow_seconds")):
@@ -954,7 +964,13 @@ func _test_window_order_start(level: Node, player: CharacterBody2D, director: No
 		"顺序：轮到的香炉窗照常显示、轻轻发亮（最亮 %.2f）" % max_glow)
 
 
-## 回忆画面里的对白：放的时候不能离开、不出提示；字幕和配音对上；按 E 是跳下一句；
+## 花窗的灰度：x = 窗画去色程度，y = 窗洞灰底的不透明度。
+func _window_grey(level: Node, art: CanvasItem) -> Vector2:
+	var pane: CanvasItem = level.get_node("MapBack/%s" % String(art.name).replace("Window", "WindowGreyPane"))
+	return Vector2(float((art.material as ShaderMaterial).get_shader_parameter(&"grey")), pane.modulate.a)
+
+
+## 回忆画面里的对白：放的时候不能离开、不出提示；只显示字幕，不播放人声；按 E 是跳下一句；
 ## 画面跟着台词动；放完才出「按 E 返回」。
 func _test_window_lines(level: Node, director: Node, peep: CanvasLayer, window_name: StringName) -> void:
 	var lines: Node = level.get_node("MemoryLines")
@@ -970,8 +986,9 @@ func _test_window_lines(level: Node, director: Node, peep: CanvasLayer, window_n
 	var first_page: String = "“%s”" % String(first.text).split("\n\n")[0]
 	_check(bool(dialogue.call(&"is_subtitle_active")) and dialogue.call(&"get_current_text") == first_page,
 		"%s：第一句字幕出在下黑边、对白带引号（%s）" % [window_name, first_page])
-	_check(voice.stream == first.get("voice"),
-		"%s：第一句%s" % [window_name, "放幼年丽娘的配音" if first.has("voice") else "没有配音（春香）"])
+	_check(not voice.playing and voice.stream == null
+		and expected.all(func(line: Dictionary) -> bool: return not line.has("voice")),
+		"%s：整段对白仅显示字幕，未绑定配音" % window_name)
 	# 放对白时按 E：跳到下一句，不离开。
 	await _wait_seconds(0.5)
 	Input.action_press(&"interact")

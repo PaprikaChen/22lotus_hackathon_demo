@@ -38,6 +38,8 @@ signal revealed_changed(revealed: bool)
 ## 歇脚处一开始就是实的（不用先被神之力照见）。画在背景里、一眼看得见的歇脚处
 ## （例如游廊追逐关河中间那根倒下的梁）用这个。
 @export var rest_stone_starts_solid: bool = false
+## 自定义布局的桩子：玩家从空中落上去时往下沉多深（px），再自己浮回来。0 = 不沉。
+@export_range(0.0, 40.0, 1.0, "suffix:px") var post_sink_depth: float = 14.0
 
 const WATER_DEPTH: float = 170.0
 const WATER_SURFACE_Y: float = 26.0
@@ -52,6 +54,11 @@ const CUSTOM_GUARD_HEIGHT: float = 640.0
 const REVEAL_FADE_IN: float = 0.12
 const REVEAL_FADE_OUT: float = 0.3
 const POST_FLOAT_AMPLITUDE: float = 2.0
+## 踩沉回浮是一根阻尼弹簧：约 0.14 秒沉到底，浮回时略微冒头，约 1 秒内停稳。
+const POST_SPRING_FREQUENCY: float = 9.0
+const POST_SPRING_DAMPING: float = 0.45
+## 离地超过这么久再落上桩子才算“踩”，站着、走动不会反复触发。
+const POST_LAND_MIN_AIR_SECONDS: float = 0.05
 const STONE_COLOR := Color(0.36, 0.38, 0.42, 1.0)
 const STONE_TOP_COLOR := Color(0.5, 0.52, 0.56, 1.0)
 ## 木头刻痕：比墙面亮的浅木色划痕。
@@ -73,6 +80,11 @@ var _ghost_zone: Area2D = null
 var _stones: Array[Node2D] = []
 var _floating_posts: Array[AnimatableBody2D] = []
 var _post_float_time: float = 0.0
+## 每根桩子踩沉的偏移（px，向下为正）和速度，叠加在平时的浮动上。
+var _post_sink: PackedFloat32Array = PackedFloat32Array()
+var _post_sink_velocity: PackedFloat32Array = PackedFloat32Array()
+var _player: Player = null
+var _player_air_time: float = 0.0
 ## 0 = 左岸，1 = 歇脚石左，2 = 歇脚石右，3 = 右岸。
 var _guards: Array[StaticBody2D] = []
 var _carving: Node2D = null
@@ -105,9 +117,11 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_post_float_time += delta
+	_detect_post_landing(delta)
 	for i: int in _floating_posts.size():
 		var phase: float = _post_float_time * TAU / (3.4 + 0.31 * i) + 1.7 * i
-		_floating_posts[i].position.y = sin(phase) * POST_FLOAT_AMPLITUDE
+		_step_post_sink(i, delta)
+		_floating_posts[i].position.y = sin(phase) * POST_FLOAT_AMPLITUDE + _post_sink[i]
 	if _settled:
 		return
 	for body in _kill_zone.get_overlapping_bodies():
@@ -116,6 +130,54 @@ func _physics_process(delta: float) -> void:
 	for area in _ghost_zone.get_overlapping_areas():
 		if area.is_in_group(&"chase_ghost"):
 			ghost_hit.emit(area)
+
+
+# --- 桩子踩沉 -------------------------------------------------------------------
+
+## 要感应谁踩桩子，由编排方下发。
+func set_player(player: Player) -> void:
+	_player = player
+	_player_air_time = 0.0
+
+
+func _detect_post_landing(delta: float) -> void:
+	if _player == null or _floating_posts.is_empty():
+		return
+	if not _player.is_on_floor():
+		_player_air_time += delta
+		return
+	var landed := _player_air_time >= POST_LAND_MIN_AIR_SECONDS
+	_player_air_time = 0.0
+	if not landed:
+		return
+	for i in _player.get_slide_collision_count():
+		var hit := _player.get_slide_collision(i)
+		var index := _floating_posts.find(hit.get_collider() as AnimatableBody2D)
+		if index >= 0 and hit.get_normal().y < -0.5:
+			_press_post(index)
+			return
+
+
+## 给弹簧一个向下的初速度，大小正好让它从静止沉到 post_sink_depth。
+func _press_post(index: int) -> void:
+	var root := sqrt(1.0 - POST_SPRING_DAMPING * POST_SPRING_DAMPING)
+	var peak := exp(-POST_SPRING_DAMPING / root * acos(POST_SPRING_DAMPING))
+	_post_sink_velocity[index] = post_sink_depth * POST_SPRING_FREQUENCY / peak
+
+
+func _step_post_sink(index: int, delta: float) -> void:
+	var acceleration := (-POST_SPRING_FREQUENCY * POST_SPRING_FREQUENCY * _post_sink[index]
+		- 2.0 * POST_SPRING_DAMPING * POST_SPRING_FREQUENCY * _post_sink_velocity[index])
+	_post_sink_velocity[index] += acceleration * delta
+	_post_sink[index] += _post_sink_velocity[index] * delta
+
+
+func _reset_post_sink() -> void:
+	_post_sink.resize(_floating_posts.size())
+	_post_sink.fill(0.0)
+	_post_sink_velocity.resize(_floating_posts.size())
+	_post_sink_velocity.fill(0.0)
+	_player_air_time = 0.0
 
 
 # --- 编排方 API ----------------------------------------------------------------
@@ -175,6 +237,7 @@ func get_rest_range() -> Vector2:
 ## 复位前编排方应已调 WorldTimeManager.reset_state()，此时必然未显形。
 func reset_trap() -> void:
 	_settled = false
+	_reset_post_sink()
 	_revealed = WorldTimeManager.is_slow_time_active()
 	_rest_solid = _revealed or rest_stone_starts_solid
 	_apply_state(false)
@@ -341,6 +404,7 @@ func _build_custom() -> void:
 	_stones.append(_posts("FleetingPosts1", _custom_seg1))
 	_stones.append(_rest_beam("RestBeam", _custom_rest))
 	_stones.append(_posts("FleetingPosts2", _custom_seg2))
+	_reset_post_sink()
 	var rest := get_rest_range()
 	_guards.append(_tall_guard("GuardLeftBank", left + GUARD_WIDTH * 0.5))
 	_guards.append(_tall_guard("GuardRestLeft", rest.x - GUARD_WIDTH * 0.5))

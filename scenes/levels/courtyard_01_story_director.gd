@@ -15,6 +15,8 @@ extends StoryDirector
 ##      念头，免得玩家空手走到东边、被陷阱关住再也回不来拿）
 ## 其余碎片在 c02 和 c03 的香炉回忆里；收齐后在 c03 回程的同一面墙下拼箱子。
 ## 其余：进关自动存档、调查过的物件记 Flag、拔草放开西侧镜头。
+## 香炉（可选，2026-12-23 用户定）：看香炉 → 发现香灰里有东西、同时给选项 → 选“拿出来看看”
+## 才出纸条；选“算了”下次再问。拿出来过之后再调查直接看纸条。
 ## 所有台词都是占位，终稿归用户。
 ##
 ## 写新剧情节点时照这个模板：
@@ -40,6 +42,8 @@ const FLAG_CAT_ENCOUNTERED := &"courtyard_01.cat_encountered"
 const FLAG_WALL_EXAMINED := &"courtyard_01.wall_examined"
 ## 西墙这一段（踩大木板 → 裂开 → 家丁）整段过关。回头陷阱和旋锁门都等它。
 const FLAG_WALL_ATTEMPT_FINISHED := &"courtyard_01.wall_attempt_finished"
+## 香炉灰里的纸条拿出来看过了（落款“云游”；c02 丽娘那句“又是云游”查的就是它）。
+const FLAG_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
 ## 会话级（不存档）：被家丁抓过一次，之后重来先给一声猫叫提示。
 const FLAG_GUARD_CAUGHT_ONCE := &"courtyard_01.guard_caught_once"
 const MEMORY_BIRD_MARK := &"mountain_bird_mark"
@@ -66,6 +70,10 @@ const FRAGMENT_REMINDER := "墙下那块裂开的木板……还是带上吧。"
 const MEMORY_BOX_HINT := "（按 Tab 打开梦奁，可以随时翻看收起来的东西。）"
 const CLOSING_THOUGHT := "这块木板……像是从一只出远门的箱笼上拆下来的。\n要是能找齐其余几块，拼回一只箱子……"
 const LOCKED_GATE_THOUGHT := "门锁得死死的。先在院子里找找别的路。"
+## 旋锁第一次转错的念头（占位）。
+const LOCK_CLUE_THOUGHT := "瓶子、花、圆圆的……这几样，\n刚才在门口好像都见过。"
+## 第二次转错的念头（占位）：提醒退出锁界面，去看门口亮起来的东西。
+const LOCK_LOOK_AGAIN_THOUGHT := "光对着锁也想不出来……\n先收手，去门口再看一眼。"
 
 ## 站在大木板上时脚底的高度（地面 y=560，木板厚 34）。
 const FRAGMENT_TOP_Y := 525.0
@@ -97,8 +105,8 @@ const LOCK_CAMERA_SLIDE := &"west_gate_slide"
 @onready var _well: Interactable = get_node_or_null(^"../Props/WellSpot")
 @onready var _exit: LevelExit = get_node_or_null(^"../Props/ToNextLevel")
 @onready var _weeds: PassageGate = get_node_or_null(^"../Props/WeedsGate") as PassageGate
-@onready var _incense: AnimatedTextInteractable = \
-	get_node_or_null(^"../Props/IncenseBurner") as AnimatedTextInteractable
+@onready var _incense: ChoiceTextInteractable = \
+	get_node_or_null(^"../Props/IncenseBurner") as ChoiceTextInteractable
 @onready var _window_trigger: Area2D = get_node_or_null(^"../Props/WindowListeningTrigger") as Area2D
 @onready var _window_sfx: AudioStreamPlayer = \
 	get_node_or_null(^"../Props/WindowListeningTrigger/ListeningSfx") as AudioStreamPlayer
@@ -106,10 +114,14 @@ const LOCK_CAMERA_SLIDE := &"west_gate_slide"
 @onready var _trap: BacktrackTrap = get_node_or_null(^"../Props/InnerGateTrap") as BacktrackTrap
 @onready var _lock: RotaryLockUI = get_node_or_null(^"../RotaryLock") as RotaryLockUI
 @onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
+## 月洞门上的牌匾：文字走共用对白框，图是它底下的 `InsetView`。
+@onready var _plaque: Interactable = get_node_or_null(^"../Props/MoonGatePlaque") as Interactable
 @onready var _paper_overlay: Control = get_node_or_null(^"../PaperOverlay/Root") as Control
 @onready var _locked_middle_overlay: Sprite2D = get_node_or_null(
 	^"../Background/LockedMiddleOverlay"
 ) as Sprite2D
+## 门口瓶 / 花 / 灯笼的提示光（`lock_clue_glow.gd`）。
+@onready var _lock_clue_glow: Node2D = get_node_or_null(^"../Background/LockClueGlow") as Node2D
 ## 锁没开之前挡在门后的实体墙。开锁后撤掉。
 @onready var _gate_blocker: CollisionObject2D = \
 	get_node_or_null(^"../Terrain/InnerGateBlocker") as CollisionObject2D
@@ -140,12 +152,16 @@ var _guard_encounter: RefCounted = null
 func _connect_actors() -> void:
 	if _gate != null:
 		_gate.interacted.connect(_on_gate_examined)
+		_gate.interacted.connect(_show_inset_with_dialogue.bind(_gate))
 	if _well != null:
 		_well.interacted.connect(_on_well_examined)
 	if _weeds != null:
 		_weeds.cleared.connect(_on_weeds_cleared)
 	if _incense != null:
 		_incense.interacted.connect(_on_incense_examined)
+		_incense.option_chosen.connect(_on_incense_option_chosen)
+	if _plaque != null:
+		_plaque.interacted.connect(_show_inset_with_dialogue.bind(_plaque))
 	if _window_trigger != null:
 		_window_trigger.body_entered.connect(_on_window_trigger_entered)
 	# 门锁着时按 E 的反馈就是「把锁翻出来」：门自己只回答能不能走，
@@ -154,6 +170,9 @@ func _connect_actors() -> void:
 		_exit.interaction_blocked.connect(_on_locked_gate_tried)
 	if _lock != null:
 		_lock.solved.connect(_on_gate_lock_solved)
+		_lock.rejected.connect(_on_gate_lock_rejected)
+		_lock.opened.connect(_apply_lock_clue_glow)
+		_lock.closed.connect(_apply_lock_clue_glow)
 	if _trap != null:
 		_trap.activated.connect(_on_trap_activated)
 	if _cat_trigger != null:
@@ -174,6 +193,7 @@ func _restore_story_state() -> void:
 	# 先摆翻墙事件（决定陷阱生不生效），再摆门锁（开锁后无论如何撤掉陷阱）。
 	_apply_inner_gate_lock()
 	_hide_paper_overlay()
+	_apply_incense()
 
 
 func _on_story_ready() -> void:
@@ -217,17 +237,72 @@ func _on_weeds_cleared() -> void:
 
 
 func _on_incense_examined(_player: Node) -> void:
-	if _paper_overlay == null:
+	if _dialogue == null:
 		return
-	_paper_overlay.visible = true
-	# text_requested 在 interacted 之前已经打开共用对话框；仅监听这一次说明结束。
-	if _dialogue != null and _dialogue.has_signal(&"closed"):
+	# 文字在 interacted 之前已经送进共用对话框，第一句已经在屏幕上。
+	if StoryFlagManager.has_flag(FLAG_INCENSE_NOTE_READ):
+		_show_incense_paper()
+		return
+	if not _dialogue.is_connected(&"line_shown", _on_incense_line_shown):
+		_dialogue.connect(&"line_shown", _on_incense_line_shown)
+	_hide_paper_when_closed()
+
+
+## 翻到“香灰里似乎有什么东西”时，选项跟着同时出来，不用再多按一下空格。
+func _on_incense_line_shown(line: String) -> void:
+	if not _incense.display_text.strip_edges().ends_with(line):
+		return
+	_dialogue.disconnect(&"line_shown", _on_incense_line_shown)
+	_dialogue.call_deferred("advance")
+
+
+## 选完才到这里，纸条的文字由香炉紧接着送进对白框。
+func _on_incense_option_chosen(index: int) -> void:
+	if index == 0:
+		StoryFlagManager.set_flag(FLAG_INCENSE_NOTE_READ)
+		_show_incense_paper()
+	_apply_incense()
+
+
+## 拿出来过：以后调查直接看纸条，不再问。没拿：眼睛提示照样呼吸，表示这里还有东西。
+func _apply_incense() -> void:
+	if _incense == null:
+		return
+	if StoryFlagManager.has_flag(FLAG_INCENSE_NOTE_READ):
+		_incense.display_text = _incense.option_texts[0]
+		_incense.options = PackedStringArray()
+		return
+	_incense.set_content_revision(int(StoryFlagManager.get_value(_incense.inspected_flag, -1)) + 1)
+
+
+func _show_incense_paper() -> void:
+	if _paper_overlay != null:
+		_paper_overlay.visible = true
+	_hide_paper_when_closed()
+
+
+func _hide_paper_when_closed() -> void:
+	if not _dialogue.is_connected(&"closed", _hide_paper_overlay):
 		_dialogue.connect(&"closed", _hide_paper_overlay, CONNECT_ONE_SHOT)
 
 
 func _hide_paper_overlay() -> void:
 	if _paper_overlay != null:
 		_paper_overlay.visible = false
+	# 说明在第二句之前就被关掉时，别去翻下一段无关对话的页。
+	if _dialogue != null and _dialogue.is_connected(&"line_shown", _on_incense_line_shown):
+		_dialogue.disconnect(&"line_shown", _on_incense_line_shown)
+
+
+## 带图的调查点（大门、牌匾）：字在 `interacted` 之前已经送进对白框，
+## 这里只管它底下的 `InsetView`：和字一起开、一起收。
+func _show_inset_with_dialogue(_player: Node, spot: Interactable) -> void:
+	var view := spot.get_node_or_null(^"InsetView")
+	if view == null or _dialogue == null:
+		return
+	if not _dialogue.is_connected(&"closed", view.close):
+		_dialogue.connect(&"closed", view.close, CONNECT_ONE_SHOT)
+	view.play()
 
 
 func _on_window_trigger_entered(body: Node2D) -> void:
@@ -274,6 +349,26 @@ func _on_locked_gate_tried(_player: Node) -> void:
 		return
 	if _lock != null:
 		_lock.open()
+
+
+## 转错之后的提示，按累计次数一步步给（次数在 `InnerGateLockConfig`）。
+## 第二步这里只出念头，光不在这里：锁界面关掉时由 `_apply_lock_clue_glow()` 点亮。
+func _on_gate_lock_rejected(failed_attempts: int) -> void:
+	match failed_attempts:
+		InnerGateLockConfig.HINT_THOUGHT_AFTER:
+			_lock.show_thought(LOCK_CLUE_THOUGHT)
+		InnerGateLockConfig.HINT_GLOW_AFTER:
+			_lock.show_thought(LOCK_LOOK_AGAIN_THOUGHT)
+		InnerGateLockConfig.HINT_SKIP_AFTER:
+			_lock.pulse_skip_button()
+
+
+## 门口的提示光：转错够次数、锁没开、锁界面也没开着时才亮。幂等。
+func _apply_lock_clue_glow() -> void:
+	if _lock_clue_glow == null or _lock == null:
+		return
+	_lock_clue_glow.call("set_active", not _lock.is_open() and not _lock.is_solved()
+		and _lock.get_failed_attempts() >= InnerGateLockConfig.HINT_GLOW_AFTER)
 
 
 # --- 野猫 ---------------------------------------------------------------------
@@ -377,7 +472,14 @@ func _on_fragment_collected(_player: Node) -> void:
 	_apply_west_wall()
 	if _courtyard != null:
 		_courtyard.autosave()
+	var box: Node = _courtyard.get_node_or_null(^"MemoryBoxUI") if _courtyard != null else null
+	if box != null:
+		box.call(&"open_through_dialogue", _dialogue)  # 字一出来就能直接按 Tab
 	await _say_and_wait(MEMORY_BOX_HINT, "")
+	if box != null:
+		await get_tree().process_frame
+		if box.call(&"is_open"):
+			await Signal(box, &"closed")  # 翻完梦奁合上，再出收尾念头
 	await _say_and_wait(CLOSING_THOUGHT, SPEAKER_LINIANG)
 	fragment_collected.emit()
 
@@ -553,6 +655,7 @@ func _apply_inner_gate_lock() -> void:
 		_exit.required_flag = FLAG_INNER_GATE_UNLOCKED
 	if _lock != null:
 		_lock.set_solved(unlocked)
+	_apply_lock_clue_glow()
 	if _gate_blocker != null:
 		# **开锁之后也不撤**：锁右边那片地方玩家永远走不进去，通往里院的唯一
 		# 途径是和锁交互（开锁即跳转，见 `_enter_inner_courtyard()`）。

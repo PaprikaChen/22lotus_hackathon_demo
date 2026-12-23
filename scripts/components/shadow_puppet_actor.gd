@@ -12,6 +12,11 @@ extends Node2D
 @export var motion_frequency: float = 2.2
 @export var settle_speed: float = 10.0
 
+## 玩家没动时也按走路摇晃（关卡自己挪动这个皮影时打开，例如爸爸走到妈妈前面）。
+var walking: bool = false
+## 玩家在走、但这个皮影站着不动时打开：不跟着摇晃。优先于 `walking`。
+var standing: bool = false
+
 var _player: Player = null
 var _sprite: Sprite2D = null
 var _phase: float = 0.0
@@ -31,7 +36,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _player == null:
 		return
-	var moving: bool = not _player.is_input_locked() and absf(_player.velocity.x) > 5.0
+	var moving: bool = not standing and (walking
+		or (not _player.is_input_locked() and absf(_player.velocity.x) > 5.0))
 	if moving:
 		_phase += delta * TAU * motion_frequency
 		var target_y: float = sin(_phase * 2.0) * bob_height
@@ -60,6 +66,8 @@ func clear_art() -> void:
 	if _sprite != null:
 		_sprite.texture = null
 	visible = false
+	walking = false
+	standing = false
 	_phase = 0.0
 	position.y = 0.0
 	rotation = 0.0

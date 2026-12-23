@@ -2,7 +2,7 @@ class_name InnerGateLockConfig
 extends RefCounted
 ## courtyard_01 尾部「三重旋锁」小关卡的**唯一**数值来源。
 ##
-## 关卡触发区间、黑幕重置、档位手感、谜底顺序全部集中在这里，
+## 关卡触发区间、黑幕重置、档位手感、谜底格数全部集中在这里，
 ## 场景和各组件脚本都从这里读，禁止在别处再抄一份数字
 ## （改一处忘一处是这类机关最容易出的 bug）。
 ##
@@ -39,6 +39,8 @@ const FADE_HOLD_SECONDS := 0.25
 ## 一个机械档位的角度（度）。360 / 45 = 8 档一圈。
 ## 谜底的 steps 保持不变：每层仍须转相同格数，只是每格转得更远。
 const DETENT_DEGREES := 45.0
+## 一圈几格 = 背板几瓣。转满一圈指针回到起点，格数从头算。
+const CELLS_PER_TURN := 8
 ## 半档阈值（度）：松手时未达到它就回弹，达到就吸附到下一档。
 const HALF_DETENT_DEGREES := DETENT_DEGREES * 0.5
 ## 档位上限：原点（0 档）不许再往**顺时针**方向扭，只能逆时针。
@@ -52,8 +54,19 @@ const SNAP_SECONDS := 0.08
 const RECOIL_SECONDS := 0.12
 ## 开锁成功后三层对齐演出的时长。
 const SUCCESS_SECONDS := 0.45
-## 错误反馈（轻微抖动）时长。
-const FAILURE_SECONDS := 0.22
+## 错误反馈（抖动）时长。抖完三层才归位。
+const FAILURE_SECONDS := 0.36
+
+# --- 转错之后的提示（第几次转错给哪一步）---------------------------------------
+#
+# 一层都没动就点「开锁」不算转错。谁来执行：courtyard_01_story_director.gd。
+
+## 丽娘的一句念头，锁界面里直接出。
+const HINT_THOUGHT_AFTER := 1
+## 再出一句念头提醒出去看；退出锁界面后，门口的瓶 / 花 / 灯笼依次发光，直到开锁。
+const HINT_GLOW_AFTER := 2
+## 「跳过谜题」轻轻亮一次。
+const HINT_SKIP_AFTER := 4
 
 # --- 三层标识 -----------------------------------------------------------------
 
@@ -61,25 +74,17 @@ const LAYER_OUTER := &"outer"
 const LAYER_MIDDLE := &"middle"
 const LAYER_INNER := &"inner"
 
-const DIRECTION_CW := 1   ## 顺时针（屏幕坐标下角度增大）
-const DIRECTION_CCW := -1 ## 逆时针
-const DIRECTION_ANY := 0  ## 不限方向，只数转动次数
-
 # --- 谜底（改谜题只改这一处）--------------------------------------------------
 #
-# 瓶子（内层）×4 → 梅花（外层）×5 → 圆形机关（中层）×2。
+# 瓶子（内层）4 格、梅花（外层）5 格、圆形机关（中层）2 格。
 #
-# 判定依据是「逐档输入序列」：玩家按顺序拨了哪些层、每层拨了几档。
-# 连续拨同一层算**同一个阶段**；换到下一层之后又回头拨之前那层 = 顺序错。
-# 判定时机是玩家点「解锁」按钮，不是转到位就结算（见 rotary_lock_ui.gd）。
-# 未达半档回弹的拖动不产生档位输入，既不计数也不进序列。
-#
-# `direction` 留 `DIRECTION_ANY` = 不看方向，只数次数。要求某层必须朝某个
-# 方向拨时改成 `DIRECTION_CW` / `DIRECTION_CCW` 即可，判定逻辑已经支持。
+# **不分先后**（2026-12-23 用户定），只看三层各停在离起点第几格：拨过头可以
+# 退回来，转满一圈从头算，和背板上亮着的格数一致。
+# 判定时机是玩家点「开锁」按钮，不是转到位就结算（见 rotary_lock_ui.gd）。
 const SOLUTION: Array[Dictionary] = [
-	{"layer": LAYER_INNER, "direction": DIRECTION_ANY, "steps": 4},
-	{"layer": LAYER_OUTER, "direction": DIRECTION_ANY, "steps": 5},
-	{"layer": LAYER_MIDDLE, "direction": DIRECTION_ANY, "steps": 2},
+	{"layer": LAYER_INNER, "steps": 4},
+	{"layer": LAYER_OUTER, "steps": 5},
+	{"layer": LAYER_MIDDLE, "steps": 2},
 ]
 
 # --- 剧情 Flag ----------------------------------------------------------------

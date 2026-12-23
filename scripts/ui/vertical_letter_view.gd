@@ -1,10 +1,10 @@
 class_name VerticalLetterView
 extends CanvasLayer
-## 竖排信笺：屋内压暗，正中一张八行笺式的信纸；信文从右往左竖排，
+## 竖排信笺：屋内压暗，正中一张手绘的旧信纸；信文从右往左竖排，
 ## 每按一次空格浮现一段，已出现的段落留在纸上。没写到的列留白——
 ## 纸上剩下的空白本身就在说"信没写完"。
 ##
-## 占位版：纸、朱丝栏全部程序画，等美术出信笺底图后可替换 `_draw_paper()`。
+## 纸是手绘贴图（`PAPER_TEXTURE`，原稿提亮成旧纸色以托住墨字），朱丝栏程序画。
 ## 每段墨色深浅不同（`INK`），对应"很多个日子慢慢写的"。
 ##
 ## 本节点**只管画面**：不锁玩家、不动流程，那是调用方（Director）的事。
@@ -30,22 +30,24 @@ const VERTICAL_FORMS: Dictionary = {
 const CORNER_PUNCT: String = "，。、：；！？"
 
 const BACKDROP: Color = Color(0.03, 0.025, 0.02, 0.82)
-const PAPER: Color = Color(0.92, 0.88, 0.79)
-const PAPER_EDGE: Color = Color(0.70, 0.62, 0.48)
+const PAPER_TEXTURE: Texture2D = preload(
+	"res://assets/art/sprites/interactables/interior_01/letter_paper.png")
+## 纸边有深色排线、轮廓起伏，字格要离边这么远（占纸宽、高的比例）。
+const PAPER_MARGIN: Vector2 = Vector2(0.075, 0.105)
 const RULE: Color = Color(0.70, 0.24, 0.19, 0.55)
 const CAPTION_COLOR: Color = Color(0.90, 0.87, 0.80)
 ## 每段的墨色：深浅、冷暖略有不同，像不同日子、不同的墨。按段循环。
 const INK: Array[Color] = [
 	Color(0.10, 0.08, 0.07, 0.95),
-	Color(0.16, 0.13, 0.11, 0.82),
+	Color(0.16, 0.13, 0.11, 0.90),
 	Color(0.08, 0.07, 0.08, 0.97),
-	Color(0.22, 0.19, 0.16, 0.70),
+	Color(0.19, 0.16, 0.13, 0.86),
 	Color(0.12, 0.10, 0.09, 0.90),
-	Color(0.18, 0.15, 0.13, 0.78),
+	Color(0.18, 0.15, 0.13, 0.88),
 	Color(0.09, 0.08, 0.08, 0.93),
 ]
 
-## 信纸占屏幕的比例（宽、高）。
+## 信纸最大占屏幕的比例（宽、高）；实际尺寸在这个框内保持贴图长宽比。
 @export var paper_ratio: Vector2 = Vector2(0.80, 0.80)
 @export var font_size: int = 24
 ## 字距、列距（相对字号）。
@@ -207,6 +209,10 @@ static func split_columns(paragraph: String, per_col: int) -> PackedStringArray:
 				# 破折号不打头：把上一列最后一个字带下来，和破折号同列。
 				cols.append(cur.left(-1))
 				cur = cur.right(1)
+			elif ch == "—" and cur.length() > 2:
+				# 双破折号不拆到两列：连同前面一个字一起带下来。
+				cols.append(cur.left(-2))
+				cur = cur.right(2)
 			else:
 				cols.append(cur)
 				cur = ""
@@ -270,14 +276,16 @@ func _build() -> void:
 
 ## 按视口算信纸、朱丝栏格子；字放不下就缩字号。
 func _layout(view: Vector2, columns_needed: Callable) -> void:
-	var paper_size: Vector2 = view * paper_ratio
+	var texture_size: Vector2 = PAPER_TEXTURE.get_size()
+	var limit: Vector2 = view * paper_ratio / texture_size
+	var paper_size: Vector2 = texture_size * minf(limit.x, limit.y)
 	_paper.position = (view - paper_size) * 0.5 - Vector2(0, view.y * 0.03)
 	_paper.size = paper_size
 	var size: int = font_size
 	while true:
 		_char_step = size * char_step_ratio
 		_col_step = size * column_step_ratio
-		var margin: Vector2 = Vector2(_col_step * 1.2, size * 1.8)
+		var margin: Vector2 = paper_size * PAPER_MARGIN
 		_grid = Rect2(margin, paper_size - margin * 2.0)
 		_chars_per_col = int(_grid.size.y / _char_step)
 		_cols_total = int(_grid.size.x / _col_step)
@@ -354,11 +362,9 @@ func _place_caption() -> void:
 
 func _draw_paper() -> void:
 	var r: Rect2 = Rect2(Vector2.ZERO, _paper.size)
-	_paper.draw_rect(Rect2(r.position + Vector2(6, 8), r.size), Color(0, 0, 0, 0.35)) # 投影
-	_paper.draw_rect(r, PAPER)
-	for k: int in 6: # 纸边泛黄
-		var inset: float = float(k) * 3.0
-		_paper.draw_rect(r.grow(-inset), Color(PAPER_EDGE, 0.10 - k * 0.015), false, 3.0)
+	_paper.draw_texture_rect(PAPER_TEXTURE, Rect2(Vector2(6, 8), r.size), false,
+		Color(0, 0, 0, 0.35)) # 投影
+	_paper.draw_texture_rect(PAPER_TEXTURE, r, false)
 	# 朱丝栏：上下两道横线 + 每列之间一道竖线
 	var g: Rect2 = _grid.grow_individual(0, 10, 0, 10)
 	_paper.draw_line(g.position, Vector2(g.end.x, g.position.y), RULE, 2.0)

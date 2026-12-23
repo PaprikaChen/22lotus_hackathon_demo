@@ -4,9 +4,9 @@ extends StoryDirector
 ## 2026-12-21 起替换原 `courtyard_03_incense_memory`（c03 的香炉入口进这一关），原关卡的
 ## 叙事全部搬过来，换了呈现方式：
 ##   · 开放顺序：香炉 → 木马 → 岁安绦（一扇窗 = 一个生辰）。三扇一直看得见：没轮到的
-##     窗淡在墙里、不能调查；轮到的那扇轻轻发亮；看过的照常亮着，可以再看（只看画）。
+##     窗是灰的、不能调查；轮到的那扇恢复颜色、轻轻发亮；看过的照常亮着，可以再看（只看画）。
 ##     鱼群一直围在轮到的那扇窗下面绕圈引路，看完一扇就整圈游到下一扇窗下。
-##   · 对白放进回忆画面：下黑边逐句字幕（`memory_line_player.gd`），幼年丽娘带配音，
+##   · 回忆对白只放下黑边字幕（`memory_line_player.gd`），按每页字数计时，
 ##     画面跟着台词动（小场景的 `peep_cues.gd`）；对白放完才出现「按 E 返回」。
 ##   · 旁白放在离开回忆的白幕上（NarrationOverlay，接在渐白后面，白接白）。
 ##   · 第一扇回来、丽娘转回正面时，成年丽娘对话框：“这声音……是我？”
@@ -77,7 +77,11 @@ const NARRATIONS: Array[String] = [
 @export var line_player_path: NodePath
 ## 离开回忆时白幕上的旁白（NarrationOverlay）。
 @export var narration_path: NodePath
-## 幼年丽娘配音，按文件名前缀升序：01、03、05、07、08、10、12（和原关卡一样）。
+## 关卡配乐（`level_bgm.gd`）。场景里关掉了进关自动播放：第一次点开第一扇窗时才渐入。
+@export var bgm_path: NodePath
+## 配乐渐入用多久（秒）。
+@export_range(0.0, 15.0, 0.1, "suffix:s") var bgm_fade_in_seconds: float = 5.0
+## 香炉回忆留空，仅放字幕。可选配音顺序为 01、03、05、07、08、10、12。
 @export var young_liniang_voices: Array[AudioStream] = []
 
 @export_group("Windows")
@@ -88,9 +92,14 @@ const NARRATIONS: Array[String] = [
 @export var incense_burner_window_art_path: NodePath
 @export var wooden_horse_window_art_path: NodePath
 @export var prayer_cloth_window_art_path: NodePath
+## 垫在墙后面、从窗洞里露出来的灰底（ColorRect，颜色在场景里调）：盖住窗洞后面的绿底，
+## 只在那扇窗没轮到时显示。
+@export var incense_burner_grey_pane_path: NodePath
+@export var wooden_horse_grey_pane_path: NodePath
+@export var prayer_cloth_grey_pane_path: NodePath
 
 @export_group("Window Order Look")
-## 没轮到的窗淡在墙里的不透明度（占位效果，样子由美术定）。
+## 没轮到的窗画（已去成灰色）盖在灰底上的不透明度（占位效果，样子由美术定）。
 @export_range(0.0, 1.0, 0.01) var locked_window_alpha: float = 0.35
 ## 轮到的那扇窗发亮的幅度（modulate 超过 1 的部分）。
 @export_range(0.0, 1.0, 0.01) var active_window_glow: float = 0.18
@@ -160,6 +169,7 @@ const NARRATIONS: Array[String] = [
 @onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
 @onready var _line_player: Node = get_node_or_null(line_player_path)
 @onready var _narration: Node = get_node_or_null(narration_path)
+@onready var _bgm: LevelBgm = get_node_or_null(bgm_path) as LevelBgm
 
 var _playing: bool = false
 ## 看过的花窗（按顺序看完一段才算；同一扇再看不重复算）。三扇都看过就开始碎片 / 离场。
@@ -169,6 +179,7 @@ var _story_step: int = 0
 ## 故事顺序的三扇窗和它们在地图上的画。
 var _windows: Array[Interactable] = []
 var _window_arts: Array[CanvasItem] = []
+var _window_grey_panes: Array[CanvasItem] = []
 var _window_tweens: Array[Tween] = []
 var _glow_time: float = 0.0
 var _finale_started: bool = false
@@ -188,9 +199,12 @@ func _connect_actors() -> void:
 	if _back_pose != null:
 		_back_pose.visible = false
 	_apply_liniang_material()
-	_connect_window(incense_burner_window_path, incense_burner_vignette, incense_burner_window_art_path)
-	_connect_window(wooden_horse_window_path, wooden_horse_vignette, wooden_horse_window_art_path)
-	_connect_window(prayer_cloth_window_path, prayer_cloth_vignette, prayer_cloth_window_art_path)
+	_connect_window(incense_burner_window_path, incense_burner_vignette, incense_burner_window_art_path,
+		incense_burner_grey_pane_path)
+	_connect_window(wooden_horse_window_path, wooden_horse_vignette, wooden_horse_window_art_path,
+		wooden_horse_grey_pane_path)
+	_connect_window(prayer_cloth_window_path, prayer_cloth_vignette, prayer_cloth_window_art_path,
+		prayer_cloth_grey_pane_path)
 	if _fragment_reveal != null and _fragment_reveal.has_signal(&"collected"):
 		_fragment_reveal.connect(&"collected", _on_fragment_collected)
 	if _fragment_reveal != null and _fragment_reveal.has_signal(&"revealed"):
@@ -264,13 +278,15 @@ func get_window_focus(window: Node2D, zoom: float) -> Vector2:
 	return _clamp_camera(focus, zoom)
 
 
-func _connect_window(path: NodePath, vignette: PackedScene, art_path: NodePath) -> void:
+func _connect_window(path: NodePath, vignette: PackedScene, art_path: NodePath,
+		grey_pane_path: NodePath) -> void:
 	var window := get_node_or_null(path) as Interactable
 	if window == null:
 		push_warning("IncenseMemoryV2Director: 找不到花窗 '%s'。" % path)
 		return
 	_windows.append(window)
 	_window_arts.append(get_node_or_null(art_path) as CanvasItem)
+	_window_grey_panes.append(get_node_or_null(grey_pane_path) as CanvasItem)
 	_window_tweens.append(null)
 	window.interacted.connect(_on_window_interacted.bind(window, vignette))
 
@@ -283,6 +299,8 @@ func _on_window_interacted(player: Node, window: Interactable, vignette: PackedS
 		return
 	# 第一次看这一段：放对白、旁白；再看：只看画。
 	var first_time := step == _story_step
+	if step == 0:
+		_start_bgm()
 	_playing = true
 	_begin_lock(player)
 	var original_fade_color := _fade.color if _fade != null else Color.BLACK
@@ -323,6 +341,17 @@ func _on_window_interacted(player: Node, window: Interactable, vignette: PackedS
 		_apply_window_order()
 	if _story_step >= WINDOW_COUNT:
 		_start_finale()
+
+
+## 配乐从点开第一扇窗开始渐入（进关时是静的）。已经在放就不动，免得再看时音量被重拉一遍。
+func _start_bgm() -> void:
+	if _bgm != null and not _bgm.playing:
+		_bgm.fade_in(bgm_fade_in_seconds)
+
+
+## 配乐是否已经开始（测试用）。
+func is_bgm_started() -> bool:
+	return _bgm != null and _bgm.playing
 
 
 ## 三段回忆的对白（沿用原关卡，见文件头）。配音序号对应 young_liniang_voices。
@@ -384,7 +413,7 @@ func _show_dialogue(text: String, speaker: String) -> void:
 
 
 ## 按 _story_step 摆好三扇窗：看过的照常亮、可以再看；轮到的可以调查、轻轻发亮；
-## 没轮到的淡在墙里、不能调查。`instant` 时不做过渡（进关 / 读档）。
+## 没轮到的是灰的（窗画去色 + 窗洞垫灰底）、不能调查。`instant` 时不做过渡（进关 / 读档）。
 func _apply_window_order(instant: bool = false) -> void:
 	for i in _windows.size():
 		var enabled := i <= _story_step
@@ -393,14 +422,24 @@ func _apply_window_order(instant: bool = false) -> void:
 		if art == null:
 			continue
 		var target := Color(1, 1, 1, 1.0 if enabled else locked_window_alpha)
+		var grey := 0.0 if enabled else 1.0
+		var pane := _window_grey_panes[i]
 		if _window_tweens[i] != null and _window_tweens[i].is_valid():
 			_window_tweens[i].kill()
 		_window_tweens[i] = null
 		if instant or window_state_fade_seconds <= 0.0:
 			art.modulate = target
+			if art.material != null:
+				art.set_indexed(^"material:shader_parameter/grey", grey)
+			if pane != null:
+				pane.modulate.a = grey
 		else:
-			var tween := create_tween()
+			var tween := create_tween().set_parallel()
 			tween.tween_property(art, "modulate", target, window_state_fade_seconds)
+			if art.material != null:
+				tween.tween_property(art, "material:shader_parameter/grey", grey, window_state_fade_seconds)
+			if pane != null:
+				tween.tween_property(pane, "modulate:a", grey, window_state_fade_seconds)
 			_window_tweens[i] = tween
 	_glow_time = 0.0
 	_update_fish_guide(instant)

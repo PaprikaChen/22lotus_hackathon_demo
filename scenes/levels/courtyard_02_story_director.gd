@@ -4,7 +4,16 @@ extends StoryDirector
 ## 因果链待叙事定稿。现在只做：进关自动存档、调查过的物件记 Flag，
 ## 以及路中间的第二块箱子碎片（位置是占位，终稿归用户）：按 E → 画中画 →
 ## 再按一下收进梦奁（`scenes/components/box_fragment_pickup.tscn`）。
-## 不会漏：没捡到之前，去 c03 的出口不放行，只给一句念头。
+## 不会漏：碎片没捡、或药圃笔记没读（2026-12-23 用户定：c03 墓碑上的“云游”要读过笔记才懂），
+## 去 c03 的出口都不放行，只给念头提醒回头（`_on_exit_blocked()`）。
+##
+## 药圃这一段的顺序（2026-12-23 用户定）：
+##   1. 调查药圃（`Props/FlowerSpot`，这时石像还不能调查）；
+##   2. 调查的字一关，三尊石像换成睁眼的（`Background/StatuesEyesOpen` 盖在中景上）；
+##   3. 丽娘走开 `notice_walk_distance` 远，自动说一句 STATUES_THOUGHT；
+##   4. 说完中间那尊轻轻亮起（`Background/StatueGlow`），这时才能调查；
+##   5. 回去按 E 看石像 → 读到药圃笔记，微光收掉，丽娘接一段自语（HERB_NOTE_THOUGHT_*，只在第一次读完说）。
+## 走到哪一步由 `_apply_statues()` 按 Flag 摆，读档也走它。
 ##
 ## 药圃笔记（云岫的纸卷）藏在三尊石像中间那尊的暗格里：按 E → 画中画 → 点眉心 →
 ## 下巴滑开 → 点纸卷 → 对白放笔记、铺纸张图（`scenes/props/courtyard_02/statue_compartment.tscn`）。
@@ -12,16 +21,29 @@ extends StoryDirector
 ## 两页一直叠着铺：当前页在上，另一页压暗垫在后面露出边角，提示有两页；换页时响翻纸声。
 ## 下巴下滑的石头摩擦声在画中画场景里（`statue_compartment_view.tscn` 的 `ChinSlideSound`）。
 ## 署名“云游”是母亲的笔名（2026-12-21 定）。
-## 读完笔记、字幕和纸张图收起的那一刻，三尊石像换成睁眼的（`Background/StatuesEyesOpen`
-## 盖在中景上），玩家回到场景里才发现；读档按同一个 Flag 保持睁眼。
 
 const FLAG_SCREEN_EXAMINED := &"courtyard_02.screen_examined"
+## 调查过药圃，三尊石像已经睁眼。
+const FLAG_STATUES_AWAKE := &"courtyard_02.statues_awake"
+## 丽娘已经发现石像睁着眼（那句自语说完了）。从这里起中间那尊能调查。
+const FLAG_STATUES_NOTICED := &"courtyard_02.statues_noticed"
 ## 已经从石像暗格里取出药圃笔记读过。读档时暗格保持打开。
 const FLAG_HERB_NOTE_FOUND := &"courtyard_02.herb_note_found"
 ## 第二块箱子碎片已捡到。梦奁【箱子碎片】推进一阶。
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_02.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 const SPEAKER_LINIANG := "丽娘"
+## 调查完药圃、走出几步之后的自语（2026-12-23 用户定稿）。
+const STATUES_THOUGHT := "刚刚这些石像就是睁着眼睛的吗？"
+## 第一次读完药圃笔记之后的自语（2026-12-23 用户定稿）。“又是”接 c01 香炉纸条的落款；
+## 纸条可以不看，没看过的就换成不带“又是”的第一句。
+const HERB_NOTE_THOUGHT_AGAIN := "云游……又是云游，难道这是她的院子？"
+const HERB_NOTE_THOUGHT_FIRST := "云游……难道这是她的院子？"
+const HERB_NOTE_THOUGHT_END := "但我怎么没听说过府里曾有过叫云游的人。"
+## c01 香炉灰里的纸条拿出来看过（只看了香炉、没拿纸条不算）。
+const FLAG_C01_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
+## 离石像这么近才说那句自语：保证说的时候石像还在画面里（视口半宽 736）。
+const STATUES_IN_VIEW_DISTANCE := 620.0
 const FRAGMENT_TEXT := "脚下踢到一块木板。
 铜包角，和前院墙下那块是同一只箱子上的。"
 const FRAGMENT_THOUGHT := "又是一块……收起来吧。"
@@ -33,20 +55,36 @@ const HERB_NOTE_PAGE_START_LINES: Array[int] = [0, 2]
 const PAPER_BACK_PAGE_TINT := Color(0.6, 0.58, 0.56, 1.0)
 ## 没捡碎片就想去下一处庭院时的念头（占位）。
 const FRAGMENT_REMINDER := "路边那块木板……还是带上吧。"
+## 没读药圃笔记就想去下一处庭院时的念头（占位）：药圃还没看过 / 石像已经亮了。
+const HERB_GARDEN_REMINDER := "方才那丛花……怎么还开着？回去看看吧。"
+const STATUE_REMINDER := "中间那尊石像……还是回去看看吧。"
 
 signal fragment_collected ## 第二块碎片收进梦奁、说明放完（测试钩子）
 
 @export var dialogue_box_path: NodePath
 
+@export_group("Statues")
+## 调查完药圃后走开多远（世界像素，左右都算）丽娘才发觉石像睁着眼。
+@export_range(0.0, 600.0, 10.0, "suffix:px") var notice_walk_distance: float = 260.0
+## 中间那尊的微光亮起 / 收掉用时。
+@export_range(0.0, 5.0, 0.1, "suffix:s") var statue_glow_fade_seconds: float = 1.4
+@export_group("")
+
 ## 药圃笔记这段对白放到第几句了（-1 = 没在放）。只给纸张图翻页用。
 var _herb_note_line: int = -1
 ## 现在叠在最上面的是哪一页。
 var _paper_page: int = 0
+## 从哪个 x 开始数“走了几步”：药圃调查完时丽娘站的位置。
+var _walk_from_x: float = 0.0
+var _glow_tween: Tween = null
 
 @onready var _courtyard: CourtyardLevel = get_node(level_path) as CourtyardLevel
+@onready var _liniang: Player = get_node_or_null(^"../Player") as Player
 @onready var _screen: Interactable = get_node_or_null(^"../Props/ScreenSpot")
+@onready var _herb_garden: Interactable = get_node_or_null(^"../Props/FlowerSpot") as Interactable
 @onready var _statue: Interactable = get_node_or_null(^"../Props/StatueCompartment") as Interactable
 @onready var _statue_eyes_open: CanvasItem = get_node_or_null(^"../Background/StatuesEyesOpen") as CanvasItem
+@onready var _statue_glow: CanvasItem = get_node_or_null(^"../Background/StatueGlow") as CanvasItem
 @onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
 @onready var _paper_overlay: Control = get_node_or_null(^"../PaperOverlay/Root") as Control
 @onready var _paper_pages: Array[CanvasItem] = [
@@ -60,8 +98,11 @@ var _paper_page: int = 0
 
 
 func _connect_actors() -> void:
+	set_process(false)
 	if _screen != null:
 		_screen.interacted.connect(_on_screen_examined)
+	if _herb_garden != null:
+		_herb_garden.interacted.connect(_on_herb_garden_examined)
 	if _statue != null and _statue.has_signal(&"note_found"):
 		_statue.connect(&"note_found", _on_herb_note_found)
 	if _fragment != null and _fragment.has_signal(&"collected"):
@@ -73,7 +114,11 @@ func _connect_actors() -> void:
 func _restore_story_state() -> void:
 	_hide_paper_overlay()
 	_apply_fragment()
-	_apply_statue_compartment()
+	_apply_statues(true)
+	_apply_exit()
+	# 石像睁了眼、话还没说就存的档：从药圃那里接着数步子。
+	if _herb_garden != null:
+		_walk_from_x = _herb_garden.global_position.x
 
 
 func _on_story_ready() -> void:
@@ -89,14 +134,53 @@ func _on_screen_examined(_player: Node) -> void:
 	GalleryManager.unlock_cg(&"cg_placeholder_02")
 
 
+## 药圃的字由它自己的 `text_requested` 送进对白框（先于本信号）；字关掉时石像才睁眼。
+func _on_herb_garden_examined(_player: Node) -> void:
+	if StoryFlagManager.has_flag(FLAG_STATUES_AWAKE) or StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND):
+		return
+	if _dialogue == null or not bool(_dialogue.call("is_showing")):
+		_wake_statues()
+	elif not _dialogue.is_connected(&"closed", _wake_statues):
+		_dialogue.connect(&"closed", _wake_statues, CONNECT_ONE_SHOT)
+
+
+func _wake_statues() -> void:
+	StoryFlagManager.set_flag(FLAG_STATUES_AWAKE)
+	if _liniang != null:
+		_walk_from_x = _liniang.global_position.x
+	_apply_statues()
+
+
+## 只在“石像睁了眼、丽娘还没发觉”期间跑（由 `_apply_statues()` 开关）：数她走开了多远。
+func _process(_delta: float) -> void:
+	if _liniang == null or _statue == null or _liniang.is_input_locked():
+		return
+	var x := _liniang.global_position.x
+	if absf(x - _walk_from_x) < notice_walk_distance \
+			or absf(x - _statue.global_position.x) > STATUES_IN_VIEW_DISTANCE:
+		return
+	_notice_statues()
+
+
+## 丽娘发觉石像睁着眼：说完那句，中间那尊亮起、可以调查。
+func _notice_statues() -> void:
+	set_process(false)
+	if _dialogue != null:
+		_dialogue.call("show_text", STATUES_THOUGHT, null, SPEAKER_LINIANG)
+		await Signal(_dialogue, &"closed")
+	StoryFlagManager.set_flag(FLAG_STATUES_NOTICED)
+	_apply_statues()
+
+
 ## 石像暗格里的纸卷 = 药圃笔记。笔记文字由石像自己的 `text_requested` 送进对白框
 ## （紧接在本信号之后）；这里记 Flag，铺纸张图，并跟着对白一句句翻页；字幕关闭时
-## 一并收起黑幕与纸张图，同时石像睁眼（见 `_on_herb_note_closed()`）。
-## 石像睁眼**不在这里**做：纸张图底下的场景是半透明能看见的，要等它收起才换。
+## 一并收起黑幕与纸张图，同时收掉石像的微光（见 `_on_herb_note_closed()`）。
 func _on_herb_note_found(_player: Node) -> void:
+	var first_read := not StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND)
 	StoryFlagManager.set_flag(FLAG_HERB_NOTE_FOUND)
+	_apply_exit()
 	if _paper_overlay == null or _dialogue == null:
-		_apply_statue_compartment()
+		_apply_statues()
 		return
 	_herb_note_line = -1
 	_show_paper_page(0)
@@ -104,13 +188,17 @@ func _on_herb_note_found(_player: Node) -> void:
 	if _dialogue.has_signal(&"line_shown") and not _dialogue.is_connected(&"line_shown", _on_herb_note_line):
 		_dialogue.connect(&"line_shown", _on_herb_note_line)
 	if _dialogue.has_signal(&"closed") and not _dialogue.is_connected(&"closed", _on_herb_note_closed):
-		_dialogue.connect(&"closed", _on_herb_note_closed, CONNECT_ONE_SHOT)
+		_dialogue.connect(&"closed", _on_herb_note_closed.bind(first_read), CONNECT_ONE_SHOT)
 
 
-## 笔记读完：收起纸张图，同一帧把石像换成睁眼的。
-func _on_herb_note_closed() -> void:
+## 笔记读完：收起纸张图，收掉石像的微光；第一次读完丽娘接一段自语。
+func _on_herb_note_closed(first_read: bool) -> void:
 	_hide_paper_overlay()
-	_apply_statue_compartment()
+	_apply_statues()
+	if first_read:
+		var seen_name_before := StoryFlagManager.has_flag(FLAG_C01_INCENSE_NOTE_READ)
+		var opening := HERB_NOTE_THOUGHT_AGAIN if seen_name_before else HERB_NOTE_THOUGHT_FIRST
+		_dialogue.call("show_text", opening + "\n" + HERB_NOTE_THOUGHT_END, null, SPEAKER_LINIANG)
 
 
 ## 对白每翻一句：按 HERB_NOTE_PAGE_START_LINES 换到对应那页纸；真换了页才响翻页声。
@@ -137,14 +225,54 @@ func _show_paper_page(index: int) -> void:
 		page.modulate = Color.WHITE if i == index else PAPER_BACK_PAGE_TINT
 
 
-## 读过笔记 = 暗格是开着的、三尊石像睁着眼。没读过不去合上暗格：这一局按过眉心
-## 就让它保持打开。
-func _apply_statue_compartment() -> void:
-	var found := StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND)
-	if _statue != null and found:
-		_statue.call("set_revealed", true)
+## 按 Flag 摆好石像：睁没睁眼、能不能调查、亮不亮、暗格开没开。
+## 后一步的 Flag 包含前一步（旧存档只有“读过笔记”也算全走完）。
+## 没读过笔记不去合上暗格：这一局按过眉心就让它保持打开。
+func _apply_statues(instant: bool = false) -> void:
+	var note_read := StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND)
+	var noticed := note_read or StoryFlagManager.has_flag(FLAG_STATUES_NOTICED)
+	var awake := noticed or StoryFlagManager.has_flag(FLAG_STATUES_AWAKE)
+	var waiting := noticed and not note_read
 	if _statue_eyes_open != null:
-		_statue_eyes_open.visible = found
+		_statue_eyes_open.visible = awake
+	if _statue != null:
+		if note_read:
+			_statue.call("set_revealed", true)
+		# 药圃和石像的范围叠着，亮着的时候让石像优先。
+		_statue.interact_priority = 1 if waiting else 0
+		_set_statue_active(noticed)
+	_set_statue_glow(waiting, instant)
+	set_process(awake and not noticed)
+
+
+## 开关石像的调查范围。连碰撞形状一起开关：丽娘已经站在范围里时，
+## 只改监测状态不会重新配对，提示出不来。
+func _set_statue_active(active: bool) -> void:
+	_statue.set_deferred(&"monitoring", active)
+	_statue.set_deferred(&"monitorable", active)
+	var collision := _statue.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if collision != null:
+		collision.set_deferred(&"disabled", not active)
+
+
+## 中间那尊的微光渐亮 / 渐收；明暗呼吸由场景里的 BrightnessPulse 管，这里只管透明度。
+func _set_statue_glow(lit: bool, instant: bool) -> void:
+	if _statue_glow == null:
+		return
+	if _glow_tween != null:
+		_glow_tween.kill()
+		_glow_tween = null
+	var goal := 1.0 if lit else 0.0
+	if instant or not _statue_glow.visible and not lit:
+		_statue_glow.modulate.a = goal
+		_statue_glow.visible = lit
+		return
+	_statue_glow.visible = true
+	_glow_tween = create_tween()
+	_glow_tween.tween_property(_statue_glow, ^"modulate:a", goal, statue_glow_fade_seconds) \
+		.set_trans(Tween.TRANS_SINE)
+	if not lit:
+		_glow_tween.tween_callback(_statue_glow.hide)
 
 
 func _hide_paper_overlay() -> void:
@@ -173,11 +301,25 @@ func _on_fragment_collected(_player: Node) -> void:
 	fragment_collected.emit()
 
 
-## 没捡碎片就走到出口：给一句念头，不切关。对白正开着就不叠一句。
+## 出口要两样：读过药圃笔记、捡了碎片。LevelExit 只认一个 Flag，先认笔记，读过再认碎片。
+func _apply_exit() -> void:
+	if _exit != null:
+		_exit.required_flag = FLAG_BOX_FRAGMENT_TAKEN \
+			if StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND) else FLAG_HERB_NOTE_FOUND
+
+
+## 缺东西就走到出口：给念头，不切关。两样都缺就一次说全，免得来回跑两趟。
+## 对白正开着就不叠一句。
 func _on_exit_blocked(_player: Node) -> void:
 	if _dialogue == null or bool(_dialogue.call("is_showing")):
 		return
-	_dialogue.call("show_text", FRAGMENT_REMINDER, null, SPEAKER_LINIANG)
+	var reminders := PackedStringArray()
+	if not StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND):
+		reminders.append(STATUE_REMINDER if StoryFlagManager.has_flag(FLAG_STATUES_AWAKE)
+			else HERB_GARDEN_REMINDER)
+	if not StoryFlagManager.has_flag(FLAG_BOX_FRAGMENT_TAKEN):
+		reminders.append(FRAGMENT_REMINDER)
+	_dialogue.call("show_text", "\n".join(reminders), null, SPEAKER_LINIANG)
 
 
 func _apply_fragment() -> void:

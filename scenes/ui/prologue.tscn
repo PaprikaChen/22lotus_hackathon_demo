@@ -1,7 +1,6 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/prologue_screen.gd" id="1"]
-[ext_resource type="AudioStream" uid="uid://cpcyaa77lwt68" path="res://assets/audio/sfx/0前情提要.mp3" id="2"]
 [ext_resource type="AudioStream" uid="uid://dab7rv6tsooy6" path="res://assets/audio/sfx/2摔在+骨折.mp3" id="3"]
 
 [node name="PrologueScreen" type="Control"]
@@ -57,4 +56,3 @@ text = "空格  ▸"
 horizontal_alignment = 1
 
 [node name="Narration" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("2")

@@ -1,0 +1,27 @@
+{
+  "note": "由 tools/build_courtyard_03_loop2_patches.py 生成；canvas_pos 是 PSD 画布坐标。",
+  "patches": {
+    "ribbon_clean_patch": {
+      "file": "assets/art/sprites/courtyard_03_loop2/red_ribbons/ribbon_clean_patch.png",
+      "canvas_pos": [
+        9072,
+        74
+      ],
+      "size": [
+        926,
+        740
+      ]
+    },
+    "bridge_pond": {
+      "file": "assets/art/sprites/courtyard_03_loop2/floating_flowers/bridge_pond.png",
+      "canvas_pos": [
+        5040,
+        304
+      ],
+      "size": [
+        660,
+        326
+      ]
+    }
+  }
+}

@@ -4,13 +4,14 @@ render_mode unshaded, blend_mul;
 #include "res://assets/shaders/dream_wave.gdshaderinc"
 
 uniform sampler2D silhouette : filter_linear, repeat_disable;
-uniform sampler2D rig_silhouette : filter_linear, repeat_disable;
-uniform bool use_rig;
 uniform sampler2D wall_a : filter_linear, repeat_disable;
 uniform sampler2D wall_b : filter_linear, repeat_disable;
 uniform vec4 wall_a_rect;
 uniform vec4 wall_b_rect;
 uniform vec2 frame_start;
+// 终击补间图集：相邻两格按小数进度混合，慢放也不跳格。平时为 0。
+uniform vec2 frame_next;
+uniform float frame_mix;
 uniform vec2 sprite_offset;
 uniform bool flip_shadow;
 uniform float scene_strength;
@@ -51,8 +52,11 @@ float silhouette_at(vec2 p) {
 		frame.x = FRAME_SIZE.x - frame.x;
 	}
 	vec2 valid = step(vec2(0.), frame) * step(frame, FRAME_SIZE - 0.01);
-	float shape = use_rig ? texture(rig_silhouette, frame / FRAME_SIZE).a
-		: texture(silhouette, (frame_start + frame) / vec2(textureSize(silhouette, 0))).r;
+	vec2 sheet = vec2(textureSize(silhouette, 0));
+	float shape = texture(silhouette, (frame_start + frame) / sheet).r;
+	if (frame_mix > 0.) {
+		shape = mix(shape, texture(silhouette, (frame_next + frame) / sheet).r, frame_mix);
+	}
 	return shape * valid.x * valid.y;
 }
 

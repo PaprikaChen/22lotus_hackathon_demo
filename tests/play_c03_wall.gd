@@ -2,6 +2,7 @@ extends Node
 ## 手动试玩：直接跳到 courtyard_03 回程墙下（香炉回忆已看完、三块碎片已齐、箱子还没拼）。
 ## 运行本场景 → 自动切进 c03，把丽娘放到墙下左边一点。走到箱子处按 E。
 ## 拼好、站上去之后会一路演到昏倒，并真的切到 hallway_chase。
+## 加 `-- --assembled`：箱子已经拼好，走过去按 E 直接站上去（试站上箱子之后的那段）。
 
 const C03 := "res://scenes/levels/courtyard_03.tscn"
 const START_X := 6750.0
@@ -18,6 +19,8 @@ func _ready() -> void:
 	MemoryManager.unlock_memory(&"travel_trunk_fragment")
 	MemoryManager.advance_memory(&"travel_trunk_fragment")
 	MemoryManager.advance_memory(&"travel_trunk_fragment")
+	if OS.get_cmdline_user_args().has("--assembled"):
+		StoryFlagManager.set_flag(&"courtyard_03.box_assembled")
 	_jump.call_deferred()
 
 

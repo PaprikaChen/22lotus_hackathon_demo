@@ -1,0 +1,94 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/components/lock_clue_glow.gd" id="s"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/vase_1.png" id="vase_1"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/vase_2.png" id="vase_2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/vase_3.png" id="vase_3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/vase_4.png" id="vase_4"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/flower_1.png" id="flower_1"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/flower_2.png" id="flower_2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/flower_3.png" id="flower_3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/flower_4.png" id="flower_4"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/flower_5.png" id="flower_5"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/lantern_1.png" id="lantern_1"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_01/lock_clues/lantern_2.png" id="lantern_2"]
+
+[sub_resource type="CanvasItemMaterial" id="add"]
+blend_mode = 1
+
+[node name="LockClueGlow" type="Node2D"]
+visible = false
+z_index = -1
+script = ExtResource("s")
+
+[node name="Vases" type="Node2D" parent="."]
+
+[node name="Vase1" type="Sprite2D" parent="Vases"]
+material = SubResource("add")
+position = Vector2(8061.6, 455.4)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("vase_1")
+
+[node name="Vase2" type="Sprite2D" parent="Vases"]
+material = SubResource("add")
+position = Vector2(8122.2, 509.1)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("vase_2")
+
+[node name="Vase3" type="Sprite2D" parent="Vases"]
+material = SubResource("add")
+position = Vector2(8546.7, 450.9)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("vase_3")
+
+[node name="Vase4" type="Sprite2D" parent="Vases"]
+material = SubResource("add")
+position = Vector2(8640, 516.3)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("vase_4")
+
+[node name="Flowers" type="Node2D" parent="."]
+
+[node name="Flower1" type="Sprite2D" parent="Flowers"]
+material = SubResource("add")
+position = Vector2(7981.2, 231.6)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("flower_1")
+
+[node name="Flower2" type="Sprite2D" parent="Flowers"]
+material = SubResource("add")
+position = Vector2(8016.3, 292.5)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("flower_2")
+
+[node name="Flower3" type="Sprite2D" parent="Flowers"]
+material = SubResource("add")
+position = Vector2(8074.2, 245.1)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("flower_3")
+
+[node name="Flower4" type="Sprite2D" parent="Flowers"]
+material = SubResource("add")
+position = Vector2(8129.4, 186)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("flower_4")
+
+[node name="Flower5" type="Sprite2D" parent="Flowers"]
+material = SubResource("add")
+position = Vector2(8136.3, 295.2)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("flower_5")
+
+[node name="Lanterns" type="Node2D" parent="."]
+
+[node name="Lantern1" type="Sprite2D" parent="Lanterns"]
+material = SubResource("add")
+position = Vector2(8868, 105.6)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("lantern_1")
+
+[node name="Lantern2" type="Sprite2D" parent="Lanterns"]
+material = SubResource("add")
+position = Vector2(9108, 192)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("lantern_2")

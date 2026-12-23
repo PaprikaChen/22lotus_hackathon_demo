@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_courtyard_03_loop2.gd" id="1"]
+
+[node name="TestCourtyard03Loop2" type="Node2D"]
+script = ExtResource("1")

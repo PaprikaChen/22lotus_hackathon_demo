@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://dvlxsjofe6vxh"]
+[gd_scene load_steps=35 format=3 uid="uid://dvlxsjofe6vxh"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -19,12 +19,17 @@
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/herb_note_page_1.png" id="23"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/herb_note_page_2.png" id="herb_note_page_2"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statues_eyes_open.png" id="statues_eyes_open"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_02/statue_glow.png" id="statue_glow"]
+[ext_resource type="Script" uid="uid://c8umyje2pgmr" path="res://scripts/components/brightness_pulse.gd" id="brightness_pulse"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/paper/paper_page_turn.wav" id="paper_page_turn"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="24"]
 [ext_resource type="PackedScene" path="res://scenes/components/box_fragment_pickup.tscn" id="fragment_pickup"]
 [ext_resource type="Texture2D" uid="uid://buwjarpaesjea" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_01.png" id="inset_01"]
 [ext_resource type="PackedScene" path="res://scenes/props/courtyard_02/statue_compartment.tscn" id="statue_compartment"]
 [ext_resource type="Texture2D" uid="uid://k3uwglol2mxl" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_03.png" id="wall_wood_03"]
+
+[sub_resource type="CanvasItemMaterial" id="StatueGlowMaterial"]
+blend_mode = 1
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(3204, 200)
@@ -80,6 +85,22 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("statues_eyes_open")
 centered = false
 
+[node name="StatueGlow" type="Sprite2D" parent="Background"]
+visible = false
+z_index = -1
+material = SubResource("StatueGlowMaterial")
+position = Vector2(3619.8, 270.6)
+scale = Vector2(0.6, 0.6)
+modulate = Color(1, 0.93, 0.78, 1)
+texture = ExtResource("statue_glow")
+centered = false
+
+[node name="Pulse" type="Node" parent="Background/StatueGlow"]
+script = ExtResource("brightness_pulse")
+target_path = NodePath("..")
+minimum_brightness = 0.4
+maximum_brightness = 0.7
+
 [node name="FrontParallax" type="Parallax2D" parent="Background"]
 z_index = 1
 scroll_scale = Vector2(1.005, 1)
@@ -103,52 +124,20 @@ texture = ExtResource("19")
 centered = false
 script = ExtResource("14")
 
-[node name="FlowerRig" type="Node2D" parent="Background/FrontParallax"]
+[node name="FlowerRig" type="Sprite2D" parent="Background/FrontParallax"]
 z_index = -2
 scale = Vector2(0.6, 0.6)
 script = ExtResource("21")
-bone_paths = Array[NodePath]([NodePath("Skeleton2D/LeftFlowerBranch"), NodePath("Skeleton2D/RightFlowerBranch"), NodePath(""), NodePath("")])
-
-[node name="Skeleton2D" type="Skeleton2D" parent="Background/FrontParallax/FlowerRig"]
-
-[node name="LeftFlowerBranch" type="Bone2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D"]
-position = Vector2(5940, 1048)
-
-[node name="Art" type="Sprite2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D/LeftFlowerBranch"]
-position = Vector2(-260, -928)
 texture = ExtResource("20")
 centered = false
+offset = Vector2(5540, 60)
 region_enabled = true
-region_rect = Rect2(5680, 120, 520, 928)
-
-[node name="RightFlowerBranch" type="Bone2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D"]
-position = Vector2(6568, 1056)
-
-[node name="Art" type="Sprite2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D/RightFlowerBranch"]
-position = Vector2(-384, -872)
-texture = ExtResource("20")
-centered = false
-region_enabled = true
-region_rect = Rect2(6184, 184, 768, 872)
-
-[node name="Art2" type="Sprite2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D/RightFlowerBranch/Art"]
-position = Vector2(168, -88)
-texture = ExtResource("20")
-centered = false
-region_enabled = true
-region_rect = Rect2(6352, 96, 128, 112)
-
-[node name="Art" type="Sprite2D" parent="Background/FrontParallax/FlowerRig/Skeleton2D/RightFlowerBranch/Art"]
-position = Vector2(568, 40)
-texture = ExtResource("20")
-centered = false
-region_enabled = true
-region_rect = Rect2(6752, 224, 128, 96)
+region_rect = Rect2(5540, 60, 1540, 1020)
 
 [node name="Ground" type="StaticBody2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
-position = Vector2(3517, 688)
+position = Vector2(3517, 700)
 shape = SubResource("GroundShape")
 
 [node name="CollisionShape2D2" type="CollisionShape2D" parent="Ground"]
@@ -186,12 +175,12 @@ rotation = -0.402789
 shape = SubResource("RectangleShape2D_nnwk8")
 
 [node name="CollisionShape2D9" type="CollisionShape2D" parent="Ground"]
-position = Vector2(3248, 723)
+position = Vector2(3248, 735)
 rotation = 0.492633
 shape = SubResource("CircleShape2D_nnwk8")
 
 [node name="CollisionShape2D10" type="CollisionShape2D" parent="Ground"]
-position = Vector2(4341, 728)
+position = Vector2(4341, 740)
 rotation = 0.492633
 shape = SubResource("CircleShape2D_nnwk8")
 

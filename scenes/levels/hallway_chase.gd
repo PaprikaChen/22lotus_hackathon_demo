@@ -330,6 +330,9 @@ func _ready() -> void:
 			minf(_a_left, a_mid - PLAQUE_HALF_WIDTH) - PLAQUE_UPRIGHT_MARGIN,
 			maxf(_a_right, a_mid + PLAQUE_HALF_WIDTH) + PLAQUE_UPRIGHT_MARGIN)]
 		visual.ground_tilt_upright_zones = zones
+	_trap_b.set_player(_player)
+	# 桩子踩下去正在沉时起跳，不让下沉速度吃掉跳高（回浮时也不额外加高）。
+	_player.platform_on_leave = CharacterBody2D.PLATFORM_ON_LEAVE_DO_NOTHING
 	_ghost.set_player(_player)
 	_ghost.set_ground_height_provider(get_floor_y_at)
 	_wire()
@@ -1345,11 +1348,8 @@ func _pose_shadow_grab(t: float, boss: Node2D, resting: Vector2, waist: Vector2)
 	var wrist_ready := smoothstep(0.24, 0.34, t)
 	var extension := smoothstep(0.34, 0.54, t)
 	var curl := smoothstep(0.54, 0.68, t)
-	# 扣住后猛拽一把：影子脚钉在原地、身子被扯斜，和丽娘之间先让出墙白。
-	var pull := 24.0 * smoothstep(0.62, 0.80, t) + 26.0 * smoothstep(1.40, 2.05, t)
-	# 影子反拧那一下把手往回拽了一小段，让人看见阻力。
-	pull -= 6.0 * smoothstep(0.86, 1.00, t) * (1.0 - smoothstep(1.10, 1.28, t))
-	var target := resting.lerp(waist + Vector2(pull, -5.0 * curl), extension)
+	# 扣住后手钉在 PSD 参考层画的腰上不再拖拽，挣扎全由影子的逐帧动作表现。
+	var target := resting.lerp(waist + Vector2(0.0, -5.0 * curl), extension)
 	target.y -= 13.0 * wrist_ready * (1.0 - extension)
 	boss.pose_plaque_grip(target, 0.23 * wrist_ready + 0.77 * extension, curl)
 	var grip: Vector2 = waist.lerp(boss.get_plaque_grip(), curl)

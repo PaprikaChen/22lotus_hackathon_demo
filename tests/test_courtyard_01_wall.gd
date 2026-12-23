@@ -117,7 +117,7 @@ func _test_full_flow() -> void:
 	_check(await _until(func() -> bool: return dialogue.is_choosing(), 900, dialogue), "家丁事件进入三选一")
 	_check(not fragment_art.visible and broken.visible, "家丁来时木板已经裂开")
 	_check(await _until(func() -> bool: return failures[0] == 1, 900, dialogue), "超时不选算选错")
-	_check(absf(p.global_position.y - 559.0) < 6.0, "人摔回地面")
+	_check(absf(p.global_position.y - 599.0) < 6.0, "人摔回地面")
 	_check(await _until(func() -> bool: return caught.is_playing(), 300, dialogue), "选错后播被家丁抓住的演出")
 	_check(await _until(func() -> bool: return back[0], 900), "演完送回")
 	_check(absf(p.global_position.x - level.get_node("SpawnPoint").global_position.x) < 4.0,
@@ -223,11 +223,42 @@ func _test_restored_before_pickup() -> void:
 	var pickup: Interactable = level.get_node("Props/WestWall/FragmentPickup")
 	_check(pickup.visible and pickup.monitorable, "读档（没捡）：木板还在墙下")
 	_check(not level.get_node("Props/InnerGateTrap").is_armed(), "读档（没捡）：回头陷阱不生效")
+
+	# 收下木板后的「按 Tab 打开梦奁」：字一出来直接按 Tab 就开，合上之后才出收尾念头。
+	var p: Player = level.get_node("Player")
+	var director = level.get_node("StoryDirector")
+	var dialogue = level.get_node("DialogueBox")
+	var box = (load("res://scenes/ui/memory_box_ui.tscn") as PackedScene).instantiate()
+	box.name = "MemoryBoxUI"  # 独立运行时由 LevelBase 现装
+	box.set_player(p)
+	level.add_child(box)
+	director.call("_on_fragment_collected", p)
+	await _wait_frames(2)
+	_check(dialogue.get_current_text() == director.MEMORY_BOX_HINT, "收下后出梦奁提示")
+	await _press_tab()
+	_check(box.is_open() and not dialogue.is_showing(), "提示一出来按 Tab 就打开梦奁")
+	await _press_tab()
+	_check(not box.is_open() and dialogue.get_current_text() == director.CLOSING_THOUGHT.get_slice("\n", 0),
+		"合上梦奁再出收尾念头")
+	await _press_tab()
+	_check(not box.is_open() and dialogue.is_showing(), "收尾念头是普通台词，按 Tab 打不开")
+	await _pump_dialogue(dialogue)
+	await _wait_frames(2)
+	_check(not p.is_input_locked() and not get_tree().paused, "放完还输入")
 	level.queue_free()
 	await _wait_frames(2)
 
 
 # --- 工具 ----------------------------------------------------------------------
+
+func _press_tab() -> void:
+	Input.action_press(&"open_memory_box")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release(&"open_memory_box")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 
 func _pump_dialogue(dialogue: Node, max_frames: int = 300) -> void:
 	for i in max_frames:

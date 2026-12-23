@@ -1,0 +1,158 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/inspect_inset_view.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/bowl1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/bowl2.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/bowl3.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/inspect_inset/icon_eye.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/inspect_inset/icon_hand.png" id="6"]
+
+[node name="BowlInspectView" type="CanvasLayer"]
+layer = 45
+script = ExtResource("1")
+details_replace_base = true
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 828.0
+mouse_filter = 2
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 828.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.5)
+
+[node name="Frame" type="Control" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 90.0
+offset_right = 1472.0
+offset_bottom = 738.0
+mouse_filter = 2
+
+[node name="Base" type="TextureRect" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+
+[node name="Details" type="Control" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Inside" type="TextureRect" parent="Root/Frame/Details"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+
+[node name="Bottom" type="TextureRect" parent="Root/Frame/Details"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+
+[node name="Hotspots" type="Control" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Inside" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 500.0
+offset_top = 125.0
+offset_right = 972.0
+offset_bottom = 255.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Inside"]
+layout_mode = 0
+offset_left = 183.0
+offset_top = 73.0
+offset_right = 246.0
+offset_bottom = 120.0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Inside"]
+layout_mode = 0
+offset_left = 141.5
+offset_top = 88.5
+offset_right = 222.5
+offset_bottom = 170.5
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Bottom" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 600.0
+offset_top = 430.0
+offset_right = 850.0
+offset_bottom = 555.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Bottom"]
+layout_mode = 0
+offset_left = 92.0
+offset_top = 26.0
+offset_right = 155.0
+offset_bottom = 73.0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Bottom"]
+layout_mode = 0
+offset_left = 50.5
+offset_top = 41.5
+offset_right = 131.5
+offset_bottom = 123.5
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Hint" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 708.0
+offset_right = 1472.0
+offset_bottom = 734.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.9, 0.86, 0.75)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "鼠标点击查看 · 按 E 离开"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -14,6 +14,11 @@
 
 处理：以主撞击对齐起音，从 1.0 秒起余弦淡出；四个变体按开头 150 毫秒统一响度（与原合成音一致，约 −12 dB RMS），峰值不超过 −1 dBFS。
 
+## 墙外坠落闷响 `wall_fall_thud.wav`
+
+由上面的 `plaque_slam_02.wav` 改制，没有新素材：放慢到 0.82（连音高一起降），260 Hz 低通，峰值 −7.6 dBFS。
+用在主屋的坠墙真相里（`scripts/narrative/mother_wall_truth_cutscene.gd`）。**还没有人试听确认过。**
+
 ## 说明
 
 - 当前文件由 Freesound 的高码率试听版加工而来。登录 Freesound 可下载原始 WAV，用同一流程重做。

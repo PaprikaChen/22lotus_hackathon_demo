@@ -1,0 +1,585 @@
+{
+  "source": "第二次循环新增东西+突脸.psd",
+  "canvas": [
+    16366,
+    1080
+  ],
+  "note": "第二次经过走廊（courtyard_03）新增的变化层。canvas_pos 是 PSD 画布坐标（原尺寸，未缩放），贴图左上角对齐；opacity 是 PSD 图层不透明度，未烘焙进贴图；visible=false 表示该层或其组在 PSD 里是隐藏的；stack_index 越大越靠上（含无用图层一起计数）。shared = 同一张图摆在多个位置；sheet = 横排帧，每帧 frame_size，第一帧左上角在 canvas_pos；pieces = 一个图层按列切成几张，每张各有 canvas_pos。",
+  "groups": [
+    {
+      "name": "jumpscare_servant",
+      "label": "家丁突脸",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/jumpscare_servant/",
+      "sprites": [
+        {
+          "file": "servant_face.png",
+          "kind": "shared",
+          "size": [
+            171,
+            316
+          ],
+          "placements": [
+            {
+              "psd_layer": "前段家丁突脸/1",
+              "canvas_pos": [
+                3379,
+                546
+              ],
+              "stack_index": 1,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "前段家丁突脸/2",
+              "canvas_pos": [
+                3265,
+                564
+              ],
+              "stack_index": 2,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "前段家丁突脸/3",
+              "canvas_pos": [
+                3474,
+                549
+              ],
+              "stack_index": 3,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "前段家丁突脸/4",
+              "canvas_pos": [
+                3791,
+                552
+              ],
+              "stack_index": 4,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "前段家丁突脸/5",
+              "canvas_pos": [
+                3888,
+                521
+              ],
+              "stack_index": 5,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "后段家丁突脸",
+              "canvas_pos": [
+                11273,
+                453
+              ],
+              "stack_index": 6,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "jumpscare_mother",
+      "label": "妈妈突脸",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/jumpscare_mother/",
+      "sprites": [
+        {
+          "file": "mother_willow.png",
+          "kind": "single",
+          "size": [
+            203,
+            433
+          ],
+          "placements": [
+            {
+              "psd_layer": "柳树妈妈突脸",
+              "canvas_pos": [
+                6436,
+                585
+              ],
+              "stack_index": 16,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        },
+        {
+          "file": "mother_tomb.png",
+          "kind": "single",
+          "size": [
+            214,
+            460
+          ],
+          "placements": [
+            {
+              "psd_layer": "墓碑妈妈突脸",
+              "canvas_pos": [
+                8937,
+                443
+              ],
+              "stack_index": 15,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "statue_eyes",
+      "label": "石像眼睛跟随",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/statue_eyes/",
+      "sprites": [
+        {
+          "file": "statue_front.png",
+          "kind": "single",
+          "size": [
+            724,
+            256
+          ],
+          "placements": [
+            {
+              "psd_layer": "石像眼睛跟随/前景-石像",
+              "canvas_pos": [
+                3484,
+                824
+              ],
+              "stack_index": 22,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        },
+        {
+          "file": "statue_eye.png",
+          "kind": "shared",
+          "size": [
+            31,
+            31
+          ],
+          "placements": [
+            {
+              "psd_layer": "石像眼睛跟随/石像眼睛-左/左眼",
+              "canvas_pos": [
+                3574,
+                890
+              ],
+              "stack_index": 18,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "石像眼睛跟随/石像眼睛-左/右眼",
+              "canvas_pos": [
+                3635,
+                911
+              ],
+              "stack_index": 19,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "石像眼睛跟随/石像眼睛-右/左眼",
+              "canvas_pos": [
+                3670,
+                884
+              ],
+              "stack_index": 20,
+              "opacity": 1.0,
+              "visible": true
+            },
+            {
+              "psd_layer": "石像眼睛跟随/石像眼睛-右/右眼",
+              "canvas_pos": [
+                3738,
+                886
+              ],
+              "stack_index": 21,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "red_ribbons",
+      "label": "布条动效（变红）",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/red_ribbons/",
+      "sprites": [
+        {
+          "file": "red_ribbons.png",
+          "kind": "sheet",
+          "frames": 4,
+          "frame_size": [
+            942,
+            744
+          ],
+          "placements": [
+            {
+              "psd_layer": "布条动效（变红了/1",
+              "canvas_pos": [
+                9073,
+                74
+              ],
+              "stack_index": 11,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ],
+          "frame_layers": [
+            "布条动效（变红了/1",
+            "布条动效（变红了/2",
+            "布条动效（变红了/3",
+            "布条动效（变红了/4"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lantern_light",
+      "label": "灯笼光",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/lantern_light/",
+      "sprites": [
+        {
+          "file": "lantern_light_01.png",
+          "kind": "single",
+          "size": [
+            689,
+            712
+          ],
+          "placements": [
+            {
+              "psd_layer": "灯笼光（移动/图层 52",
+              "canvas_pos": [
+                10738,
+                70
+              ],
+              "stack_index": 26,
+              "opacity": 0.722,
+              "visible": false
+            }
+          ]
+        },
+        {
+          "file": "lantern_light_02.png",
+          "kind": "single",
+          "size": [
+            689,
+            655
+          ],
+          "placements": [
+            {
+              "psd_layer": "灯笼光（移动/图层 52",
+              "canvas_pos": [
+                11002,
+                0
+              ],
+              "stack_index": 27,
+              "opacity": 0.722,
+              "visible": false
+            }
+          ]
+        },
+        {
+          "file": "lantern_light_03.png",
+          "kind": "single",
+          "size": [
+            689,
+            655
+          ],
+          "placements": [
+            {
+              "psd_layer": "灯笼光（移动/图层 52",
+              "canvas_pos": [
+                11273,
+                146
+              ],
+              "stack_index": 28,
+              "opacity": 0.722,
+              "visible": false
+            }
+          ]
+        },
+        {
+          "file": "lantern_light_04.png",
+          "kind": "single",
+          "size": [
+            689,
+            655
+          ],
+          "placements": [
+            {
+              "psd_layer": "灯笼光（移动/图层 52",
+              "canvas_pos": [
+                11502,
+                40
+              ],
+              "stack_index": 29,
+              "opacity": 0.722,
+              "visible": false
+            }
+          ]
+        },
+        {
+          "file": "lantern_light_05.png",
+          "kind": "single",
+          "size": [
+            689,
+            655
+          ],
+          "placements": [
+            {
+              "psd_layer": "灯笼光（移动/图层 52",
+              "canvas_pos": [
+                11950,
+                28
+              ],
+              "stack_index": 30,
+              "opacity": 0.722,
+              "visible": false
+            }
+          ]
+        },
+        {
+          "file": "corridor_lantern_glow.png",
+          "kind": "single",
+          "size": [
+            826,
+            558
+          ],
+          "placements": [
+            {
+              "psd_layer": "回廊灯笼光",
+              "canvas_pos": [
+                14563,
+                0
+              ],
+              "stack_index": 25,
+              "opacity": 1.0,
+              "visible": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "head_lanterns",
+      "label": "人头灯笼（回忆后替换）",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/head_lanterns/",
+      "sprites": [
+        {
+          "kind": "pieces",
+          "pieces": [
+            {
+              "file": "head_lantern_01.png",
+              "size": [
+                125,
+                241
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    11025,
+                    337
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "file": "head_lantern_02.png",
+              "size": [
+                126,
+                241
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    11262,
+                    201
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "file": "head_lantern_03.png",
+              "size": [
+                112,
+                241
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    11560,
+                    325
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "file": "head_lantern_04.png",
+              "size": [
+                124,
+                240
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    11768,
+                    193
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "file": "head_lantern_05.png",
+              "size": [
+                111,
+                240
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    11960,
+                    23
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "file": "head_lantern_06.png",
+              "size": [
+                128,
+                240
+              ],
+              "placements": [
+                {
+                  "psd_layer": "灯笼（无用图层/图层 49",
+                  "canvas_pos": [
+                    12263,
+                    235
+                  ],
+                  "stack_index": 23,
+                  "opacity": 1.0,
+                  "visible": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "darkness",
+      "label": "黑暗覆盖",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/darkness/",
+      "sprites": [
+        {
+          "file": "darkness_overlay.png",
+          "kind": "single",
+          "size": [
+            10888,
+            1080
+          ],
+          "placements": [
+            {
+              "psd_layer": "黑暗覆盖",
+              "canvas_pos": [
+                5478,
+                0
+              ],
+              "stack_index": 24,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "floating_flowers",
+      "label": "桥前浮游花",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/floating_flowers/",
+      "sprites": [
+        {
+          "file": "bridge_floating_flowers.png",
+          "kind": "single",
+          "size": [
+            1386,
+            704
+          ],
+          "placements": [
+            {
+              "psd_layer": "新增-桥前浮游花",
+              "canvas_pos": [
+                4492,
+                376
+              ],
+              "stack_index": 8,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fallen_horse",
+      "label": "倒地木马",
+      "folder": "res://assets/art/sprites/courtyard_03_loop2/fallen_horse/",
+      "sprites": [
+        {
+          "file": "horse_fallen.png",
+          "kind": "single",
+          "size": [
+            341,
+            193
+          ],
+          "placements": [
+            {
+              "psd_layer": "倒地木马（需替换原来的",
+              "canvas_pos": [
+                8376,
+                782
+              ],
+              "stack_index": 10,
+              "opacity": 1.0,
+              "visible": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "skipped_layers": [
+    "无用图层#0",
+    "无用图层#1",
+    "无用图层#2",
+    "无用图层#3"
+  ]
+}

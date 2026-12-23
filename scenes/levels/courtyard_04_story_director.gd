@@ -15,6 +15,13 @@ const FLOWER_DIALOGUE := "住在这院里的人……每日都闻得到吗？"
 const WINDOW_QUESTION := "这扇窗户破旧到摇摇欲坠。要翻窗户进去吗？"
 const INTERIOR_01_SCENE := "res://scenes/levels/interior_01.tscn"
 
+# --- 翻窗进主屋：黑幕渐进，黑着屏切到 interior_01（节奏占位，终稿归用户）---
+## 交给 interior_01 的交接 Flag：那边进关先黑、再慢慢亮起。
+## 与 interior_01_story_director.gd 的 FLAG_ENTER_FADE_PENDING 必须一致。
+const FLAG_INTERIOR_ENTER_FADE := &"interior_01.enter_fade_pending"
+const WINDOW_LOCK := &"courtyard_04_window"
+const WINDOW_FADE_OUT_SECONDS: float = 0.8
+
 # --- 开场醒来（从 hallway_chase 交接；文案与节奏占位，终稿归用户）---
 ## 与 hallway_chase.gd 的 FLAG_WAKE_PENDING 必须一致。
 const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
@@ -130,9 +137,24 @@ func _on_broken_window_investigated(_player_node: Node) -> void:
 		"ask",
 		WINDOW_QUESTION,
 		PackedStringArray(["是", "否"])))
-	_window_choice_pending = false
-	if choice == 0 and _courtyard != null:
-		_courtyard.go_to_next_level(INTERIOR_01_SCENE)
+	if choice != 0 or _courtyard == null:
+		_window_choice_pending = false
+		return
+	# 选了“是”：闸门不再打开，黑幕期间窗户也不会再问第二次。
+	_climb_in_through_window()
+
+
+## 翻窗：锁输入 → 慢慢黑下去 → 写交接 Flag → 黑着屏切到主屋。
+## Flag 写在 go_to_next_level 之前，离关存档会带上它，读档进主屋同样先黑再亮。
+## 不还输入锁：场景马上就换了（与 hallway_chase 的昏倒离关同一做法）。
+func _climb_in_through_window() -> void:
+	if _player != null:
+		_player.lock_input(WINDOW_LOCK)
+		_player.velocity = Vector2.ZERO
+	if _fade != null:
+		await _fade.fade_out(WINDOW_FADE_OUT_SECONDS)
+	StoryFlagManager.set_flag(FLAG_INTERIOR_ENTER_FADE)
+	_courtyard.go_to_next_level(INTERIOR_01_SCENE)
 
 
 func _apply_scent_encounter() -> void:

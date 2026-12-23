@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MemoryEntry" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="MemoryEntry" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/memory/memory_entry.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/memory/memory_stage.gd" id="2"]
@@ -29,9 +29,17 @@ stage_title = ""
 description = "梦里那块匾额底下捡到的，发着淡淡的金光。
 醒来的时候，它还在。"
 
+[sub_resource type="Resource" id="Stage4"]
+script = ExtResource("2")
+stage_title = ""
+description = "这一角，是从箱盖上崩下来的。
+里侧贴着半张江州渡口的货签，
+上面又压了一道封条：“杜府库房”。
+原来是娘出远门时用的箱子。进了杜府，就被锁起来了。"
+
 [resource]
 script = ExtResource("1")
 id = &"travel_trunk_fragment"
 title = "箱子碎片"
 icon = ExtResource("3")
-stages = Array[ExtResource("2")]([SubResource("Stage0"), SubResource("Stage1"), SubResource("Stage2"), SubResource("Stage3")])
+stages = Array[ExtResource("2")]([SubResource("Stage0"), SubResource("Stage1"), SubResource("Stage2"), SubResource("Stage3"), SubResource("Stage4")])

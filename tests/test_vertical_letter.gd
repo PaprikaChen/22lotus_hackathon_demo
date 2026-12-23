@@ -36,6 +36,8 @@ func _run() -> void:
 	_check(VerticalLetterView.split_columns("一二三四五", 2).size() == 3, "按每列字数切列")
 	_check(VerticalLetterView.split_columns("一二三——", 3) == PackedStringArray(["一二", "三——"]),
 		"破折号不打头：带上一列最后一个字下来")
+	_check(VerticalLetterView.split_columns("一二三——", 4) == PackedStringArray(["一二", "三——"]),
+		"双破折号不会拆到两列")
 
 	var view: VerticalLetterView = VerticalLetterView.new()
 	view.fade_duration = 0.0

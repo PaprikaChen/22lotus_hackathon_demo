@@ -80,7 +80,7 @@ script = ExtResource("11")
 [node name="Ground" type="StaticBody2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
-position = Vector2(3584, 660)
+position = Vector2(3584, 700)
 shape = SubResource("GroundShape")
 
 [node name="Terrain" type="Node2D" parent="."]
@@ -108,7 +108,7 @@ position = Vector2(300, 560)
 position = Vector2(3250, 560)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/SweetScentTrigger"]
-position = Vector2(0, -111)
+position = Vector2(0, -71)
 shape = SubResource("SweetScentTriggerShape")
 
 [node name="FlowerInvestigation" type="Area2D" parent="Props"]
@@ -126,7 +126,7 @@ inspected_flag = &"courtyard_04.inspected.flower_investigation"
 position = Vector2(4, -98)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/FlowerInvestigation"]
-position = Vector2(0, -55)
+position = Vector2(0, -15)
 shape = SubResource("FlowerInvestigationShape")
 disabled = true
 
@@ -141,7 +141,7 @@ inspected_flag = &"courtyard_04.inspected.locked_door_investigation"
 position = Vector2(0, -130)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/LockedDoorInvestigation"]
-position = Vector2(0, -55)
+position = Vector2(0, -15)
 shape = SubResource("FlowerInvestigationShape")
 
 [node name="BrokenWindowInvestigation" type="Area2D" parent="Props"]
@@ -153,7 +153,7 @@ prompt_text = "调查破窗"
 position = Vector2(0, -130)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/BrokenWindowInvestigation"]
-position = Vector2(0, -55)
+position = Vector2(0, -15)
 shape = SubResource("FlowerInvestigationShape")
 
 [node name="NPCs" type="Node2D" parent="."]
@@ -224,57 +224,25 @@ rotation = -0.402789
 shape = SubResource("RectangleShape2D_gyds6")
 
 [node name="CollisionShape2D9" type="CollisionShape2D" parent="Ground2"]
-position = Vector2(2682, 702)
+position = Vector2(2682, 742)
 rotation = 0.492633
 shape = SubResource("CircleShape2D_slntu")
 
 [node name="CollisionShape2D10" type="CollisionShape2D" parent="Ground2"]
-position = Vector2(3777, 703)
+position = Vector2(3777, 743)
 rotation = 0.492633
 shape = SubResource("CircleShape2D_slntu")
 
-[node name="FlowerRig" type="Node2D" parent="."]
+[node name="FlowerRig" type="Sprite2D" parent="."]
 z_index = 1
 position = Vector2(-570, 21)
 scale = Vector2(0.6, 0.6)
 script = ExtResource("14_shnov")
-bone_paths = Array[NodePath]([NodePath("Skeleton2D/LeftFlowerBranch"), NodePath("Skeleton2D/RightFlowerBranch"), NodePath(""), NodePath("")])
-
-[node name="Skeleton2D" type="Skeleton2D" parent="FlowerRig"]
-
-[node name="LeftFlowerBranch" type="Bone2D" parent="FlowerRig/Skeleton2D"]
-position = Vector2(5940, 1048)
-
-[node name="Art" type="Sprite2D" parent="FlowerRig/Skeleton2D/LeftFlowerBranch"]
-position = Vector2(-260, -928)
 texture = ExtResource("15_kdjsu")
 centered = false
+offset = Vector2(5540, 60)
 region_enabled = true
-region_rect = Rect2(5680, 120, 520, 928)
-
-[node name="RightFlowerBranch" type="Bone2D" parent="FlowerRig/Skeleton2D"]
-position = Vector2(6568, 1056)
-
-[node name="Art" type="Sprite2D" parent="FlowerRig/Skeleton2D/RightFlowerBranch"]
-position = Vector2(-384, -872)
-texture = ExtResource("15_kdjsu")
-centered = false
-region_enabled = true
-region_rect = Rect2(6184, 184, 768, 872)
-
-[node name="Art2" type="Sprite2D" parent="FlowerRig/Skeleton2D/RightFlowerBranch/Art"]
-position = Vector2(168, -88)
-texture = ExtResource("15_kdjsu")
-centered = false
-region_enabled = true
-region_rect = Rect2(6352, 96, 128, 112)
-
-[node name="Art" type="Sprite2D" parent="FlowerRig/Skeleton2D/RightFlowerBranch/Art"]
-position = Vector2(568, 40)
-texture = ExtResource("15_kdjsu")
-centered = false
-region_enabled = true
-region_rect = Rect2(6752, 224, 128, 96)
+region_rect = Rect2(5540, 60, 1540, 1020)
 
 [node name="Bgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_stream")

@@ -1,42 +1,102 @@
 extends Cutscene
 ## 站上拼好的箱子后的「前半段记忆」（c03 回程墙下）（闪回第 3 级，无对白）。
 ##
-## 灰盒占位：夕阳色底、墙头一道线、墙头坐着一个女人的剪影（一条腿跨向墙外）、
-## 一截海棠枝。慢慢亮起 → 停住 → 画面硬切断。全部节点在演出时现建、演完即删，
-## 场景里只需要挂这一个 Node。美术、时长、音效终稿归用户。
+## 用户 2026-12-23 的逐帧动画「妈妈跳墙假回忆.psd」，17 帧：墙头的背影 → 推近 → 侧过脸、
+## 嘴角一扬 → 转回去 → 往墙外落下去 → 空了的夕阳 → 墙和树，一片叶子落地。
+## 慢慢亮起 → 逐帧硬切 → 最后画面硬切断。节点演出时现建、演完即删，场景里只挂这一个 Node。
+##
+## 省内存（17 张整幅图全放进显存要 247 MB）：
+##   · 所有帧共用一张夕阳底，每帧只存和底图不同的那块线稿；第 7 帧 = 第 6 帧 + 一张嘴的
+##     小图；第 13–17 帧 = 同一张树和墙 + 一片叶子。素材由 tools/split_wall_memory_psd.py 拆。
+##   · 边放边读：后台线程提前读下一帧，内存里只留当前帧和下一帧，换过去就放掉上一帧。
+##   · 贴图只写路径，不 preload、不进 .tscn，所以进 c03 时一张都不占。
 ##
 ## 只管表现（Cutscene 规则）：不写 Flag，不解锁信物。
 
+## 换到第几帧（1 起，和 PSD 图层名一致）。
+signal frame_shown(number: int)
+
 ## 亮起用时。
 @export var fade_in_seconds: float = 0.8
-## 画面停住多久（加上亮起约 6–8 秒）。测试会调短。
-@export var hold_seconds: float = 6.0
+## 每一帧停多久（秒），依次是 PSD 的 1–17。默认约 10 秒，节奏终稿归用户。
+@export var frame_seconds: PackedFloat32Array = PackedFloat32Array([
+	1.2, 0.5, 0.5, 0.4, 0.9, # 墙头背影，一步步推近
+	0.8, 0.9, 0.6, # 侧过脸、嘴角一扬、转回去
+	0.16, 0.14, 0.14, 0.9, # 落下去，画面空了
+	0.45, 0.3, 0.3, 0.3, 1.2, # 叶子落地
+])
+## 整段快慢，2 = 快一倍。测试会调大。
+@export var playback_speed: float = 1.0
 ## 画面切断后黑多久再交还画面。
 @export var cut_black_seconds: float = 0.35
 ## 盖在世界之上、对话框之下。
 @export var canvas_layer: int = 60
+## 游戏区（不含上下影院边框），画面放在这一块里。
+@export var gameplay_size: Vector2 = Vector2(1472.0, 648.0)
 
-const SKY_TOP := Color(0.93, 0.55, 0.32)
-const SKY_BOTTOM := Color(0.98, 0.78, 0.5)
-const WALL_COLOR := Color(0.22, 0.17, 0.16)
-const FIGURE_COLOR := Color(0.1, 0.07, 0.08)
-const BRANCH_COLOR := Color(0.16, 0.1, 0.1)
-const BLOSSOM_COLOR := Color(0.95, 0.62, 0.66)
+const ART_DIR := "res://assets/art/cg/wall_memory/"
+const BACKDROP := "backdrop"
+## 每一帧在夕阳底上叠哪几张，先画的在下面。第 12 帧就是空的底。
+const FRAMES: Array[Array] = [
+	["figure_01"], ["figure_02"], ["figure_03"], ["figure_04"], ["figure_05"],
+	["figure_06"], ["figure_06", "smile"], ["figure_08"],
+	["figure_09"], ["figure_10"], ["figure_11"], [],
+	["tree_wall", "leaf_13"], ["tree_wall", "leaf_14"], ["tree_wall", "leaf_15"],
+	["tree_wall", "leaf_16"], ["tree_wall", "leaf_17"],
+]
+## 每张图在游戏区里的位置（拆图脚本打印的）。
+const RECTS := {
+	"figure_01": Rect2(317.44, 57.00, 831.11, 541.20),
+	"figure_02": Rect2(168.62, 20.40, 1125.15, 627.60),
+	"figure_03": Rect2(29.40, 4.20, 1329.18, 643.80),
+	"figure_04": Rect2(9.60, 0.00, 988.93, 648.00),
+	"figure_05": Rect2(0.00, 0.00, 979.93, 648.00),
+	"figure_06": Rect2(0.00, 0.00, 873.72, 648.00),
+	"figure_08": Rect2(0.00, 0.00, 980.53, 648.00),
+	"figure_09": Rect2(5.40, 83.40, 888.72, 564.60),
+	"figure_10": Rect2(0.00, 210.00, 870.12, 438.00),
+	"figure_11": Rect2(43.81, 398.40, 775.31, 249.60),
+	"smile": Rect2(726.70, 228.60, 36.00, 15.00),
+	"tree_wall": Rect2(80.41, 0.00, 1073.55, 645.00),
+	"leaf_13": Rect2(631.89, 130.80, 40.81, 58.80),
+	"leaf_14": Rect2(666.69, 249.60, 35.40, 88.80),
+	"leaf_15": Rect2(631.89, 383.40, 37.21, 79.20),
+	"leaf_16": Rect2(561.08, 516.00, 84.01, 42.00),
+	"leaf_17": Rect2(489.67, 586.20, 106.81, 33.00),
+}
 
 var _layer: CanvasLayer = null
+var _picture: Control = null
+var _backdrop: TextureRect = null
+## 叠在底图上的两层。用 Sprite2D：Control 会把坐标取整，线稿会和底图错开半个像素。
+var _slots: Array[Sprite2D] = []
+## 已经读好的图：只有底图、当前帧、下一帧。
+var _textures: Dictionary = {}
+## 正在后台读的图。
+var _pending: Dictionary = {}
+## 提前读后面几帧。
+var _preload_ahead: int = 1
 
 
 func _perform() -> void:
 	_build()
+	_request([BACKDROP])
+	_request(_get_layers(0))
+	if not await _wait_loaded([BACKDROP]) or not await _show_frame(0):
+		return
 	var root := _layer.get_node(^"Root") as Control
 	var tween := create_tween()
-	tween.tween_property(root, "modulate:a", 1.0, fade_in_seconds)
+	tween.tween_property(root, "modulate:a", 1.0, fade_in_seconds / playback_speed)
 	await tween.finished
-	await get_tree().create_timer(hold_seconds).timeout
-	if not is_playing():
-		return  # 中途被 skip()
+	for i in _get_frame_count():
+		if i > 0 and not await _show_frame(i):
+			return
+		var seconds := frame_seconds[i] if i < frame_seconds.size() else 0.3
+		await get_tree().create_timer(seconds / playback_speed).timeout
+		if not is_playing():
+			return  # 中途被 skip()
 	# 硬切：整幅画面一下子没了，只剩黑。
-	(_layer.get_node(^"Root/Picture") as Control).visible = false
+	_picture.visible = false
 	await get_tree().create_timer(cut_black_seconds).timeout
 	if not is_playing():
 		return
@@ -49,8 +109,88 @@ func skip() -> void:
 	super.skip()
 
 
+func _exit_tree() -> void:
+	_teardown()
+
+
 func is_showing_picture() -> bool:
 	return _layer != null
+
+
+## 现在握着几张贴图（含底图和正在读的）。测试用来确认没有越积越多。
+func get_held_texture_count() -> int:
+	return _textures.size() + _pending.size()
+
+
+## 换到第 index 帧（0 起），顺手开始读下一帧、放掉用不着的。返回 false = 中途被 skip()。
+## 下一帧还没读完就在当前帧多停一会儿，不会闪空。
+func _show_frame(index: int) -> bool:
+	var names: Array = _get_layers(index)
+	_request(names)
+	if not await _wait_loaded(names):
+		return false
+	for i in _slots.size():
+		var slot := _slots[i]
+		slot.visible = i < names.size()
+		slot.texture = _textures.get(names[i]) if slot.visible else null
+		if slot.texture != null:
+			var rect: Rect2 = _get_rect(names[i])
+			slot.position = rect.position
+			slot.scale = rect.size / slot.texture.get_size()
+	var next: Array = []
+	for i in range(index + 1, mini(index + 1 + _preload_ahead, _get_frame_count())):
+		next.append_array(_get_layers(i))
+	for loaded: String in _textures.keys():
+		if loaded != BACKDROP and not names.has(loaded) and not next.has(loaded):
+			_textures.erase(loaded)
+	_request(next)
+	frame_shown.emit(index + 1)
+	return true
+
+
+# --- 数据（真回忆继承本脚本，只换这几个） ------------------------------------------
+
+func _get_frame_count() -> int:
+	return FRAMES.size()
+
+
+## 第 index 帧（0 起）在底图上叠哪几张，先画的在下面，最多两张。
+func _get_layers(index: int) -> Array:
+	return FRAMES[index]
+
+
+func _get_rect(id: String) -> Rect2:
+	return RECTS[id]
+
+
+func _request(names: Array) -> void:
+	for id: String in names:
+		if _textures.has(id) or _pending.has(id):
+			continue
+		if ResourceLoader.load_threaded_request(_path(id), "Texture2D") == OK:
+			_pending[id] = true
+		else:
+			_textures[id] = null
+			push_error("WallMemory: 读不到 %s" % _path(id))
+
+
+## 等这几张读完。返回 false = 中途被 skip()。
+func _wait_loaded(names: Array) -> bool:
+	for id: String in names:
+		while _pending.has(id) and ResourceLoader.load_threaded_get_status(_path(id)) \
+				== ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			if not is_playing() or not is_inside_tree():
+				return false
+		if _pending.erase(id):
+			_textures[id] = ResourceLoader.load_threaded_get(_path(id)) as Texture2D
+			if id == BACKDROP:
+				_backdrop.texture = _textures[id]
+	return true
+
+
+func _path(id: String) -> String:
+	return ART_DIR + id + ".png"
 
 
 func _build() -> void:
@@ -70,92 +210,35 @@ func _build() -> void:
 	black.color = Color.BLACK
 	black.size = size
 	root.add_child(black)
-	var picture := Control.new()
-	picture.name = "Picture"
-	picture.size = size
-	root.add_child(picture)
-	_add_sky(picture, size)
-	var wall_top := size.y * 0.62
-	var wall := ColorRect.new()
-	wall.color = WALL_COLOR
-	wall.position = Vector2(0.0, wall_top)
-	wall.size = Vector2(size.x, size.y - wall_top)
-	picture.add_child(wall)
-	var art := Node2D.new()
-	picture.add_child(art)
-	_add_branch(art, size)
-	_add_seated_figure(art, Vector2(size.x * 0.55, wall_top))
-
-
-func _add_sky(parent: Control, size: Vector2) -> void:
-	var gradient := Gradient.new()
-	gradient.set_color(0, SKY_TOP)
-	gradient.set_color(1, SKY_BOTTOM)
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = Vector2(0.5, 0.0)
-	texture.fill_to = Vector2(0.5, 1.0)
-	var sky := TextureRect.new()
-	sky.texture = texture
-	sky.size = size
-	sky.stretch_mode = TextureRect.STRETCH_SCALE
-	parent.add_child(sky)
-	var sun := Polygon2D.new()
-	sun.color = Color(1.0, 0.9, 0.7, 0.85)
-	sun.polygon = _circle(Vector2(size.x * 0.78, size.y * 0.5), 70.0)
-	parent.add_child(sun)
-
-
-func _add_branch(parent: Node2D, size: Vector2) -> void:
-	var branch := Polygon2D.new()
-	branch.color = BRANCH_COLOR
-	branch.polygon = PackedVector2Array([
-		Vector2(0.0, size.y * 0.18), Vector2(size.x * 0.42, size.y * 0.3),
-		Vector2(size.x * 0.42, size.y * 0.32), Vector2(0.0, size.y * 0.24)])
-	parent.add_child(branch)
-	for i in 7:
-		var blossom := Polygon2D.new()
-		blossom.color = BLOSSOM_COLOR
-		var t := float(i) / 6.0
-		var center := Vector2(size.x * 0.4 * t + 20.0, size.y * (0.2 + 0.1 * t) + (i % 2) * 18.0)
-		blossom.polygon = _circle(center, 12.0)
-		parent.add_child(blossom)
-
-
-## 坐在墙头的女人：身子朝右（墙外），一条腿跨过去垂在墙外。只是剪影。
-func _add_seated_figure(parent: Node2D, seat: Vector2) -> void:
-	var body := Polygon2D.new()
-	body.color = FIGURE_COLOR
-	body.polygon = PackedVector2Array([
-		seat + Vector2(-34, 0), seat + Vector2(-26, -96), seat + Vector2(-8, -120),
-		seat + Vector2(14, -118), seat + Vector2(26, -92), seat + Vector2(30, 0)])
-	parent.add_child(body)
-	var head := Polygon2D.new()
-	head.color = FIGURE_COLOR
-	head.polygon = _circle(seat + Vector2(4, -142), 20.0)
-	parent.add_child(head)
-	var bun := Polygon2D.new()  # 发髻 + 簪
-	bun.color = FIGURE_COLOR
-	bun.polygon = PackedVector2Array([
-		seat + Vector2(-14, -160), seat + Vector2(-34, -172), seat + Vector2(-8, -168)])
-	parent.add_child(bun)
-	var leg := Polygon2D.new()  # 跨到墙外那条腿
-	leg.color = FIGURE_COLOR
-	leg.polygon = PackedVector2Array([
-		seat + Vector2(10, -4), seat + Vector2(64, 6), seat + Vector2(70, 78),
-		seat + Vector2(54, 80), seat + Vector2(48, 20), seat + Vector2(8, 10)])
-	parent.add_child(leg)
-
-
-func _circle(center: Vector2, radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 20:
-		var angle := TAU * float(i) / 20.0
-		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
-	return points
+	_picture = Control.new()
+	_picture.name = "Picture"
+	_picture.size = gameplay_size
+	_picture.position = (size - gameplay_size) * 0.5
+	_picture.clip_contents = true
+	root.add_child(_picture)
+	var backdrop := TextureRect.new()
+	backdrop.name = "Backdrop"
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.size = gameplay_size
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.add_child(backdrop)
+	_backdrop = backdrop
+	for i in 2:
+		var slot := Sprite2D.new()
+		slot.centered = false
+		_picture.add_child(slot)
+		_slots.append(slot)
 
 
 func _teardown() -> void:
+	# 读了一半的也要取走，不然它会一直挂在加载器里不放。
+	for id: String in _pending:
+		ResourceLoader.load_threaded_get(_path(id))
+	_pending.clear()
+	_textures.clear()
+	_slots.clear()
+	_picture = null
+	_backdrop = null
 	if _layer != null:
 		_layer.queue_free()
 		_layer = null

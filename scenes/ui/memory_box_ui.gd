@@ -13,6 +13,8 @@ extends CanvasLayer
 
 signal opened
 signal closed
+## 详情页里的动作按钮按下了（见 `set_entry_action()`）。发出之前界面已经合上、输入已经还回。
+signal entry_action_pressed(memory_id: StringName)
 
 const LOCK_SOURCE := &"memory_box"
 const SLOT_SIZE := Vector2(278, 39)
@@ -33,6 +35,11 @@ var _player: Node = null
 var _is_open: bool = false
 var _was_paused: bool = false
 var _selected_id: StringName = &""
+## 信物 id → 动作按钮文字。只活在这一关里，不入档；由关卡 Director 设置和清掉。
+var _entry_actions: Dictionary = {}
+var _action_button: Button = null
+## 正在放「按 Tab 打开梦奁」的那个对话框（见 `open_through_dialogue()`）。
+var _hint_dialogue: Node = null
 
 # Rising-edge tracking (project convention; see AGENTS.md).
 var _open_held: bool = false
@@ -50,6 +57,7 @@ func _ready() -> void:
 	if not player_path.is_empty():
 		_player = get_node_or_null(player_path)
 	$Root/CloseButton.pressed.connect(close)
+	_build_action_button()
 	MemoryManager.memory_state_changed.connect(_on_memory_state_changed)
 
 
@@ -91,10 +99,50 @@ func can_open_memory_box() -> bool:
 	return true
 
 
+## 给一件信物的详情页加一个动作按钮（例：「拿出来看」）。按下后先合上梦奁，再发
+## `entry_action_pressed`。界面不管按下之后发生什么。
+func set_entry_action(memory_id: StringName, label: String) -> void:
+	_entry_actions[memory_id] = label
+	_refresh_action_button()
+
+
+func clear_entry_action(memory_id: StringName) -> void:
+	_entry_actions.erase(memory_id)
+	_refresh_action_button()
+
+
+func is_entry_action_visible() -> bool:
+	return _is_open and _action_button.visible
+
+
+func press_entry_action() -> void:
+	if not is_entry_action_visible():
+		return
+	var id := _selected_id
+	close()
+	entry_action_pressed.emit(id)
+
+
+## 对话框马上要放「按 Tab 打开梦奁」这类提示时，在放之前调一次：字一出来按 Tab 就收掉
+## 剩下的字、直接打开，不用先按空格翻完。只管这一次，对话框一关就失效，别的台词照旧挡着。
+func open_through_dialogue(dialogue: Node) -> void:
+	_hint_dialogue = dialogue
+	if dialogue != null and not dialogue.is_connected(&"closed", _on_hint_closed):
+		dialogue.connect(&"closed", _on_hint_closed, CONNECT_ONE_SHOT)
+
+
+func _on_hint_closed() -> void:
+	_hint_dialogue = null
+
+
 func toggle() -> void:
 	if _is_open:
 		close()
-	elif can_open_memory_box():
+		return
+	if is_instance_valid(_hint_dialogue) and _hint_dialogue.call(&"is_showing"):
+		# 关掉的同时，等着这句放完的流程会接着走完、放开它自己的锁，下面就能打开了。
+		_hint_dialogue.call(&"hide_box")
+	if can_open_memory_box():
 		open()
 
 
@@ -199,6 +247,9 @@ func _on_slot_pressed(memory_id: StringName) -> void:
 	# Viewing the detail is what clears NEW/UPDATED — opening the box alone
 	# must not mark anything as read.
 	MemoryManager.mark_as_read(memory_id)
+	# 焦点交给动作按钮：键盘再按一次空格就能接着走。
+	if _action_button.visible:
+		_action_button.grab_focus()
 
 
 func _show_detail(memory_id: StringName) -> void:
@@ -221,6 +272,7 @@ func _show_detail(memory_id: StringName) -> void:
 	if stage != null and not stage.stage_title.is_empty():
 		desc = stage.stage_title + "\n\n" + desc
 	_description.text = desc
+	_refresh_action_button()
 
 
 func _clear_detail() -> void:
@@ -230,6 +282,40 @@ func _clear_detail() -> void:
 	_memory_title.text = "信物记忆"
 	_status_label.text = ""
 	_description.text = "选一件信物，翻看丽娘记下的往事。" if not MemoryManager.get_unlocked_memories().is_empty() else ""
+	_refresh_action_button()
+
+
+## 写在信纸右下角的一行墨字，不加底色块。
+func _build_action_button() -> void:
+	_action_button = Button.new()
+	_action_button.name = "ActionButton"
+	_action_button.flat = true
+	_action_button.visible = false
+	_action_button.position = Vector2(438.0, 346.0)
+	_action_button.size = Vector2(162.0, 42.0)
+	_action_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_action_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_action_button.add_theme_font_size_override(&"font_size", 24)
+	for color_name: StringName in [&"font_color", &"font_focus_color", &"font_hover_color",
+			&"font_pressed_color", &"font_hover_pressed_color"]:
+		_action_button.add_theme_color_override(color_name, Color(0.4, 0.24, 0.31, 1.0))
+	var line := StyleBoxFlat.new()
+	line.bg_color = Color(0, 0, 0, 0)
+	line.border_width_bottom = 1
+	line.border_color = Color(0.4, 0.24, 0.31, 0.55)
+	line.content_margin_right = 4.0
+	for style_name: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		_action_button.add_theme_stylebox_override(style_name, line)
+	_action_button.pressed.connect(press_entry_action)
+	$Root/DetailPanel.add_child(_action_button)
+
+
+func _refresh_action_button() -> void:
+	if _action_button == null:
+		return
+	var label := String(_entry_actions.get(_selected_id, ""))
+	_action_button.text = label
+	_action_button.visible = not label.is_empty()
 
 
 func _display_icon(entry: MemoryEntry) -> Texture2D:

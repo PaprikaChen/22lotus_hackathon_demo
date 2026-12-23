@@ -29,6 +29,8 @@ signal session_finished
 ## 白幕上刻意用小字：整块白底已经够抢眼，字再大就压不住。
 @export var font: Font = null
 @export var font_size: int = 22
+## 正文行距；负数 = 用主题默认值。
+@export var line_spacing: int = -1
 ## 正文对齐。信件这类长段落左对齐更好读；旁白保持居中。
 ## 只作用于正文——说话人和推进提示始终居中。
 @export var text_alignment: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -136,6 +138,8 @@ func _build() -> void:
 
 	_label = _make_label("TextLabel", font_size, text_color)
 	_label.horizontal_alignment = text_alignment
+	if line_spacing >= 0:
+		_label.add_theme_constant_override(&"line_spacing", line_spacing)
 	_column.add_child(_label)
 
 	# 立绘悬在白幕右侧，正文列靠左侧留白避让，二者互不挤压。
@@ -188,6 +192,20 @@ func _process(delta: float) -> void:
 
 func is_showing() -> bool:
 	return _session_open
+
+
+## 在底色和文字之间垫一张画。画归本节点所有，跟着整块幕一起淡入淡出、一起释放。
+func add_picture(picture: Control) -> void:
+	_root.add_child(picture)
+	_root.move_child(picture, _backdrop.get_index() + 1)
+
+
+## 正文换颜色、换位置：在离屏幕顶 `top`、离屏幕底 `bottom` 之间居中。推进提示不跟着变。
+## 要在两句之间调用，不然会看见字跳。
+func set_text_style(color: Color, top: int = 0, bottom: int = 0) -> void:
+	_label.add_theme_color_override(&"font_color", color)
+	_center.add_theme_constant_override(&"margin_top", top)
+	_center.add_theme_constant_override(&"margin_bottom", bottom)
 
 
 ## 正在等玩家推进的这一页的文字（测试用；没在等时是空串）。

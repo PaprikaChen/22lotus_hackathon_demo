@@ -1,0 +1,676 @@
+{
+ "canvas": [
+  1920,
+  972
+ ],
+ "curtain": {
+  "path": "res://assets/art/backgrounds/drama/acts/curtain.png",
+  "rect": [
+   0,
+   0,
+   1920,
+   972
+  ]
+ },
+ "characters": {
+  "mom1": {
+   "path": "res://assets/art/backgrounds/drama/acts/characters/mom1.png",
+   "rect": [
+    554,
+    441,
+    149,
+    385
+   ]
+  },
+  "mom2": {
+   "path": "res://assets/art/backgrounds/drama/acts/characters/mom2.png",
+   "rect": [
+    484,
+    406,
+    168,
+    350
+   ]
+  },
+  "mom2_small": {
+   "path": "res://assets/art/backgrounds/drama/acts/characters/mom2_small.png",
+   "rect": [
+    876,
+    404,
+    123,
+    257
+   ]
+  },
+  "dad": {
+   "path": "res://assets/art/backgrounds/drama/acts/characters/dad.png",
+   "rect": [
+    389,
+    429,
+    129,
+    393
+   ]
+  }
+ },
+ "acts": {
+  "1": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act01/far_mountains.png",
+     "rect": [
+      0,
+      23,
+      1920,
+      578
+     ],
+     "plane": "middle",
+     "order": 1
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act01/far_water.png",
+     "rect": [
+      0,
+      417,
+      1920,
+      555
+     ],
+     "plane": "middle",
+     "order": 2
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act01/small_fish.png",
+     "rect": [
+      164,
+      609,
+      186,
+      119
+     ],
+     "plane": "middle",
+     "order": 3
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act01/near_water.png",
+     "rect": [
+      2,
+      682,
+      1918,
+      290
+     ],
+     "plane": "front",
+     "order": 6
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act01/front_water.png",
+     "rect": [
+      0,
+      853,
+      1919,
+      119
+     ],
+     "plane": "front",
+     "order": 8
+    }
+   ]
+  },
+  "2": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act02/bridge_path.png",
+     "rect": [
+      42,
+      647,
+      1304,
+      207
+     ],
+     "plane": "middle",
+     "order": 1
+    }
+   ]
+  },
+  "3": {
+   "layers": []
+  },
+  "4": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act04/garden.png",
+     "rect": [
+      4,
+      0,
+      1916,
+      605
+     ],
+     "plane": "middle",
+     "order": 1
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act04/far_bridge.png",
+     "rect": [
+      712,
+      440,
+      838,
+      338
+     ],
+     "plane": "middle",
+     "order": 2
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act04/near_garden.png",
+     "rect": [
+      222,
+      660,
+      1472,
+      305
+     ],
+     "plane": "front",
+     "order": 3
+    }
+   ]
+  },
+  "5": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act05/far_wall.png",
+     "rect": [
+      0,
+      350,
+      1920,
+      349
+     ],
+     "plane": "middle",
+     "order": 1
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act05/buildings.png",
+     "rect": [
+      353,
+      82,
+      1278,
+      598
+     ],
+     "plane": "middle",
+     "order": 2
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act05/mid_bridge.png",
+     "rect": [
+      616,
+      525,
+      500,
+      216
+     ],
+     "plane": "middle",
+     "order": 3
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 6
+    }
+   ],
+   "frame": {
+    "path": "res://assets/art/backgrounds/drama/acts/act05/inner_gate.png",
+    "rect": [
+     0,
+     0,
+     1919,
+     863
+    ],
+    "plane": "front",
+    "order": 5
+   }
+  },
+  "6": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act06/far_wall.png",
+     "rect": [
+      7,
+      299,
+      1913,
+      367
+     ],
+     "plane": "middle",
+     "order": 2
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act06/buildings.png",
+     "rect": [
+      349,
+      10,
+      961,
+      604
+     ],
+     "plane": "middle",
+     "order": 3
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act06/pavilion.png",
+     "rect": [
+      982,
+      76,
+      794,
+      598
+     ],
+     "plane": "front",
+     "order": 5
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act06/plants.png",
+     "rect": [
+      480,
+      460,
+      991,
+      359
+     ],
+     "plane": "front",
+     "order": 6
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 8
+    }
+   ],
+   "frame": {
+    "path": "res://assets/art/backgrounds/drama/acts/act06/frame.png",
+    "rect": [
+     0,
+     0,
+     1920,
+     878
+    ],
+    "plane": "front",
+    "order": 7
+   }
+  },
+  "7": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act07/far_view.png",
+     "rect": [
+      4,
+      113,
+      1875,
+      561
+     ],
+     "plane": "middle",
+     "order": 1
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act07/pavilion.png",
+     "rect": [
+      979,
+      189,
+      611,
+      491
+     ],
+     "plane": "front",
+     "order": 3
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 5
+    }
+   ],
+   "frame": {
+    "path": "res://assets/art/backgrounds/drama/acts/act07/frame.png",
+    "rect": [
+     0,
+     0,
+     1920,
+     972
+    ],
+    "plane": "front",
+    "order": 4
+   }
+  },
+  "8": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act08/far_view.png",
+     "rect": [
+      7,
+      170,
+      1875,
+      554
+     ],
+     "plane": "middle",
+     "order": 0
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 3
+    }
+   ],
+   "frame": {
+    "path": "res://assets/art/backgrounds/drama/acts/act08/frame.png",
+    "rect": [
+     0,
+     0,
+     1920,
+     972
+    ],
+    "plane": "front",
+    "order": 2
+   }
+  },
+  "9": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act09/far_view.png",
+     "rect": [
+      763,
+      275,
+      439,
+      395
+     ],
+     "plane": "middle",
+     "order": 0
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act09/table.png",
+     "rect": [
+      960,
+      540,
+      165,
+      129
+     ],
+     "plane": "front",
+     "order": 2
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 4
+    }
+   ],
+   "frame": {
+    "path": "res://assets/art/backgrounds/drama/acts/act09/frame.png",
+    "rect": [
+     0,
+     0,
+     1920,
+     972
+    ],
+    "plane": "front",
+    "order": 3
+   }
+  },
+  "10": {
+   "layers": [
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act10/room.png",
+     "rect": [
+      405,
+      206,
+      1108,
+      643
+     ],
+     "plane": "middle",
+     "order": 0
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act10/chair.png",
+     "rect": [
+      961,
+      532,
+      111,
+      154
+     ],
+     "plane": "middle",
+     "order": 1
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/act10/frame.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 3
+    },
+    {
+     "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+     "rect": [
+      0,
+      0,
+      1920,
+      972
+     ],
+     "plane": "front",
+     "order": 4
+    }
+   ]
+  }
+ },
+ "pieces": {
+  "a1_boat": {
+   "path": "res://assets/art/backgrounds/drama/acts/act01/a1_boat.png",
+   "rect": [
+    419,
+    240,
+    530,
+    630
+   ],
+   "plane": "middle",
+   "order": 4
+  },
+  "a1_fish_1": {
+   "path": "res://assets/art/backgrounds/drama/acts/act01/a1_fish_1.png",
+   "rect": [
+    226,
+    752,
+    278,
+    178
+   ],
+   "plane": "front",
+   "order": 7
+  },
+  "a1_fish_2": {
+   "path": "res://assets/art/backgrounds/drama/acts/act01/soft/a1_fish_2.png",
+   "rect": [
+    1201,
+    598,
+    614,
+    374
+   ],
+   "plane": "front",
+   "order": 7,
+   "source": "res://assets/art/backgrounds/drama/acts/act01/a1_fish_2.png"
+  },
+  "a2_cloud": {
+   "path": "res://assets/art/backgrounds/drama/acts/act02/soft/a2_cloud.png",
+   "rect": [
+    0,
+    0,
+    1046,
+    295
+   ],
+   "plane": "middle",
+   "order": 2,
+   "source": "res://assets/art/backgrounds/drama/acts/act02/a2_cloud.png"
+  },
+  "a2_rock_left": {
+   "path": "res://assets/art/backgrounds/drama/acts/act02/soft/a2_rock_left.png",
+   "rect": [
+    0,
+    122,
+    814,
+    850
+   ],
+   "plane": "front",
+   "order": 4,
+   "source": "res://assets/art/backgrounds/drama/acts/act02/a2_rock_left.png"
+  },
+  "a2_rock_right": {
+   "path": "res://assets/art/backgrounds/drama/acts/act02/soft/a2_rock_right.png",
+   "rect": [
+    1010,
+    23,
+    910,
+    949
+   ],
+   "plane": "front",
+   "order": 4,
+   "source": "res://assets/art/backgrounds/drama/acts/act02/a2_rock_right.png"
+  },
+  "a3_tree": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/soft/a3_tree.png",
+   "rect": [
+    0,
+    0,
+    641,
+    573
+   ],
+   "plane": "middle",
+   "order": 1,
+   "source": "res://assets/art/backgrounds/drama/acts/act03/a3_tree.png"
+  },
+  "a3_rock_small": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/a3_rock_small.png",
+   "rect": [
+    619,
+    275,
+    198,
+    267
+   ],
+   "plane": "middle",
+   "order": 2
+  },
+  "a3_rock_tall": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/soft/a3_rock_tall.png",
+   "rect": [
+    1703,
+    168,
+    217,
+    447
+   ],
+   "plane": "middle",
+   "order": 2,
+   "source": "res://assets/art/backgrounds/drama/acts/act03/a3_rock_tall.png"
+  },
+  "a3_bridge_far": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/a3_bridge_far.png",
+   "rect": [
+    795,
+    551,
+    500,
+    216
+   ],
+   "plane": "middle",
+   "order": 3
+  },
+  "a3_dad": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/a3_dad.png",
+   "rect": [
+    1380,
+    410,
+    129,
+    393
+   ],
+   "plane": "middle",
+   "order": 4
+  },
+  "a3_bridge_near": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/a3_bridge_near.png",
+   "rect": [
+    768,
+    649,
+    539,
+    227
+   ],
+   "plane": "front",
+   "order": 6
+  },
+  "a3_rocks_left": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/a3_rocks_left.png",
+   "rect": [
+    160,
+    493,
+    347,
+    447
+   ],
+   "plane": "front",
+   "order": 7
+  },
+  "a3_arch": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/soft/a3_arch.png",
+   "rect": [
+    476,
+    692,
+    652,
+    280
+   ],
+   "plane": "front",
+   "order": 7,
+   "source": "res://assets/art/backgrounds/drama/acts/act03/a3_arch.png"
+  },
+  "a3_rocks_right": {
+   "path": "res://assets/art/backgrounds/drama/acts/act03/soft/a3_rocks_right.png",
+   "rect": [
+    1322,
+    684,
+    472,
+    288
+   ],
+   "plane": "front",
+   "order": 7,
+   "source": "res://assets/art/backgrounds/drama/acts/act03/a3_rocks_right.png"
+  },
+  "a4_gate": {
+   "path": "res://assets/art/backgrounds/drama/acts/shared/outer_gate.png",
+   "rect": [
+    0,
+    0,
+    1920,
+    972
+   ],
+   "plane": "front",
+   "order": 4
+  },
+  "a5_dress": {
+   "path": "res://assets/art/backgrounds/drama/acts/characters/mom2.png",
+   "rect": [
+    484,
+    406,
+    168,
+    350
+   ],
+   "plane": "front",
+   "order": 5
+  }
+ }
+}

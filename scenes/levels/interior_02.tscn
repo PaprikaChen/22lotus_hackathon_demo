@@ -164,9 +164,9 @@ vertical_alignment = 1
 [node name="Thanks" type="Label" parent="FinaleLayer"]
 visible = false
 offset_left = 336.0
-offset_top = 340.0
+offset_top = 550.0
 offset_right = 1136.0
-offset_bottom = 470.0
+offset_bottom = 680.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("5")
@@ -183,6 +183,7 @@ script = ExtResource("bgm_script")
 [node name="RatchetWall" type="StaticBody2D" parent="."]
 script = ExtResource("ratchet")
 player_path = NodePath("../Player")
+walk_back_seconds = 1.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RatchetWall"]
 shape = SubResource("RatchetShape")

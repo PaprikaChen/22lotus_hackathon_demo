@@ -69,6 +69,16 @@ func get_detent_index() -> int:
 	return _detent_index
 
 
+## 指针现在离起点几整格（逆时针为正，拖拽中实时更新）。背板的圆孔用它计数。
+func get_cells_turned() -> int:
+	return -(_detent_index + _drag_detents)
+
+
+## 指针现在离起点多少格，带小数。背板的亮光跟着它走。
+func get_cells_progress() -> float:
+	return maxf(0.0, -rotation_degrees / InnerGateLockConfig.DETENT_DEGREES)
+
+
 func is_dragging() -> bool:
 	return _is_dragging
 
@@ -134,7 +144,7 @@ func end_drag() -> int:
 	var partial := _drag_total - _drag_detents * detent
 	var target := _detent_index + _drag_detents
 	if absf(partial) >= InnerGateLockConfig.HALF_DETENT_DEGREES:
-		# 达到半档：补成完整一档，并且**计入**输入序列。
+		# 达到半档：补成完整一档，并且计一次。
 		var direction := int(signf(partial))
 		target += direction
 		_detent_index = target

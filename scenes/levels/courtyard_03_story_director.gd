@@ -3,41 +3,80 @@ extends StoryDirector
 ##
 ## 负责三个调查点触发的丽娘对白，并在关卡状态恢复完成后自动存档。
 ##
+## 灯谜与借火（2026-12-23 用户改版）：三则灯谜各自独立，答对一则得一块照片碎片，三块拼成香炉；
+## 火在墓碑前的蜡烛上借，借到就换持烛造型。两件事先后不限，都齐了才能点香炉进回忆。
+##
 ## 回程墙下（香炉回忆之后，再次经过灯谜那段墙，x≈6950；和 c01 西墙是同一面墙）：
 ##   1. 墙下固定着箱子的底座 + 后板（`BoxSkeleton`，从进关起就看得见）；三块箱子碎片
 ##      （c01 西墙、c02 路上、香炉回忆）补上左右侧板和盖子，拼成一只箱子，拼好即存档
 ##   2. 站上去 → 前半段记忆（母亲坐在墙头的背影）→「她……翻出去了？」
+##      从站上箱子起丽娘换成背影（`back_pose_texture`），扒墙、被发现、摔下去都是背影，黑下来才换回
 ##   3. 扒住墙沿想撑上去，撑不上去（她没练过武功），滑回箱子上；**箱子完好**
-##   4. 蹬墙的声响惊动墙外家丁：家丁的脸从墙头上方浮上来，「■■，找到你了。」
-##   5. 丽娘昏倒 → 黑屏 → 写 FLAG_WALL_ATTEMPT_FINISHED → 直接切到 hallway_chase
+##   4. 蹬墙的声响惊动家丁：`Cutscenes/ServantCrowd`（`scripts/narrative/servant_crowd_cutscene.gd`）
+##      闪一下就多一批家丁脑袋挤在花窗后面、越来越多 → 挤满后诡异版对话框「小姐，找到您了……」
+##      （Boss 样式：黑团涌出、跟着心跳起伏、字一个个打颤，照搬游廊花窗家丁；同时放桀桀冷笑）
+##      → 丽娘从箱子上摔下来 → 黑幕（演出停在全黑）
+##   5. 黑着写 FLAG_WALL_ATTEMPT_FINISHED → 直接切到 hallway_chase
 ## 没有失败状态（2026-12-15 定）。神之力的第一次出现在游廊教学，这里不再自动觉醒。
-## 家丁的脸是代码现画的占位多边形；“小姐”二字的马赛克先用「■■」顶着。
+## 过场是可调参数的草稿（脑袋数量、顺序、闪烁频率、摔落归用户定）；“小姐”二字的马赛克先用「■■」顶着。
 ## 所有台词都是占位，终稿归用户。
 
+const RiddleView := preload("res://scripts/ui/lantern_riddle.gd")
+const PuzzleView := preload("res://scripts/ui/lantern_puzzle.gd")
+const Candle := preload("res://scripts/components/lantern_candle.gd")
+const Dialogue := preload("res://scenes/ui/dialogue_box.gd")
 const SPEAKER_LINIANG := "丽娘"
+## 三则灯谜都解开、照片拼齐（沿用旧名；改版前它还兼表示「已持烛」）。
 const FLAG_LANTERNS_CHANGED := &"courtyard_03.lanterns_changed"
+## 每则灯谜各自的进度，顺序同 lantern_riddle_config.gd。
+const RIDDLE_FLAGS: Array[StringName] = [
+	&"courtyard_03.riddle_1_solved",
+	&"courtyard_03.riddle_2_solved",
+	&"courtyard_03.riddle_3_solved",
+]
+## 从墓前借到了火：回忆结束前一直持烛。
+const FLAG_FIRE_BORROWED := &"courtyard_03.fire_borrowed"
 const FLAG_INCENSE_MEMORY_FINISHED := &"courtyard_03.incense_memory_finished"
 const FLAG_INCENSE_RETURN_PENDING := &"courtyard_03.incense_memory_return_pending"
 const LANTERN_CHANGE_LOCK := &"lantern_change"
+const BORROW_FIRE_LOCK := &"borrow_fire"
 const INCENSE_MEMORY_LOCK := &"incense_memory"
 const INCENSE_MEMORY_SCENE := "res://scenes/levels/courtyard_03_incense_memory_v2.tscn"
 const RETURN_DIALOGUE := "原来……\n竟也有人这样盼过我。"
 const INVESTIGATION_01_TEXT := "我方才是不是……已经路过这里了？"
+## 第二次循环走过主门（画面里 x≈924–1176），看见门右边的草丛：下黑边字幕，不停住玩家（用户 2026-12-23 给定）。
+const GATE_GRASS_TEXT := "这里的草好像更茂盛了。"
+## 从哪走到哪算“路过主门”：起点刚出主门调查点的交互范围（免得按 E 把字幕顶掉），终点在草丛尽头（读档落在更右边时不会补放）。
+const GATE_GRASS_FROM_X := 1160.0
+const GATE_GRASS_TO_X := 1700.0
+## 停留时长：按走路速度，在 x1900 花窗家丁突脸之前收掉。
+const GATE_GRASS_SECONDS := 2.4
 const INVESTIGATION_02_TEXT := "这个佛像是在盯着我看吗……"
-const INVESTIGATION_03_TEXT := "似乎是某人的墓碑。"
-## 从香炉记忆回来时玩家落回的横坐标。回忆是在灯笼区触发的，回来后要站到
-## 这里继续往前，所以不沿用存档里的进入坐标。
+## 墓碑（用户 2026-12-22 定稿）：丽娘的对话框 → 碑文（下黑边字幕）→ 丽娘的对话框。
+const INVESTIGATION_03_THOUGHTS := "刚刚这里好像没有墓碑，什么时候出现的？\n蜡烛也都自己点燃了……"
+const INVESTIGATION_03_INSCRIPTION := "墓碑上的字不知为何已经看不清了，只能模糊辨认出“云游”二字。"
+const INVESTIGATION_03_AFTER_THOUGHT := "云游她，已经死了吗……"
+## 借火与香炉的台词（占位，终稿归用户）。
+const BORROW_QUESTION := "墓前的蜡烛静静燃着。要借一点火吗？"
+const BORROW_OPTIONS: PackedStringArray = ["借火", "不借"]
+const TOMB_CARRYING_TEXT := "火已经借到了。"
+const BURNER_NO_FIRE_TEXT := "香炉是冷的……\n没有火，点不燃。"
+const BURNER_NO_PHOTO_TEXT := "火是有了……\n可这里摆着好几件旧物，该点哪一件？"
+## 从回忆出来时落在帘边的香炉旁，继续往右走向灯谜墙。
 const RETURN_POSITION_X := 4500.0
 ## 香炉记忆做完之前，画面右缘和玩家都停在这里：右边的院子先不给看。
 ## 回忆结束后闸门和挡墙一起撤掉。
 const RIGHT_GATE_X := 7900
 ## 香炉回忆结束后，整排灯笼（两张灯笼长图）往右挪开多少，给墙下的箱子、站上去、
-## 扒墙和家丁的脸腾出空间。解灯谜时灯笼还在原位。
+## 扒墙和被家丁发现的过场腾出空间。解灯谜时灯笼还在原位。
 const LANTERN_SETTLED_SHIFT_X := 450.0
 
-# --- 回程墙下：拼箱 → 记忆 → 撑不上去 → 家丁的脸 → 昏倒进游廊 ---
+# --- 回程墙下：拼箱 → 记忆 → 撑不上去 → 被家丁发现（花窗挤满家丁、摔下箱子）→ 黑幕进游廊 ---
 ## 箱子已在墙下拼好。存档点：之后被抓或退出重进，都从「站上箱子」开始。
 const FLAG_BOX_ASSEMBLED := &"courtyard_03.box_assembled"
+## 解灯谜、从香炉回忆出来之前，墙下的底座 + 后板还用不上：乘这个颜色压暗，别抢眼
+## （用户 2026-12-21 要求；原图比周围墙面亮一倍，0.5 大致和墙齐平）。
+const BOX_DORMANT_TINT := Color(0.5, 0.5, 0.5, 1.0)
 ## 回程墙下这一段演完（昏倒、去游廊）。右闸门等它。
 const FLAG_WALL_ATTEMPT_FINISHED := &"courtyard_03.wall_attempt_finished"
 ## 会话级（不存档）：前半段记忆演过了，同一次运行里再站上去不重放。
@@ -48,8 +87,12 @@ const BOX_FIRST_THOUGHT := "又是这面墙……\n三块木板，够拼回一�
 const MEMORY_AFTER_THOUGHT := "她……翻出去了？"
 ## 撑不上去之后的心声（占位，台词归用户）。
 const CLIMB_FAIL_THOUGHT := "撑不上去……\n胳膊一点力气都没有。"
-## 家丁的脸浮上来时的台词。「■■」是“小姐”二字的马赛克占位。
-const GUARD_FACE_LINE := "■■，找到你了。"
+## 花窗挤满家丁之后的台词（之后丽娘摔下箱子）。2026-12-22 用户给定原文（原先“小姐”二字打马赛克「■■」）。
+## 置空就不说，脑袋挤满直接摔。说话人“家丁”在 c03 场景的 DialogueBox.boss_speakers 里 → Boss 样式对话框。
+const GUARD_FACE_LINE := "小姐，找到您了……"
+## 那句话每个字打颤的幅度（像素）和快慢（同游廊花窗家丁第三句的默认值）。
+const GUARD_LINE_TREMBLE := 2.4
+const GUARD_LINE_TREMBLE_RATE := 14.0
 ## 昏倒后去的噩梦关。
 const NIGHTMARE_SCENE := "res://scenes/levels/hallway_chase.tscn"
 ## 站上箱子时脚底的高度（地面 y=560，箱子高 100）。
@@ -59,15 +102,10 @@ const CLIMB_REACH := 46.0
 const CLIMB_UP_SECONDS := 0.45
 const CLIMB_SHAKES := 6
 const CLIMB_SLIDE_SECONDS := 0.25
-## 家丁的脸：相对 WestWall 的位置（墙头上方、箱子正上方偏右），浮上来的距离和时长。
-const GUARD_FACE_POS := Vector2(36.0, -262.0)
-const GUARD_FACE_RISE := 60.0
-const GUARD_FACE_SECONDS := 0.9
-## 台词之后、昏倒之前的停顿；昏倒黑屏用时。
-const FAINT_PAUSE := 0.4
+## 过场节点缺失时的兜底：慢慢黑屏用时（过场本身停在全黑，就不再淡）。
 const FAINT_FADE_SECONDS := 1.4
 
-signal guard_face_shown ## 家丁的脸浮上来了（测试钩子）
+signal servant_crowd_filled ## 花窗里的家丁脑袋挤满了（测试钩子）
 signal wall_attempt_completed ## 回程墙下演完、即将切到游廊（测试钩子）
 
 @export var dialogue_box_path: NodePath
@@ -78,20 +116,36 @@ signal wall_attempt_completed ## 回程墙下演完、即将切到游廊（测�
 @export var right_gate_wall_path: NodePath = ^"../Bounds/GateWallRight"
 @export var lantern_one_changed_texture: Texture2D
 @export var lantern_two_changed_texture: Texture2D
+## 回程墙下从站上箱子到摔下去，丽娘一直用这张背影（用户 2026-12-22）。按玩家帧规格画：
+## 512×512 单格、脚底同 idle；照抄玩家 Sprite 的缩放偏移挂在 PlayerVisual 下面，摔落时跟着一起转。
+## 留空 = 不换造型。注意：背影期间玩家 Sprite 是藏着的，过场里换的摔落帧（`fall_animation`）看不见。
+@export var back_pose_texture: Texture2D
+## 家丁说「小姐，找到您了……」时一起放的冷笑（CC0 录音，来源见 assets/audio/sfx/laugh/SOURCES.md）。留空不放。
+@export var guard_laugh_sound: AudioStream
+@export_range(-40.0, 12.0, 0.5, "suffix:dB") var guard_laugh_volume_db: float = 0.0
 
 @onready var _courtyard: CourtyardLevel = get_node(level_path) as CourtyardLevel
-@onready var _dialogue: Node = get_node_or_null(dialogue_box_path)
+@onready var _dialogue: Dialogue = get_node(dialogue_box_path) as Dialogue
 @onready var _player: Node2D = get_node_or_null(player_path) as Node2D
 @onready var _investigation_01: Interactable = get_node_or_null(^"../Props/InvestigationPoint01") as Interactable
 @onready var _investigation_02: Interactable = get_node_or_null(^"../Props/InvestigationPoint02") as Interactable
 @onready var _investigation_03: Interactable = get_node_or_null(^"../Props/InvestigationPoint03") as Interactable
 @onready var _lantern_change_trigger: Interactable = get_node_or_null(^"../Props/LanternChangeTrigger") as Interactable
-@onready var _lantern_clue_01: Interactable = get_node_or_null(^"../Props/LanternClue01") as Interactable
-@onready var _lantern_clue_02: Interactable = get_node_or_null(^"../Props/LanternClue02") as Interactable
-@onready var _lantern_clue_03: Interactable = get_node_or_null(^"../Props/LanternClue03") as Interactable
+@onready var _riddle: RiddleView = $"../LanternRiddle/View"
+@onready var _puzzle: PuzzleView = $"../LanternRiddle/Puzzle"
+@onready var _candle: Candle = $"../LanternCandle"
+@onready var _prompt: Control = $"../UI/InteractionPrompt"
 @onready var _incense_memory_trigger: Interactable = get_node_or_null(^"../Props/IncenseMemoryTrigger") as Interactable
 @onready var _lantern_one_art: Sprite2D = get_node_or_null(^"../Lanterns/LanternOne/Art") as Sprite2D
 @onready var _lantern_two_art: Sprite2D = get_node_or_null(^"../Lanterns/LanternTwo/Art") as Sprite2D
+## 第二次循环的红色人头灯笼 + 红光（PSD「灯笼」「灯笼光（移动」）：挂在灯笼长图下面，
+## 跟着灯笼漂、跟着右挪。解灯谜前后都收着，香炉回忆结束（settled）才换上。
+@onready var _settled_lantern_parts: Array[CanvasItem] = [
+	get_node_or_null(^"../Lanterns/LanternOne/Art/HeadLanterns") as CanvasItem,
+	get_node_or_null(^"../Lanterns/LanternOne/Art/RedGlows") as CanvasItem,
+	get_node_or_null(^"../Lanterns/LanternTwo/Art/HeadLanterns") as CanvasItem,
+	get_node_or_null(^"../Lanterns/LanternTwo/Art/RedGlows") as CanvasItem,
+]
 @onready var _screen_fade: ScreenFade = get_node_or_null(screen_fade_path) as ScreenFade
 @onready var _white_fade: ScreenFade = get_node_or_null(white_fade_path) as ScreenFade
 @onready var _camera: FollowCamera2D = get_node_or_null(camera_path) as FollowCamera2D
@@ -110,15 +164,36 @@ signal wall_attempt_completed ## 回程墙下演完、即将切到游廊（测�
 @onready var _watch_lantern: Node2D = get_node_or_null(^"../Props/WestWall/WatchLantern") as Node2D
 @onready var _box_ui: Node = get_node_or_null(^"../BoxAssembly")
 @onready var _wall_memory: Cutscene = get_node_or_null(^"../Cutscenes/WallMemory") as Cutscene
+## 被家丁发现：闪烁 → 花窗挤满家丁 → 摔下箱子 → 黑幕。
+@onready var _servant_crowd: Cutscene = get_node_or_null(^"../Cutscenes/ServantCrowd") as Cutscene
 
 var _lantern_one_original_texture: Texture2D = null
+## 背影（站上箱子时现建在 PlayerVisual 下，黑下来后删掉）。
+var _back_pose: Sprite2D = null
+var _back_pose_hid_sprite: bool = false
+var _guard_laugh: AudioStreamPlayer = null
 var _lantern_two_original_texture: Texture2D = null
 ## 回程墙下这一段正在演（闸门，防重复触发）。
 var _wall_attempt_running: bool = false
-var _guard_face: Node2D = null
+var _riddle_busy := false
+## 手里有火（借到了、回忆还没做完）。
+var _carrying := false
+## 照片拼齐了。
+var _photo_done := false
+## 字条已经从灯笼里垂下来（本次进关内，或读档时已解开过）。
+var _slips_out := false
+var _settled := false
+var _saw_gate_grass := false
+var _saw_ember := false
+var _missed_lamps := false
+var _wrong_way := false
+var _search_time := 0.0
+var _hint_step := 0
 
 
 func _connect_actors() -> void:
+	_riddle.setup($"../Background/Back".texture, $"../Background/Middle".texture)
+	_puzzle.riddle_solved.connect(_on_riddle_solved)
 	if _lantern_one_art != null:
 		_lantern_one_original_texture = _lantern_one_art.texture
 	if _lantern_two_art != null:
@@ -141,7 +216,6 @@ func _connect_actors() -> void:
 
 func _restore_story_state() -> void:
 	_apply_lantern_change()
-	_apply_incense_memory_availability()
 	_apply_wall_box()
 	_apply_right_gate()
 
@@ -161,37 +235,150 @@ func _on_investigation_02(_player: Node) -> void:
 	_show_liniang_dialogue(INVESTIGATION_02_TEXT)
 
 
-func _on_investigation_03(_player: Node) -> void:
-	_show_liniang_dialogue(INVESTIGATION_03_TEXT)
-
-
-func _on_lantern_change_triggered(player: Node) -> void:
-	if StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED):
+func _on_investigation_03(_actor: Node) -> void:
+	if _riddle_busy:
 		return
-	_lock_player(player)
-	if _screen_fade != null:
-		await _screen_fade.fade_out()
-	StoryFlagManager.set_flag(FLAG_LANTERNS_CHANGED)
+	if _carrying:
+		_show_liniang_dialogue(TOMB_CARRYING_TEXT)
+		return
+	_riddle_busy = true
+	if not _investigation_03.is_revisit() or _settled:
+		await _say_and_wait(INVESTIGATION_03_THOUGHTS, SPEAKER_LINIANG)
+		await _say_and_wait(INVESTIGATION_03_INSCRIPTION, "")
+		await _say_and_wait(INVESTIGATION_03_AFTER_THOUGHT, SPEAKER_LINIANG)
+	if not _settled and await _dialogue.ask(BORROW_QUESTION, BORROW_OPTIONS) == 0:
+		await _borrow_fire()
+	_riddle_busy = false
+
+
+func _borrow_fire() -> void:
+	_lock_player_with_source(_player, BORROW_FIRE_LOCK)
+	_prompt.modulate.a = 0.0
+	await _candle.borrow_fire(_investigation_03.global_position + Vector2(-60, -107))
+	StoryFlagManager.set_flag(FLAG_FIRE_BORROWED)
 	_apply_lantern_change()
-	_apply_incense_memory_availability()
-	if _screen_fade != null:
-		await _screen_fade.fade_in()
-	_unlock_player(player)
-	if _courtyard != null:
-		_courtyard.autosave()
+	_courtyard.autosave()
+	_unlock_player_with_source(_player, BORROW_FIRE_LOCK)
+	_prompt.modulate.a = 1.0
 
 
-func _on_incense_memory_triggered(player: Node) -> void:
-	if not StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED) \
-			or StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED):
+func _on_lantern_change_triggered(_actor: Node) -> void:
+	if _riddle_busy or StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED):
 		return
-	_lock_player_with_source(player, INCENSE_MEMORY_LOCK)
-	if _white_fade != null:
-		await _white_fade.fade_out()
-	if _courtyard == null or not _courtyard.go_to_temporary_scene(INCENSE_MEMORY_SCENE):
-		if _white_fade != null:
-			await _white_fade.fade_in()
-		_unlock_player_with_source(player, INCENSE_MEMORY_LOCK)
+	_begin_riddle(LANTERN_CHANGE_LOCK)
+	var was_done := _photo_done
+	var first_look := not _slips_out
+	if first_look:
+		_slips_out = true
+		_show_lanterns(true, false)
+		await _candle.unfold()
+	_puzzle.open(_solved_riddles())
+	await _puzzle.closed
+	if first_look:
+		await _candle.settle_slips()
+	if _photo_done and not was_done:
+		_dialogue.show_subtitle("照片上这只香炉……方才在那道帘子底下见过。", 4.0)
+	await _end_riddle(LANTERN_CHANGE_LOCK)
+
+
+## 解开一则就存一次；碎片还没点收也不会丢。
+func _on_riddle_solved(index: int) -> void:
+	StoryFlagManager.set_flag(RIDDLE_FLAGS[index])
+	if not false in _solved_riddles():
+		StoryFlagManager.set_flag(FLAG_LANTERNS_CHANGED)
+	_apply_lantern_change()
+	_courtyard.autosave()
+
+
+func _solved_riddles() -> Array[bool]:
+	var solved: Array[bool] = []
+	for flag: StringName in RIDDLE_FLAGS:
+		solved.append(StoryFlagManager.has_flag(flag) or StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED))
+	return solved
+
+
+func _begin_riddle(source: StringName) -> void:
+	_riddle_busy = true
+	_dialogue.clear_subtitle()
+	_lock_player_with_source(_player, source)
+	_prompt.modulate.a = 0.0
+
+
+func _end_riddle(source: StringName) -> void:
+	_riddle.close()
+	# 等检测器在锁内吃到收笺的按键沿，避免原地又调查一次。
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_unlock_player_with_source(_player, source)
+	_prompt.modulate.a = 1.0
+	_riddle_busy = false
+
+
+func _on_incense_memory_triggered(_actor: Node) -> void:
+	if _riddle_busy or StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED):
+		return
+	if not _carrying:
+		_show_liniang_dialogue(BURNER_NO_FIRE_TEXT)
+		return
+	if not _photo_done:
+		_show_liniang_dialogue(BURNER_NO_PHOTO_TEXT)
+		return
+	_begin_riddle(INCENSE_MEMORY_LOCK)
+	_riddle.open_vessels()
+	while true:
+		var choice := await _riddle.choose()
+		match choice:
+			-1:
+				await _end_riddle(INCENSE_MEMORY_LOCK)
+				return
+			RiddleView.Vessel.BURNER:
+				break
+			RiddleView.Vessel.POT:
+				_dialogue.show_subtitle("照片上的不是这只罐子。", 2.6)
+			RiddleView.Vessel.VASES:
+				_dialogue.show_subtitle("照片上的不是花瓶。", 2.6)
+	_dialogue.clear_subtitle()
+	var origin := _candle.get_canvas_transform() * _candle.wick_position(0)
+	await _riddle.ignite(_riddle.get_global_transform_with_canvas().affine_inverse() * origin)
+	await _white_fade.fade_out(0.9)
+	if not _courtyard.go_to_temporary_scene(INCENSE_MEMORY_SCENE):
+		_riddle.close()
+		await _white_fade.fade_in()
+		await _end_riddle(INCENSE_MEMORY_LOCK)
+
+
+func _process(delta: float) -> void:
+	if _riddle_busy or _settled or _player == null or _player.call(&"is_input_locked"):
+		return
+	var x := _player.global_position.x
+	if (not _saw_gate_grass and x >= GATE_GRASS_FROM_X and x < GATE_GRASS_TO_X
+			and not _dialogue.is_showing()):
+		_saw_gate_grass = true
+		_dialogue.show_subtitle(GATE_GRASS_TEXT, GATE_GRASS_SECONDS)
+	if not _saw_ember and not _carrying and x >= 4040.0 and x < 4460.0:
+		_saw_ember = true
+		_candle.foreshadow()
+	if not _photo_done:
+		if not _missed_lamps and x > 7330.0:
+			_missed_lamps = true
+			_dialogue.show_subtitle("那几盏灯笼……嘴里似乎还衔着什么。", 3.6)
+		return
+	if _carrying and not _wrong_way and x > 7330.0:
+		_wrong_way = true
+		_candle.flutter()
+		_dialogue.clear_subtitle()
+		_dialogue.show_subtitle("风没动……这点火倒直往回跑。", 3.6)
+	if _dialogue.is_showing():
+		return
+	# 照片齐了还在转悠：先提醒去墓前借火，有了火再提醒香炉在哪。
+	_search_time += delta
+	if not _carrying:
+		if _hint_step == 0 and _search_time >= 25.0:
+			_hint_step = 1
+			_dialogue.show_subtitle("要点香炉，得先有火……方才那座墓前，好像燃着蜡烛。", 4.0)
+	elif _hint_step < 2 and _search_time >= 48.0:
+		_hint_step = 2
+		_dialogue.show_subtitle("照片上那只香炉，就在方才那道帘子底下……", 4.0)
 
 
 func _finish_incense_memory_return() -> void:
@@ -219,30 +406,35 @@ func _place_player_at_return_point() -> void:
 		_player.call("set_spawn_point", _player.global_position)
 
 
-## 幂等摆终态：现场演出和读档恢复共用；这里不播放黑屏。
-##
-## 灯笼区一共三态，全部由 Flag 决定，不留参数——省得调用方各自判断：
-##   · 未调查        原版美术，只开「调查灯笼」；
-##   · 已变          换版美术，开三个线索调查点；
-##   · 香炉回忆结束  美术变回原版，灯笼区所有调查点一律关掉。
+## 灯谜、照片、持烛三样的终态，幂等，现场和读档共用；回忆结束优先。
 func _apply_lantern_change() -> void:
-	var changed := StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED)
-	# 回忆做完，灯笼区这条线就结束了：美术复原、调查点收摊。
-	var settled := StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED)
-	var show_changed_art := changed and not settled
+	_settled = StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED)
+	_photo_done = StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED)
+	_carrying = StoryFlagManager.has_flag(FLAG_FIRE_BORROWED) and not _settled
+	_slips_out = _slips_out or true in _solved_riddles()
+	_show_lanterns(_slips_out and not _settled, _settled)
+	_set_interactable_active(_lantern_change_trigger, not _settled)
+	_set_interactable_active(_incense_memory_trigger, not _settled)
+	_incense_memory_trigger.set_content_revision(1 if _carrying and _photo_done else 0)
+	_candle.apply_candle(_carrying)
+
+
+func _show_lanterns(show_changed_art: bool, settled: bool) -> void:
+	# 回忆结束后原版长图整张撤掉（贴图置空；Backdrop 只在进树时算 scale，不受影响），
+	# 由子节点里的人头灯笼和红光顶上。
 	if _lantern_one_art != null:
-		_lantern_one_art.texture = lantern_one_changed_texture if show_changed_art else _lantern_one_original_texture
+		_lantern_one_art.texture = null if settled else (
+				lantern_one_changed_texture if show_changed_art else _lantern_one_original_texture)
 	if _lantern_two_art != null:
-		_lantern_two_art.texture = lantern_two_changed_texture if show_changed_art else _lantern_two_original_texture
+		_lantern_two_art.texture = null if settled else (
+				lantern_two_changed_texture if show_changed_art else _lantern_two_original_texture)
+	for part: CanvasItem in _settled_lantern_parts:
+		if part != null:
+			part.visible = settled
 	var shift := LANTERN_SETTLED_SHIFT_X if settled else 0.0
 	for art: Sprite2D in [_lantern_one_art, _lantern_two_art]:
 		if art != null:
 			art.position.x = shift
-	var clues_active := changed and not settled
-	_set_interactable_active(_lantern_change_trigger, not changed and not settled)
-	_set_interactable_active(_lantern_clue_01, clues_active)
-	_set_interactable_active(_lantern_clue_02, clues_active)
-	_set_interactable_active(_lantern_clue_03, clues_active)
 
 
 ## 右侧闸门：香炉记忆做完、回程墙下那一段也过了之前，画面右缘停在
@@ -262,13 +454,6 @@ func _apply_right_gate() -> void:
 			collision.set_deferred(&"disabled", not gated)
 
 
-func _apply_incense_memory_availability() -> void:
-	var available: bool = (
-		StoryFlagManager.has_flag(FLAG_LANTERNS_CHANGED)
-		and not StoryFlagManager.has_flag(FLAG_INCENSE_MEMORY_FINISHED))
-	_set_interactable_active(_incense_memory_trigger, available)
-
-
 func _set_interactable_active(interactable: Interactable, active: bool) -> void:
 	if interactable == null:
 		return
@@ -278,14 +463,6 @@ func _set_interactable_active(interactable: Interactable, active: bool) -> void:
 	var collision := interactable.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
 	if collision != null:
 		collision.set_deferred(&"disabled", not active)
-
-
-func _lock_player(player: Node) -> void:
-	_lock_player_with_source(player, LANTERN_CHANGE_LOCK)
-
-
-func _unlock_player(player: Node) -> void:
-	_unlock_player_with_source(player, LANTERN_CHANGE_LOCK)
 
 
 func _lock_player_with_source(player: Node, source: StringName) -> void:
@@ -303,7 +480,7 @@ func _show_liniang_dialogue(text: String) -> void:
 		_dialogue.call("show_text", text, null, SPEAKER_LINIANG)
 
 
-# --- 回程墙下：拼箱 → 记忆 → 撑不上去 → 家丁的脸 → 昏倒进游廊 ----------------------
+# --- 回程墙下：拼箱 → 记忆 → 撑不上去 → 被家丁发现 → 黑幕进游廊 -------------------
 
 ## 墙下那只箱子：没拼 → 一句念头 + 拼箱界面；拼好了 → 站上去。
 func _on_box_used(_player: Node) -> void:
@@ -330,7 +507,9 @@ func _on_box_assembled() -> void:
 func _run_wall_attempt() -> void:
 	_wall_attempt_running = true
 	_lock_player_with_source(_player, WALL_LOCK)
+	_prompt.modulate.a = 0.0  # 人站在箱子的交互区里：整段演出别让提示眼睛挂在她身上
 	_stand_on_box()
+	_set_back_pose(true)
 	if not StoryFlagManager.has_flag(FLAG_WALL_MEMORY_SEEN):
 		StoryFlagManager.set_flag(FLAG_WALL_MEMORY_SEEN, true, false)
 		if _wall_memory != null:
@@ -339,9 +518,7 @@ func _run_wall_attempt() -> void:
 		await _say_and_wait(MEMORY_AFTER_THOUGHT, SPEAKER_LINIANG)
 	await _try_climb()
 	await _say_and_wait(CLIMB_FAIL_THOUGHT, SPEAKER_LINIANG)
-	await _show_guard_face()
-	await _say_and_wait(GUARD_FACE_LINE, SPEAKER_GUARD)
-	await get_tree().create_timer(FAINT_PAUSE).timeout
+	await _play_servant_crowd()
 	await _faint_into_nightmare()
 
 
@@ -362,58 +539,70 @@ func _try_climb() -> void:
 	await tween.finished
 
 
-## 家丁的脸从墙头上方浮上来（占位：灰白的脸 + 两个黑眼窝 + 一道嘴）。
-func _show_guard_face() -> void:
-	var wall := get_node_or_null(^"../Props/WestWall") as Node2D
-	if wall == null:
-		guard_face_shown.emit()
+## 被家丁发现的过场：闪烁 → 花窗挤满家丁 →（台词）→ 丽娘摔下箱子 → 黑幕。演完停在全黑。
+## 台词由这里放：过场挤满后发 `crowd_filled` 停住等，说完调 `release()` 接着摔。
+func _play_servant_crowd() -> void:
+	if _servant_crowd == null:
+		push_warning("courtyard_03: 没有 Cutscenes/ServantCrowd，跳过被家丁发现的过场。")
+		servant_crowd_filled.emit()
+		await _say_guard_line()
 		return
-	if _guard_face == null:
-		_guard_face = _build_guard_face()
-		wall.add_child(_guard_face)
-	_guard_face.position = GUARD_FACE_POS + Vector2(0.0, GUARD_FACE_RISE)
-	_guard_face.modulate.a = 0.0
-	_guard_face.visible = true
-	var tween := create_tween()
-	tween.tween_property(_guard_face, "position", GUARD_FACE_POS, GUARD_FACE_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(_guard_face, "modulate:a", 1.0, GUARD_FACE_SECONDS * 0.7)
-	await tween.finished
-	guard_face_shown.emit()
+	var has_line := not GUARD_FACE_LINE.is_empty()
+	_servant_crowd.set(&"wait_for_release", has_line)
+	_servant_crowd.play()
+	await Signal(_servant_crowd, &"crowd_filled")
+	servant_crowd_filled.emit()
+	if has_line:
+		await _say_guard_line()
+		_servant_crowd.call(&"release")
+	if _servant_crowd.is_playing():
+		await _servant_crowd.finished
 
 
-func _build_guard_face() -> Node2D:
-	var face := Node2D.new()
-	face.name = "GuardFace"
-	face.z_index = 3
-	var head := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in 24:
-		var a := TAU * float(i) / 24.0
-		pts.append(Vector2(cos(a) * 30.0, sin(a) * 38.0))
-	head.polygon = pts
-	head.color = Color(0.74, 0.74, 0.70)
-	face.add_child(head)
-	for x: float in [-11.0, 11.0]:
-		var eye := Polygon2D.new()
-		eye.polygon = PackedVector2Array([Vector2(-6, -4), Vector2(6, -4), Vector2(5, 5), Vector2(-5, 5)])
-		eye.position = Vector2(x, -6.0)
-		eye.color = Color(0.03, 0.03, 0.05)
-		face.add_child(eye)
-	var mouth := Polygon2D.new()
-	mouth.polygon = PackedVector2Array([Vector2(-9, 0), Vector2(9, 0), Vector2(7, 3), Vector2(-7, 3)])
-	mouth.position = Vector2(0.0, 18.0)
-	mouth.color = Color(0.1, 0.06, 0.06)
-	face.add_child(mouth)
-	return face
+## 诡异版对话框：Boss 样式的黑团涌出，字一个个打颤，黑团按心跳节奏起伏、越说越躁（照搬游廊花窗家丁
+## 第三句的动法），同时放冷笑。翻页关框后黑团强度复原。
+func _say_guard_line() -> void:
+	if _dialogue == null or GUARD_FACE_LINE.is_empty():
+		return
+	_dialogue.show_text(GUARD_FACE_LINE, null, SPEAKER_GUARD)
+	_dialogue.tremble_current_line(GUARD_LINE_TREMBLE, GUARD_LINE_TREMBLE_RATE)
+	_play_guard_laugh()
+	_animate_guard_line()
+	await _dialogue.closed
+	_dialogue.set_boss_agitation(1.0)
 
 
-## 丽娘昏倒：慢慢黑屏 → 写完成 Flag → 切到游廊（母亲的噩梦）。没有失败分支。
+## 黑团起伏：底子 1.17，0.76–1.38 秒间再涨 0.4（像墨往外渗），叠一个约 1.06 秒一跳的心跳。
+func _animate_guard_line() -> void:
+	var start := Time.get_ticks_msec()
+	while is_inside_tree() and _dialogue.is_showing() and _dialogue.get_current_text() == GUARD_FACE_LINE:
+		var t := (Time.get_ticks_msec() - start) * 0.001
+		var pulse := pow(0.5 + 0.5 * sin(t * TAU / 1.06), 3.0)
+		_dialogue.set_boss_agitation(1.17 + 0.40 * smoothstep(0.76, 1.38, t) + 0.34 * pulse)
+		await get_tree().process_frame
+
+
+func _play_guard_laugh() -> void:
+	if guard_laugh_sound == null:
+		return
+	if _guard_laugh == null:
+		_guard_laugh = AudioStreamPlayer.new()
+		_guard_laugh.name = "GuardLaugh"
+		add_child(_guard_laugh)
+	_guard_laugh.stream = guard_laugh_sound
+	_guard_laugh.volume_db = guard_laugh_volume_db
+	_guard_laugh.play()
+
+
+## 黑着写完成 Flag → 切到游廊（母亲的噩梦）。没有失败分支。
+## 过场已经停在全黑就不再淡；没有过场时自己慢慢黑下去。
 func _faint_into_nightmare() -> void:
-	if _screen_fade != null:
+	if _screen_fade != null and not _screen_fade.is_opaque():
 		await _screen_fade.fade_out(FAINT_FADE_SECONDS)
+	_set_back_pose(false)
 	StoryFlagManager.set_flag(FLAG_WALL_ATTEMPT_FINISHED)
 	_wall_attempt_running = false
+	_prompt.modulate.a = 1.0
 	wall_attempt_completed.emit()
 	if _courtyard != null:
 		_courtyard.go_to_next_level(NIGHTMARE_SCENE)
@@ -429,6 +618,42 @@ func _stand_on_box() -> void:
 		_player.global_position = Vector2(_box_body.global_position.x, BOX_TOP_Y)
 
 
+## 换成 / 换回背影：背影挂在玩家 Sprite 旁边（同一个 PlayerVisual 下、同样的缩放偏移），藏起 Sprite。
+func _set_back_pose(shown: bool) -> void:
+	var sprite := _player.get_node_or_null(^"PlayerVisual/Sprite") as AnimatedSprite2D \
+		if _player != null else null
+	if not shown:
+		if _back_pose != null:
+			_back_pose.queue_free()
+			_back_pose = null
+		if _back_pose_hid_sprite and sprite != null:
+			sprite.visible = true
+		_back_pose_hid_sprite = false
+		return
+	if _back_pose != null or back_pose_texture == null or sprite == null:
+		return
+	_back_pose = Sprite2D.new()
+	_back_pose.name = "BackPose"
+	_back_pose.texture = back_pose_texture
+	_back_pose.centered = sprite.centered
+	_back_pose.offset = sprite.offset
+	_back_pose.position = sprite.position
+	_back_pose.scale = Vector2(absf(sprite.scale.x), absf(sprite.scale.y))
+	_back_pose.material = sprite.material
+	_back_pose.modulate = sprite.modulate
+	_back_pose.self_modulate = sprite.self_modulate
+	var visual := sprite.get_parent()
+	visual.add_child(_back_pose)
+	visual.move_child(_back_pose, sprite.get_index() + 1)
+	_back_pose_hid_sprite = sprite.visible
+	sprite.visible = false
+
+
+## 现在是不是背影（测试 / 调试用）。
+func is_back_pose_shown() -> bool:
+	return _back_pose != null and _back_pose.visible
+
+
 ## 墙下箱子的终态：能不能交互、拼好没有。箱子拼好后一直完好。幂等，读档恢复共用。
 ## 旧版（躲灯）留在场景里的 BoxCollapsed / HideSpot / WatchLantern 一律收起不用。
 func _apply_wall_box() -> void:
@@ -442,6 +667,7 @@ func _apply_wall_box() -> void:
 		_box_body.collision_layer = 0
 	if _box_skeleton_visual != null:
 		_box_skeleton_visual.visible = not assembled
+		_box_skeleton_visual.self_modulate = Color.WHITE if memory_done else BOX_DORMANT_TINT
 	if _box_assembled_visual != null:
 		_box_assembled_visual.visible = assembled
 		_box_assembled_visual.rotation = 0.0
@@ -452,8 +678,6 @@ func _apply_wall_box() -> void:
 	if _hide_spot != null:
 		_hide_spot.visible = false
 		_hide_spot.set_deferred(&"monitoring", false)
-	if _guard_face != null:
-		_guard_face.visible = false
 
 
 func _say_and_wait(text: String, speaker: String) -> void:

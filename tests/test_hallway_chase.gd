@@ -962,6 +962,8 @@ func _check_lotus_movement() -> void:
 				_place_at(Vector2(x, _top_y(top, mid) - 35.0))
 				await _wait_frames(4)
 				var landed := await _until(_body.is_on_floor, 35)
+				if landed and distance == 0.0 and direction > 0.0:
+					await _check_post_sink(i, top, x)
 				if landed and distance == 0.0:
 					Input.action_press(&"jump")
 					await _wait_frames(3)
@@ -976,6 +978,33 @@ func _check_lotus_movement() -> void:
 				_check(landed and travel > 35.0 and _body.is_on_floor(),
 					"莲花桩%d，距中心%.0f，向%s起步移动%.1fpx" % [
 						i + 1, distance, "右" if direction > 0.0 else "左", travel])
+
+
+## 踩上莲花桩：连人带桩沉一下再浮回原高，不触发落水；下沉途中起跳不变矮。
+func _check_post_sink(index: int, top: PackedVector2Array, x: float) -> void:
+	var rest_y := _top_y(top, x)
+	var deepest := 0.0
+	var stayed := true
+	for frame in 72:
+		await get_tree().physics_frame
+		deepest = maxf(deepest, _body.global_position.y - rest_y)
+		stayed = stayed and _body.is_on_floor()
+	var settled_offset := absf(_body.global_position.y - rest_y)
+	_check(stayed and deepest > 8.0 and deepest < 20.0 and settled_offset < 4.0
+		and not _level._is_resetting,
+		"莲花桩%d 踩下沉 %.1fpx 后浮回（余差 %.1fpx），人一直站稳" % [
+			index + 1, deepest, settled_offset])
+	_place_at(Vector2(x, rest_y - 35.0))
+	await _wait_frames(4)
+	await _until(_body.is_on_floor, 35)
+	await _wait_frames(3)
+	Input.action_press(&"jump")
+	await _until(func() -> bool: return not _body.is_on_floor(), 5)
+	var takeoff_speed: float = _body.velocity.y
+	Input.action_release(&"jump")
+	_check(takeoff_speed <= _body.jump_velocity + 1.0,
+		"莲花桩%d 下沉途中起跳速度不打折（%.0f）" % [index + 1, takeoff_speed])
+	await _until(_body.is_on_floor, 60)
 
 
 func _run_ground_section(start_x: float, end_x: float) -> bool:
@@ -1017,6 +1046,19 @@ func _labels_not_in_game_font(root: Node) -> Array[String]:
 		if base == null or base.resource_path != GAME_FONT_PATH:
 			odd.append("%s(%s)" % [root.get_path_to(node), base.resource_path if base != null else "null"])
 	return odd
+
+
+## 母亲影子的挣扎循环在 [t0, t1] 秒里往前走了多少格（跨过循环接缝照算）。
+func _struggle_advance(shadow, t0: float, t1: float) -> float:
+	var total := 0.0
+	var last: float = shadow._struggle_frame(t0)
+	var t := t0
+	while t < t1:
+		t = minf(t + 1.0 / 240.0, t1)
+		var now: float = shadow._struggle_frame(t)
+		total += fposmod(now - last, float(shadow.GRAB_FRAMES))
+		last = now
+	return total
 
 
 func _until(cond: Callable, max_frames: int = 600) -> bool:
@@ -1164,25 +1206,41 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 		"固定机位启用，家丁在终击前保持可见")
 	_check(not _level.get_node("DialogueBox").is_showing(), "击杀无字幕")
 	_check(not shadow._detached and shadow._stand_in == actor
-		and shadow._bound_frame == actor.sprite_frames.get_frame_texture(actor.animation, actor.frame),
-		"伸手前墙影与丽娘替身使用同一帧")
-	_check(shadow._look.get_shader_parameter(&"use_rig") == true
-		and shadow._rig_view.render_target_update_mode == SubViewport.UPDATE_ALWAYS
-		and is_zero_approx(shadow._torso.rotation) and is_zero_approx(shadow._near_arm.rotation),
-		"终击换成分件剪影，扣住前停在与替身重合的静止姿势")
+		and shadow._look.get_shader_parameter(&"silhouette") == shadow.GRAB_SHEET
+		and is_zero_approx(shadow._grab_frame)
+		and shadow._look.get_shader_parameter(&"frame_start") == Vector2.ZERO,
+		"终击换成 PSD 关键帧图集，扣住前停在第 1 张")
 	var hem: Vector4 = shadow._look.get_shader_parameter(&"hem")
 	var hem_contact: Vector2 = shadow.to_global(Vector2(0.0, hem.y))
 	_check(absf(hem_contact.y - _level.get_floor_y_at(hem_contact.x) - shadow.GROUND_OVERLAP) < 1.0,
 		"墙影裙摆延伸到投影落点的地面")
 	var grip := await _until(func() -> bool: return shadow._detached, 100)
 	_check(grip and actor.visible, "家丁扣腰后影子脱离跟随，丽娘仍在原处")
-	var reaching := await _until(func() -> bool: return shadow._near_arm.rotation > 1.8, 120)
-	_check(reaching and shadow._torso.rotation < 0.0, "被拽住后影子后仰，手臂反拧向丽娘伸去")
+	var tweening := await _until(func() -> bool:
+		return shadow._grab_frame > 0.0 and shadow._grab_frame < float(shadow.GRAB_STEPS), 60)
+	_check(tweening, "扣住后影子从 PSD 第 1 张往第 2 张补间")
+	var last_key := float((shadow.GRAB_KEY_COUNT - 1) * shadow.GRAB_STEPS)
+	var reached_last := await _until(func() -> bool: return shadow._grab_frame >= last_key, 120)
+	var looped := false
+	if reached_last:
+		looped = await _until(func() -> bool: return shadow._grab_frame < float(shadow.GRAB_STEPS), 120)
+	_check(looped, "反复挣扎：播到 PSD 第 4 张后接回第 1 张再来")
+	var scene_end: float = _level.KILL_REACH_SECONDS + _level.KILL_DISSOLVE_SECONDS
+	var early := _struggle_advance(shadow, shadow.GRIP_SECONDS, shadow.GRIP_SECONDS + 0.6)
+	var late := _struggle_advance(shadow, scene_end - 0.6, scene_end)
+	_check(late > early * 1.8,
+		"前两圈慢、后面越挣越快（扣住后 0.6 秒走 %.0f 格，散完前 0.6 秒走 %.0f 格）" % [early, late])
+	var hand_gap: float = boss.get_plaque_grip().distance_to(shadow.waist())
+	_check(hand_gap < 8.0, "家丁的手扣在 PSD 参考层画的腰上，不再拖走影子（差 %.1fpx）" % hand_gap)
 	var dissolving := await _until(func() -> bool:
 		return float(shadow._look.get_shader_parameter(&"dissolve")) > 0.25, 180)
 	_check(dissolving and boss._ink_material != null and is_equal_approx(
 		float(shadow._look.get_shader_parameter(&"dissolve")),
 		float(boss._ink_material.get_shader_parameter(&"dissolve"))), "家丁和影子用同一进度散去")
+	var frame_at_dissolve: float = shadow._grab_frame
+	var still_struggling := await _until(func() -> bool:
+		return absf(shadow._grab_frame - frame_at_dissolve) > 1.0, 30)
+	_check(still_struggling, "散墨时影子还在挣扎")
 	var done := await _until(func() -> bool: return not _level.is_ghost_hurt_scene_active(), 300)
 	_check(done and not get_tree().paused and _body.visible and _level.get_node("UI").visible
 		and is_equal_approx(bars.gameplay_height, 648.0)

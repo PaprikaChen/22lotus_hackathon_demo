@@ -9,6 +9,9 @@ extends StaticBody2D
 ## 发 `backtrack_attempted(count)`。提示文字、"幕后的手"之类的后果全部由
 ## 关卡决定，本节点只负责挡和报。
 ##
+## `walk_back_seconds` > 0 时，第一次先放玩家真的往回走这么久，再发信号、立起墙，
+## 让玩家明白是"往回走"引发了后果；之后恢复成一步都退不了。
+##
 ## 碰撞形状：用子节点 CollisionShape2D（RectangleShape2D，建议很高）；
 ## 墙的右侧面对齐玩家走到过的最右位置的身后。
 
@@ -18,12 +21,15 @@ signal backtrack_attempted(count: int)
 @export var armed: bool = false: set = set_armed
 ## 墙右侧面与玩家碰撞体左缘之间留的缝。
 @export var gap: float = 2.0
+## 第一次可以往左走多久（秒）才触发；松手不清零，转而向右走才清零。0 = 一按就触发。
+@export_range(0.0, 5.0, 0.1) var walk_back_seconds: float = 0.0
 
 var _player: Player = null
 var _shape: CollisionShape2D = null
 var _max_x: float = -INF
 var _left_was_pressed: bool = false
 var _attempts: int = 0
+var _walked_back: float = 0.0
 
 
 func _ready() -> void:
@@ -48,6 +54,7 @@ func set_armed(value: bool) -> void:
 func reset_progress() -> void:
 	_max_x = _player.global_position.x if _player != null else -INF
 	_left_was_pressed = Input.is_action_pressed(&"move_left")
+	_walked_back = 0.0
 	_follow()
 
 
@@ -55,8 +62,30 @@ func get_attempt_count() -> int:
 	return _attempts
 
 
-func _physics_process(_delta: float) -> void:
+## 第一次往回走还没触发：墙先不挡。
+func _is_walk_back_open() -> bool:
+	return walk_back_seconds > 0.0 and _attempts == 0
+
+
+func _update_walk_back(delta: float) -> void:
+	if _player.is_input_locked():
+		return
+	if Input.is_action_pressed(&"move_right"):
+		_walked_back = 0.0
+	elif Input.is_action_pressed(&"move_left"):
+		_walked_back += delta
+		if _walked_back >= walk_back_seconds:
+			_attempts += 1
+			reset_progress()
+			_apply_armed()
+			backtrack_attempted.emit(_attempts)
+
+
+func _physics_process(delta: float) -> void:
 	if _player == null:
+		return
+	if armed and _is_walk_back_open():
+		_update_walk_back(delta)
 		return
 	_max_x = maxf(_max_x, _player.global_position.x)
 	_follow()
@@ -79,4 +108,4 @@ func _follow() -> void:
 
 func _apply_armed() -> void:
 	if _shape != null:
-		_shape.set_deferred(&"disabled", not armed)
+		_shape.set_deferred(&"disabled", not armed or _is_walk_back_open())

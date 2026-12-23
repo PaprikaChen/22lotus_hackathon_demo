@@ -122,7 +122,7 @@ func _shoot_hallway_ghost(level: Node, player: CharacterBody2D, index: int) -> v
 
 func _shoot_shadow_play() -> void:
 	var manifest: Dictionary = JSON.parse_string(
-			FileAccess.get_file_as_string(ShadowPlayCollageLevel.MANIFEST_PATH))
+			FileAccess.get_file_as_string(ShadowPlayConfig.MANIFEST_PATH))
 	for stage: int in range(1, 11):
 		var level: Node = (load(SHADOW_SCENE) as PackedScene).instantiate()
 		level.set(&"starting_stage", stage)
