@@ -69,6 +69,8 @@ const BURNER_NO_FIRE_TEXT := "香炉是冷的……\n说不定点燃它便可看
 const BURNER_NO_FIRE_NO_NOTE_TEXT := "香炉是冷的……\n但是该如何点燃它呢……？"
 const FLAG_C01_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
 const BURNER_NO_PHOTO_TEXT := "火是有了……\n可这里摆着好几盏香炉，该点哪一盏呢？"
+## 选错了香炉（三只里只有照片上那只点得燃）。
+const WRONG_BURNER_TEXT := "照片上的不是这只香炉。"
 ## 从回忆出来时落在帘边的香炉旁，继续往右走向灯谜墙。
 const RETURN_POSITION_X := 4500.0
 ## 香炉记忆做完之前，画面右缘和玩家都停在这里：右边的院子先不给看。
@@ -361,10 +363,8 @@ func _on_incense_memory_triggered(_actor: Node) -> void:
 				return
 			RiddleView.Vessel.BURNER:
 				break
-			RiddleView.Vessel.POT:
-				_dialogue.show_subtitle("照片上的不是这只罐子。", 2.6)
-			RiddleView.Vessel.VASES:
-				_dialogue.show_subtitle("照片上的不是花瓶。", 2.6)
+			_:
+				_dialogue.show_subtitle(WRONG_BURNER_TEXT, 2.6)
 	_dialogue.clear_subtitle()
 	var origin := _candle.get_canvas_transform() * _candle.wick_position()
 	await _riddle.ignite(_riddle.get_global_transform_with_canvas().affine_inverse() * origin)

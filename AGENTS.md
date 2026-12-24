@@ -364,8 +364,10 @@
     素材由 `tools/split_lantern_riddle_psd.py` 从「灯谜界面.psd」导出；`photo_1..3.png` 是同一脚本拿关卡原画拼的占位照片，三张同画布，重画直接替换。
     · 借火：`InvestigationPoint03`（墓碑）说完问「借火 / 不借」，借到写 `courtyard_03.fire_borrowed`；该 Flag 有且回忆未完即持烛
     （`lantern_candle.gd` 换 `liniang_candle.tres`）。
-    · 香炉：`Props/IncenseMemoryTrigger` 没火提示点不燃；有火没照片不知道点哪件；都有才开三组器物近景（同一 tscn 的 `View`，
-    `lantern_riddle.gd`），选对香炉由 Director 渐白进回忆。香炉未燃、火星、横条烟分别填 `unlit_texture`、`ember_texture`、
+    · 香炉：`Props/IncenseMemoryTrigger` 没火提示点不燃；有火没照片不知道点哪件；都有才开三只香炉的近景（同一 tscn 的 `View`，
+    `lantern_riddle.gd`），选对香炉由 Director 渐白进回忆。2026-12-24 用户给「香炉.psd」，可选的从罐子 / 花瓶 / 香炉换成三只香炉：
+    左 `xianglu_2.png`、中 `xianglu.png`（照片上那只，唯一点得燃）、右 `xianglu_3.png`，由 `tools/split_courtyard_03_burners_psd.py` 导出，
+    关卡里是 `Background/IncenseBurner2` / `3`；PSD 里罐子和花瓶还在，留作布景、不能点。选错出 `WRONG_BURNER_TEXT`。香炉未燃、火星、横条烟分别填 `unlit_texture`、`ember_texture`、
     `smoke_sheet`，空时借 c01。回忆结束撤烛，灯笼右移。回归 `tests/test_courtyard_03_riddle.tscn`。
   - `courtyard_03` 的香炉会跳到子关卡（Director 常量 `INCENSE_MEMORY_SCENE`，
     2026-12-21 起指向 v2；旧版 `courtyard_03_incense_memory.tscn` 三个调查点依次开放 +

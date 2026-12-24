@@ -1,12 +1,13 @@
 extends Control
-## 帘边三组器物的近景：点选、送火、起烟。照片摆在右侧供对照。
+## 帘边三只香炉的近景：点选、送火、起烟。照片摆在右侧供对照，上面是中间那只。
 ## 灯谜本身在同一场景的 Puzzle（lantern_puzzle.gd）。
 ## 只发选择结果；输入锁、对白和进出回忆都归第三庭院 Director。
 
 signal vessel_chosen(index: int)
 
 enum Mode { OFF, CHOOSING, BUSY }
-enum Vessel { POT, VASES, BURNER }
+## 从左到右；名字跟着「香炉.psd」的图层（香炉2 / 香炉 / 香炉3），照片上的是 BURNER。
+enum Vessel { BURNER_2, BURNER, BURNER_3 }
 const DEFAULT_COLD := preload("res://assets/art/sprites/ambient/courtyard_01/censer_unlit.png")
 const DEFAULT_SPARK := preload("res://assets/art/sprites/ambient/courtyard_01/censer_lit.png")
 const DEFAULT_SMOKE := preload("res://assets/art/sprites/ambient/courtyard_01/censer_smoke.png")
@@ -16,8 +17,13 @@ const CROP := Rect2(6980, 543, 780, 436)
 const SCALE := 1.22
 const CORNER := Vector2(260, 148)
 const BOWL := Rect2(7439, 793, 146, 148)
-# 照画面由前往后命中。鼠标单独指向每只瓶子，键盘和剧情仍是三组。
-const VESSEL_BY_OUTLINE := [Vessel.POT, Vessel.BURNER, Vessel.VASES, Vessel.VASES]
+# 另外两只点不燃，只有冷的样子；位置和关卡里的 IncenseBurner2 / 3 一致。
+const BURNER_2_ART := preload("res://assets/art/sprites/interactables/courtyard_03/xianglu_2.png")
+const BURNER_3_ART := preload("res://assets/art/sprites/interactables/courtyard_03/xianglu_3.png")
+const BURNER_2_RECT := Rect2(7269, 794, 152, 159)
+const BURNER_3_RECT := Rect2(7522, 757, 142, 160)
+# 照画面由前往后命中。
+const VESSEL_BY_OUTLINE := [Vessel.BURNER, Vessel.BURNER_2, Vessel.BURNER_3]
 const VESSEL_HINT := "点击香炉送火　　　←  →  选择　　E  送火　　Esc  离开"
 
 @export_group("香炉素材 · 留空时暂借第一庭院")
@@ -29,11 +35,10 @@ const VESSEL_HINT := "点击香炉送火　　　←  →  选择　　E  送火
 @export var smoke_rect := Rect2(7404, 464, 179, 356)
 @export var ember_point := Vector2(7515, 811)
 
-@export_group("器物轮廓 · 以近景左上角为原点的原画像素")
-@export var pot_outline: PackedVector2Array
+@export_group("香炉轮廓 · 以近景左上角为原点的原画像素")
 @export var burner_outline: PackedVector2Array
-@export var front_vase_outline: PackedVector2Array
-@export var back_vase_outline: PackedVector2Array
+@export var burner_2_outline: PackedVector2Array
+@export var burner_3_outline: PackedVector2Array
 
 @onready var _photo := $Photo
 @onready var _hint: Label = $Hint
@@ -43,7 +48,6 @@ const VESSEL_HINT := "点击香炉送火　　　←  →  选择　　E  送火
 var _mode := Mode.OFF
 var _closeup := false
 var _selection := -1
-var _hovered_outline := -1
 var _outlines: Array[PackedVector2Array] = []
 var _backgrounds: Array[Texture2D] = []
 var _held := 0
@@ -54,7 +58,7 @@ var _pulse := 0.0
 
 
 func _ready() -> void:
-	for shape: PackedVector2Array in [pot_outline, burner_outline, front_vase_outline, back_vase_outline]:
+	for shape: PackedVector2Array in [burner_outline, burner_2_outline, burner_3_outline]:
 		_outlines.append(_make_outline(shape))
 	for i in 3:
 		_photo.show_piece(i, true)
@@ -145,11 +149,9 @@ func _make_outline(points: PackedVector2Array) -> PackedVector2Array:
 
 
 func _hover_at(local: Vector2) -> void:
-	_hovered_outline = -1
 	_selection = -1
 	for i in _outlines.size():
 		if Geometry2D.is_point_in_polygon(local, _outlines[i]):
-			_hovered_outline = i
 			_selection = VESSEL_BY_OUTLINE[i]
 			break
 
@@ -159,7 +161,7 @@ func _commit(index: int) -> void:
 	vessel_chosen.emit(index)
 
 
-# 始终采样按键，打开近景的 E 和持续按住的按键都不会选中器物。
+# 始终采样按键，打开近景的 E 和持续按住的按键都不会选中香炉。
 enum KeyEdge { CONFIRM = 1, PREV = 2, NEXT = 4, CANCEL = 8 }
 
 
@@ -182,8 +184,6 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if _mode != Mode.CHOOSING:
 		return
-	if pressed & (KeyEdge.PREV | KeyEdge.NEXT):
-		_hovered_outline = -1
 	if pressed & KeyEdge.PREV:
 		_selection = 2 if _selection < 0 else posmod(_selection - 1, 3)
 	elif pressed & KeyEdge.NEXT:
@@ -199,6 +199,12 @@ func _process(delta: float) -> void:
 
 func _local_rect(source: Rect2) -> Rect2:
 	return Rect2(CORNER + (source.position - CROP.position) * SCALE, source.size * SCALE)
+
+
+func _draw_vessel(vessel: Vessel, art: Texture2D, source: Rect2) -> void:
+	draw_texture_rect(art, _local_rect(source), false)
+	if _mode == Mode.CHOOSING and _selection == vessel:
+		_draw_vessel_glow(_outlines[VESSEL_BY_OUTLINE.find(vessel)])
 
 
 func _draw_vessel_glow(outline: PackedVector2Array) -> void:
@@ -222,18 +228,13 @@ func _draw() -> void:
 		var ratio := tex.get_height() / 1080.0
 		draw_texture_rect_region(tex, frame, Rect2(CROP.position * ratio, CROP.size * ratio))
 	draw_rect(frame.grow(5), Color("aa916a"), false, 1.5)
-	var bowl := _local_rect(BOWL)
 	var art := unlit_texture if unlit_texture else DEFAULT_COLD
 	if _lit:
 		art = ember_texture if ember_texture else DEFAULT_SPARK
-	draw_texture_rect(art, bowl, false)
-	if _mode == Mode.CHOOSING:
-		if _hovered_outline >= 0:
-			_draw_vessel_glow(_outlines[_hovered_outline])
-		elif _selection >= 0:
-			for i in _outlines.size():
-				if VESSEL_BY_OUTLINE[i] == _selection:
-					_draw_vessel_glow(_outlines[i])
+	# 由后往前画，亮边跟着自己那只：后面那只的亮边会被前面的挡住。
+	_draw_vessel(Vessel.BURNER_3, BURNER_3_ART, BURNER_3_RECT)
+	_draw_vessel(Vessel.BURNER_2, BURNER_2_ART, BURNER_2_RECT)
+	_draw_vessel(Vessel.BURNER, art, BOWL)
 	if _flight >= 0.0:
 		var point := _start.lerp(CORNER + (ember_point - CROP.position) * SCALE, _flight)
 		point.y -= 93.0 * sin(_flight * PI)

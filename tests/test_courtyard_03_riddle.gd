@@ -3,7 +3,7 @@ extends Node
 ##
 ## 覆盖：没火时香炉点不燃；三则灯谜配置合法；答错一次半红、两次全红 + 灯笼变红、错项划掉、
 ## 仍能答对；答对得碎片并逐则存 Flag；三块齐了照片居中；E / Esc 退回和离开；读档恢复；
-## 墓前不借 / 借火、借到换持烛造型；有火没照片时不给点；都齐了才开器物近景，选对香炉进回忆。
+## 墓前不借 / 借火、借到换持烛造型；有火没照片时不给点；都齐了才开三只香炉的近景，选错不点、选对进回忆。
 ##
 ## headless 自动跑并退出（退出码 = 失败数）。
 ## 截图（开窗跑）：Godot --path . res://tests/test_courtyard_03_riddle.tscn -- --out=C:/some/dir
@@ -22,6 +22,12 @@ const FLAGS: Array[StringName] = [
 	&"courtyard_03.inspected.investigation_point_03",
 	&"courtyard_03.inspected.old_vessels",
 ]
+
+## 香炉近景里的几处（原画像素，以近景左上角为原点）。
+const BURNER_2_AT := Vector2(365, 350)
+const BURNER_AT := Vector2(530, 345)
+const BURNER_3_AT := Vector2(625, 320)
+const JARS_AT := Vector2(215, 330)
 
 var _pass_count := 0
 var _fail_count := 0
@@ -219,11 +225,24 @@ func _test_burner() -> void:
 	await _use("IncenseMemoryTrigger", 4435.0)
 	var view: Control = _level.get_node("LanternRiddle/View")
 	await _wait(0.2)
-	_check(view.get_node("Window").visible and view.get_node("Photo").visible, "有火有照片：打开器物近景，照片在旁")
+	_check(view.get_node("Window").visible and view.get_node("Photo").visible, "有火有照片：打开香炉近景，照片在旁")
 	await _shot("14_vessels")
+	var caption: Node = _level.get_node("DialogueBox")
+	await _click_vessel(view, JARS_AT)
+	_check(view.get("_mode") == view.Mode.CHOOSING and not caption.is_showing(), "后面的罐子和花瓶只是布景，点了没反应")
+	for wrong: Array in [["左边", BURNER_2_AT], ["右边", BURNER_3_AT]]:
+		caption.clear_subtitle()
+		await _click_vessel(view, wrong[1])
+		_check(caption.get_current_text() == _level.get_node("StoryDirector").WRONG_BURNER_TEXT
+			and view.get("_mode") == view.Mode.CHOOSING and not view.get("_lit"),
+			"点%s那只香炉：说不是这只，不点燃，还能接着选" % wrong[0])
+		await _shot("14_wrong_%s" % ("left" if wrong[1] == BURNER_2_AT else "right"))
 	# 让本关当“当前场景”，换场时测试节点自己不被带走。
 	get_tree().current_scene = _level
-	view.call("_commit", 2)
+	await _click_vessel(view, BURNER_AT)
+	_check(view.get("_mode") == view.Mode.BUSY and view.get("_flight") >= 0.0, "点照片上那只：送火")
+	await _wait(1.6)
+	await _shot("15_lit")
 	var root := get_tree().root
 	var arrived := func() -> bool:
 		return root.get_children().any(func(n: Node) -> bool: return "incense_memory_v2" in n.scene_file_path)
@@ -309,6 +328,17 @@ func _click(target: Control) -> void:
 		event.global_position = at
 		get_viewport().push_input(event, true)
 		await get_tree().process_frame
+
+
+## `at` = 近景里的原画像素（以近景左上角为原点）。
+func _click_vessel(view: Control, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = view.get_global_transform_with_canvas() * (view.CORNER + at * view.SCALE)
+	event.global_position = event.position
+	get_viewport().push_input(event, true)
+	await _wait(0.1)
 
 
 func _press(action: StringName) -> void:

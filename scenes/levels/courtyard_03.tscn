@@ -1,4 +1,4 @@
-[gd_scene load_steps=72 format=3 uid="uid://bgypo4k2v8j21"]
+[gd_scene load_steps=74 format=3 uid="uid://bgypo4k2v8j21"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -25,6 +25,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/lantern_riddle.tscn" id="riddle_view"]
 [ext_resource type="Script" path="res://scripts/components/lantern_candle.gd" id="riddle_candle"]
 [ext_resource type="Texture2D" uid="uid://shbf4ujr6c6t" path="res://assets/art/sprites/interactables/courtyard_03/xianglu.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/xianglu_2.png" id="xianglu_2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/xianglu_3.png" id="xianglu_3"]
 [ext_resource type="Script" uid="uid://1euiicd8v6n4" path="res://scripts/components/level_exit.gd" id="27"]
 [ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
 [ext_resource type="AudioStream" uid="uid://bn5od5wy833a5" path="res://assets/audio/music/03courtyard_03.mp3" id="bgm_stream"]
@@ -143,6 +145,20 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("9")
 centered = false
 script = ExtResource("10")
+
+[node name="IncenseBurner3" type="Sprite2D" parent="Background"]
+z_index = -1
+position = Vector2(4513.2, 454.2)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("xianglu_3")
+centered = false
+
+[node name="IncenseBurner2" type="Sprite2D" parent="Background"]
+z_index = -1
+position = Vector2(4361.4, 476.4)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("xianglu_2")
+centered = false
 
 [node name="IncenseBurner" type="Sprite2D" parent="Background"]
 z_index = -1
