@@ -68,6 +68,35 @@ mouse_filter = 2
 texture = ExtResource("3")
 expand_mode = 1
 
+[node name="Press" type="Control" parent="Root/Frame/Cover"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 120.0
+offset_right = 594.0
+offset_bottom = 434.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Cover/Press"]
+layout_mode = 0
+offset_left = 281.1
+offset_top = 145.9
+offset_right = 318.9
+offset_bottom = 174.1
+mouse_filter = 2
+texture = ExtResource("7")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Cover/Press"]
+layout_mode = 0
+offset_left = 275.7
+offset_top = 140.4
+offset_right = 324.3
+offset_bottom = 189.6
+mouse_filter = 2
+visible = false
+texture = ExtResource("8")
+expand_mode = 1
+
 [node name="Details" type="Control" parent="Root/Frame"]
 layout_mode = 0
 offset_left = 0.0

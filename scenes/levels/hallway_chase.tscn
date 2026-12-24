@@ -1,4 +1,4 @@
-[gd_scene load_steps=120 format=3]
+[gd_scene load_steps=122 format=3]
 
 [ext_resource type="Script" path="res://scripts/narrative/hallway_window_cutscene.gd" id="hc_entrance"]
 [ext_resource type="Theme" path="res://resources/themes/game_font_theme.tres" id="hc_font_theme"]
@@ -95,6 +95,8 @@
 [ext_resource type="Texture2D" uid="uid://vuljkfj7g8am" path="res://assets/art/sprites/ambient/hallway_chase/text_07.png" id="hc_text_07"]
 [ext_resource type="Texture2D" uid="uid://bjsj44iiwupjh" path="res://assets/art/sprites/ambient/hallway_chase/text_08.png" id="hc_text_08"]
 [ext_resource type="Texture2D" uid="uid://nxnm51khmp07" path="res://assets/art/backgrounds/hallway_chase/darken_overlay.png" id="hc_darken_overlay"]
+[ext_resource type="Script" uid="uid://yjts2i54a6o" path="res://scripts/components/level_bgm.gd" id="bgm_script"]
+[ext_resource type="AudioStream" uid="uid://bh4roen0w4510" path="res://assets/audio/music/04courtyard_04.mp3" id="bgm_stream"]
 
 [sub_resource type="RectangleShape2D" id="LeftDoorShape_1"]
 size = Vector2(60, 400)
@@ -1018,6 +1020,12 @@ layout_mode = 2
 modulate = Color(1, 0.94, 0.7, 1)
 layout_mode = 2
 text = " "
+
+[node name="Bgm" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bgm_stream")
+script = ExtResource("bgm_script")
+fade_in_duration = 6.0
+autoplay_on_ready = false
 
 [editable path="Player"]
 [editable path="DialogueBox"]

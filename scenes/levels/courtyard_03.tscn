@@ -1,4 +1,4 @@
-[gd_scene load_steps=74 format=3 uid="uid://bgypo4k2v8j21"]
+[gd_scene load_steps=75 format=3 uid="uid://bgypo4k2v8j21"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -44,6 +44,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/laugh/servant_laugh.ogg" id="servant_laugh"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/jumpscare_mother/mother_willow.png" id="l2_mother_willow"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/jumpscare_mother/mother_tomb.png" id="l2_mother_tomb"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/scare/statue_flash_scrape.wav" id="mother_sting"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/statue_eyes/statue_front.png" id="l2_statue_front"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/statue_eyes/statue_eye.png" id="l2_statue_eye"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/red_ribbons/red_ribbons.png" id="l2_red_ribbons"]
@@ -257,6 +258,7 @@ positions = PackedVector2Array(6436, 585)
 hold_seconds = PackedFloat32Array(0)
 fade_out_seconds = 2.0
 seen_flag = &"courtyard_03.scare.mother_willow"
+sting = ExtResource("mother_sting")
 lock_player = true
 frame_bars_path = NodePath("../../../FrameBars")
 flash_count = 2
@@ -274,6 +276,7 @@ trigger_x = 4850.0
 positions = PackedVector2Array(8937, 443)
 seen_flag = &"courtyard_03.scare.mother_tomb"
 required_flag = &"courtyard_03.incense_memory_finished"
+sting = ExtResource("mother_sting")
 blackout_seconds = PackedFloat32Array(0.035, 0.07, 0.2, 0.37)
 blackout_gaps = PackedFloat32Array(0.1, 0.17, 0.4)
 appear_on_blackout = 3

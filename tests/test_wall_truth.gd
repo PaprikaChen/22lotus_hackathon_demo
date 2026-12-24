@@ -48,14 +48,19 @@ func _run() -> void:
 	var censer: Node = truth.get(&"_stage").get_node(^"Censer")
 	_check((censer.get(&"unlit_texture") as Texture2D).resource_path.ends_with("interior_01/room/censer.png")
 		and not censer.call(&"is_graded") and censer.call(&"is_smoking"), "灵堂里是和主屋同一只黑白香炉，冒着烟")
+	var coins: CanvasItem = truth.get(&"_stage").get_node(^"PaperCoins")
+	_check(coins.get_index() > censer.get_index() and coins.modulate == Color.WHITE, "纸钱飘在香炉前面，烛都亮着时是原来的颜色")
 	await _shot("mourning_line")
 	await _wait(0.5)
 	_check(not state.done and truth.get_lit_flame_count() == 6, "没 release 之前停在灵堂")
 	truth.release()
 	var flames: Array[int] = []
+	var darkest := 1.0
 	while not state.done and Time.get_ticks_msec() - start < 90000:
 		await get_tree().process_frame
 		var lit: int = truth.get_lit_flame_count()
+		if is_instance_valid(coins):
+			darkest = minf(darkest, coins.modulate.r)
 		if truth.is_showing_picture() and (flames.is_empty() or flames[-1] != lit):
 			flames.append(lit)
 			if lit in [3, 0]:
@@ -64,6 +69,7 @@ func _run() -> void:
 					_shot_later("mourning_ember", 2.6)
 	_check(state.done, "放完发 finished")
 	_check(flames == [5, 4, 3, 2, 1, 0], "一声木鱼灭一点烛光（%s）" % str(flames))
+	_check(darkest < 0.1, "烛火灭完，纸钱也跟着暗下去（%.2f）" % darkest)
 	var expected: Array[int] = [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 1]
 	expected.append_array(range(5, 24))
 	expected.append(25)

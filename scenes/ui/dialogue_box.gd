@@ -11,6 +11,7 @@ extends CanvasLayer
 ## narration keeps the compact subtitle layout.
 ## Runs while the tree is paused so future paused dialogue flows keep working.
 ## `advance_on_click`（默认关）让鼠标左键也能翻页，个别“点击继续”的演出临时打开。
+## 选项不受它管：选项文字总能用鼠标点，点中哪项就选哪项，点别处没反应。
 
 signal line_shown(line: String)
 signal closed
@@ -363,7 +364,7 @@ func _show_current_line() -> void:
 func _enter_choice_mode() -> void:
 	_choosing = true
 	_choice_index = 0
-	_continue_hint.text = "W/S 选择   空格 确定"
+	_continue_hint.text = "W/S 选择   点击 / 空格 确定"
 	# 先摘下再 queue_free：上一轮的选项 Label 要到帧末才真正删掉，还挂着的话
 	# _refresh_choice_labels() 会把它们也数进去，按下标取 _options 越界。
 	for child in _choice_list.get_children():
@@ -371,9 +372,12 @@ func _enter_choice_mode() -> void:
 		child.queue_free()
 	# 选项按 options 现场生成而不是在场景里摆死几个 Label：选项数量是调用方的
 	# 事，两项三项都得能用。
-	for option in _options:
+	for i in _options.size():
 		var label := Label.new()
-		label.text = option
+		label.text = _options[i]
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		label.gui_input.connect(_on_choice_gui_input.bind(i, label))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override(&"font_size", 20)
 		label.add_theme_color_override(&"font_color", Color(0.15, 0.12, 0.18, 1.0) if _is_spoken_dialogue else Color.WHITE)
@@ -396,6 +400,25 @@ func _move_choice(step: int) -> void:
 		return
 	_choice_index = posmod(_choice_index + step, _options.size())
 	_refresh_choice_labels()
+
+
+## 鼠标移到哪项就高亮哪项，点下去直接选定。只认真的移动、不用 mouse_entered：
+## 选项刚弹出时鼠标可能正好停在上面，不能因此把键盘的默认选项换掉。
+func _on_choice_gui_input(event: InputEvent, index: int, label: Label) -> void:
+	if not _choosing:
+		return
+	if event is InputEventMouseMotion:
+		if index != _choice_index:
+			_choice_index = index
+			_refresh_choice_labels()
+		return
+	var mouse := event as InputEventMouseButton
+	if mouse == null or not mouse.pressed or mouse.button_index != MOUSE_BUTTON_LEFT:
+		return
+	label.accept_event()
+	# 这一下已经用在选项上：开着 advance_on_click 时别再拿它翻掉下一句。
+	_click_held = true
+	select_choice(index)
 
 
 func _refresh_choice_labels() -> void:

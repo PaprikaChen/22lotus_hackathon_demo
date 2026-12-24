@@ -402,7 +402,7 @@ script = ExtResource("4")
 display_text = "布条曾经应该是红色，如今已经褪成浅灰。
 上面写着很小的字。
 其中大部分已经无法辨认。
-只有一条有几个字还算清晰"
+只有一条有几个字还算清晰。"
 thought_text = "……岁岁平安，这里的主人曾在这里为谁祈福。"
 prompt_text = "查看布条"
 inspected_flag = &"courtyard_01.inspected.prayer_cloth"
@@ -419,8 +419,8 @@ position = Vector2(4950, 560)
 script = ExtResource("4")
 display_text = "树皮上刻着数道横纹。
 每条横纹旁边都刻有年份和身高信息。
-最矮的一条靠近树根，旁边刻着：【贰岁】
-更高处还有：【叁岁】【肆岁】
+最矮的一条靠近树根，旁边刻着：【贰岁】。
+更高处还有：【叁岁】【肆岁】。
 最后一条停在四岁。
 之后再没有新的刻痕。"
 prompt_text = "查看树皮刻痕"
@@ -513,7 +513,7 @@ display_text = "门锁已经锈死。
 这里不像是最近才被封起来的。
 倒像是很多年没有人把这扇门打开过了。"
 thought_text = "我未曾听闻府中有这么一处院落。
-这里曾经住着谁呢"
+这里曾经住着谁呢？"
 prompt_text = "调查院门"
 inspected_flag = &"courtyard_01.inspected.gate_spot"
 
@@ -539,7 +539,7 @@ crossfade_seconds = 0.6
 position = Vector2(8300, 560)
 script = ExtResource("4")
 display_text = "牌匾上写着翻转了的……梦乡二字？"
-thought_text = "这牌匾好生奇怪…是有什么用意吗。"
+thought_text = "这牌匾好生奇怪……是有什么用意吗？"
 prompt_text = "查看牌匾"
 inspected_flag = &"courtyard_01.inspected.moon_gate_plaque"
 

@@ -247,3 +247,4 @@ region_rect = Rect2(5540, 60, 1540, 1020)
 [node name="Bgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_stream")
 script = ExtResource("bgm_script")
+autoplay_on_ready = false

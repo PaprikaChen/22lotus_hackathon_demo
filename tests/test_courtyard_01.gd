@@ -17,6 +17,7 @@ extends Node2D
 ##   · 锁的判定：点「解锁」才结算；不分先后，格数错→静默归位
 ##   · 门后始终有实体阻挡；开锁 = 自动跳转 courtyard_02，不靠徒步走过去
 ##   · 出口门槛：锁没开走不了；开锁后按 E 走向 courtyard_02（含读档恢复）
+##   · 新游戏第一次落地：锁输入 → 丽娘说要找出路 → 还输入；重进、没有新档都不说
 ##   · 前情提要：逐段推进、最后一段之后发 finished
 ##   · 画廊 + 全局存储：解锁 / NEW 角标 / 跨"存档"保留
 ##
@@ -26,6 +27,8 @@ const LEVEL_01 := "res://scenes/levels/courtyard_01.tscn"
 const PROLOGUE := "res://scenes/ui/prologue.tscn"
 const GALLERY := "res://scenes/ui/gallery.tscn"
 const UNLOCK_FLAG := InnerGateLockConfig.FLAG_DOOR_UNLOCKED
+## 开锁时留给 c02 的标记；说那三句本身在 test_courtyard_02_statue 里测。
+const ARRIVAL_FLAG := &"courtyard_02.arrival_pending"
 const STATUE_FLAG := &"courtyard_01.scare.statue_willow"
 
 var _pass_count: int = 0
@@ -69,6 +72,7 @@ func _run_self_test() -> void:
 	await _test_lock_hints()
 	await _test_gate_blocker()
 	await _test_new_game_flow()
+	await _test_landing_thought()
 	await _test_prologue()
 	await _test_gallery()
 	print("[TEST:courtyard] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
@@ -343,9 +347,13 @@ func _test_window_listening() -> void:
 	_check(bool(box.is_choosing()), "问话翻完后出“偷听 / 算了”")
 	_check(not trigger.monitoring, "触发一次后窗边触发器真的关掉了")
 
-	box.select_choice(1)
+	# 用真鼠标点：先点在选项外面（不算），再点“算了”。
 	await _wait_frames(2)
-	_check(not p.is_input_locked(), "选“算了”后玩家解锁")
+	await _click_at(Vector2(200, 200))
+	_check(bool(box.is_choosing()), "鼠标点在选项外面：没反应，还在选")
+	var second := box.get_node("Root/Panel/Margin/HBox/ChoiceList").get_child(1) as Control
+	await _click_at(second.get_global_rect().get_center())
+	_check(not bool(box.is_showing()) and not p.is_input_locked(), "鼠标点“算了”：收框，玩家解锁")
 	await _drop(level)
 
 	# 选“偷听”：家丁那句是没有五官的剪影，春香那句换上她自己的立绘。
@@ -650,6 +658,9 @@ func _test_exit_gate() -> void:
 	_check(exit_node.is_open(), "解锁后出口打开")
 	_check(left.size() == 1 and left[0].ends_with("courtyard_02.tscn"),
 		"开锁后自动跳转 courtyard_02")
+	_check(not level.get_node("DialogueBox").is_showing(), "开锁后不在门前停下说话")
+	_check(StoryFlagManager.has_flag(ARRIVAL_FLAG), "留下标记：c02 开头丽娘说那三句")
+	StoryFlagManager.clear_flag(ARRIVAL_FLAG)
 
 	exit_node.interact(p)
 	_check(left.size() == 1, "重复触发只走一次")
@@ -672,6 +683,7 @@ func _test_exit_gate_restored() -> void:
 	exit_node.interact(level.get_node("Player"))
 	_check(left.size() == 1 and left[0].ends_with("courtyard_02.tscn"),
 		"已解锁时按 E 直接进里院")
+	_check(not StoryFlagManager.has_flag(ARRIVAL_FLAG), "已解锁时再走一次：c02 开头不重说")
 	_check(lock.is_solved(), "锁已经是解开状态，不会再要求重解")
 	_check(not trap.is_armed(), "解锁后返回封锁不再生效")
 
@@ -1185,6 +1197,40 @@ func _test_new_game_flow() -> void:
 		print("[TEST:courtyard] NOTE: 槽位 3 原有存档已被本测试覆盖并删除（%s）" % str(saved_before))
 	if not backup.is_empty():
 		SaveManager.write_global("__test_backup", backup)
+
+
+## 只放一份新档样子的缓存、不给活动槽位：关卡会当成刚落地，但不写盘。
+func _test_landing_thought() -> void:
+	const FLAG_LANDED := &"courtyard_01.landed"
+	StoryFlagManager.clear_flag(FLAG_LANDED)
+	var level = await _load_level()
+	_check(not StoryFlagManager.has_flag(FLAG_LANDED), "不是新档进关：不算落地")
+	await _drop(level)
+
+	SaveManager.current_save = {"current_scene": LEVEL_01, "use_level_spawn": true}
+	level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var dialogue = level.get_node("DialogueBox")
+	var director = level.get_node("StoryDirector")
+	_check(p.get_input_lock_sources().has(director.LANDING_LOCK) and not dialogue.is_showing(),
+		"新档落地：黑幕淡出期间先锁住输入、不出字")
+	await get_tree().create_timer(director.LANDING_BEAT_SECONDS + 0.2).timeout
+	var lines: PackedStringArray = director.LANDING_THOUGHT.split("\n")
+	_check(dialogue.is_showing() and dialogue.get_current_text() == lines[0], "丽娘先说躲进来了")
+	_check(p.is_input_locked() and not p.get_input_lock_sources().has(director.LANDING_LOCK),
+		"开口后由对话框接着锁输入")
+	for i in range(1, lines.size()):
+		dialogue.advance()
+		_check(dialogue.get_current_text() == lines[i], "落地对白第 %d 页" % (i + 1))
+	dialogue.advance()
+	_check(not dialogue.is_showing() and not p.is_input_locked(), "说完还输入")
+	await _drop(level)
+
+	level = await _load_level()
+	_check(not level.get_node("Player").is_input_locked(), "说过之后重进不再说")
+	await _drop(level)
+	SaveManager.current_save = {}
+	StoryFlagManager.clear_flag(FLAG_LANDED)
 
 
 func _test_prologue() -> void:

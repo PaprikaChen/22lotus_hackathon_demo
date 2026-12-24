@@ -2,6 +2,7 @@ extends StoryDirector
 ## courtyard_01（前院）的剧情编排。**打开这个文件应该能一眼读出这一关的故事
 ## 按什么顺序发生。**
 ##
+## 新游戏第一次落地：前情提要的黑幕淡完，丽娘先说接下来要找出路（`_play_landing()`）。
 ## 本关必经顺序（DEMO_STORY_FLOW.md 第一节 c01 表）：
 ##   1. 野猫（x≈2150，强制一次）—— 给后面的「学猫叫」埋伏笔
 ##   2. 西墙（A 段，x6750–7400）：调查墙根 → 梦奁【山鸟刻记】
@@ -35,7 +36,12 @@ const FLAG_WINDOW_ENCOUNTERED := &"courtyard_01.window_encountered"
 ## 里院的门已经开锁。**Flag 名和小关卡的全部数值都归 `InnerGateLockConfig`**，
 ## 这里只引用，不另抄一份字符串。
 const FLAG_INNER_GATE_UNLOCKED := InnerGateLockConfig.FLAG_DOOR_UNLOCKED
+## 锁刚解开时留给 c02：开头让丽娘说那三句，说完由 c02 清掉。
+## 与 courtyard_02_story_director.gd 的 FLAG_ARRIVAL_PENDING 必须一致。
+const FLAG_C02_ARRIVAL_PENDING := &"courtyard_02.arrival_pending"
 
+## 新游戏落地那几句已经说过。
+const FLAG_LANDED := &"courtyard_01.landed"
 ## 第一次经过 x≈2150 的野猫一幕已经演过。
 const FLAG_CAT_ENCOUNTERED := &"courtyard_01.cat_encountered"
 ## 调查过西墙墙根（看见山鸟刻记）。之后墙下的大木板才能踩。
@@ -51,15 +57,19 @@ const MEMORY_BIRD_MARK := &"mountain_bird_mark"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 
 const SPEAKER_LINIANG := "丽娘"
+const LANDING_LOCK := &"courtyard_01_landing"
 const CAT_LOCK := &"courtyard_01_cat"
 const WALL_LOCK := &"courtyard_01_wall_attempt"
 const GuardEncounter := preload("res://scenes/levels/courtyard_01_guard_encounter.gd")
 
+## 前情提要之后落地说的话，分三页（用户 2026-12-24 定稿）。
+const LANDING_THOUGHT := "……总算是躲进来了。\n春香拖不了他们太久，\n得赶紧四处找找，看看有没有能出去的路。"
+
 # --- 占位台词（终稿归用户）---
 ## 第一次把香炉灰里的纸条翻出来、看完之后。
-const INCENSE_NOTE_THOUGHT := "这字条好似在说这香炉的用法\n“引魂入梦”？当真是神奇，真想亲眼见识见识\n先收起来罢，万一之后用得上呢。"
+const INCENSE_NOTE_THOUGHT := "这字条好似在说这香炉的用法。\n“引魂入梦”？当真是神奇，真想亲眼见识见识。\n先收起来罢，万一之后用得上呢。"
 const CAT_LINES := "一道黑影从脚边窜过，很快躲入草丛不见踪迹。"
-const CAT_THOUGHT := "这荒院如今的主人倒变成了狸奴儿，也不知曾经住着谁"
+const CAT_THOUGHT := "这荒院如今的主人倒变成了狸奴儿，也不知曾经住着谁。"
 const WALL_FIRST_TEXT := "墙外隐约传来西街上的叫卖声。\n墙根处有一块大木板，此时已经被杂草覆盖，若非仔细观察还未能发现。\n木板旁的砖上，刻着一只小小的飞鸟，看起来像是山雀。"
 const WALL_FIRST_THOUGHT := "墙不算太高……墙根那块大木板，也许能垫一垫脚。"
 const WALL_AGAIN_THOUGHT := "那块大木板……也许能垫一垫脚。"
@@ -75,7 +85,7 @@ const LOCKED_GATE_THOUGHT := "这扇门被锁住了。先在院子里找找别�
 ## 旋锁第一次转错的念头（占位）。
 const LOCK_CLUE_THOUGHT := "瓶形、海棠花形、圆形……\n刚才在月洞门口好像见过类似的物品。"
 ## 第二次转错的念头（占位）：提醒退出锁界面，去看门口亮起来的东西。
-const LOCK_LOOK_AGAIN_THOUGHT := "光对着锁也想不出来……\n再去门口看看，说不定能有什么头绪"
+const LOCK_LOOK_AGAIN_THOUGHT := "光对着锁也想不出来……\n再去门口看看，说不定能有什么头绪。"
 
 ## 站在大木板上时脚底的高度（地面 y=560，木板厚 34）。
 const FRAGMENT_TOP_Y := 525.0
@@ -83,6 +93,9 @@ const FRAGMENT_TOP_Y := 525.0
 const STAND_BEAT_SECONDS := 0.5
 ## 被抓后在全黑里停多久再亮起（关卡开头）。
 const SENT_BACK_BLACK_SECONDS := 0.6
+
+## 落地后等多久开口：前情提要的黑幕约 1.1 秒淡完，再停半秒。
+const LANDING_BEAT_SECONDS := 1.6
 
 signal cat_scene_finished ## 野猫一幕演完（测试钩子）
 signal wall_attempt_completed ## 西墙这一段整段过关、操作已交还（测试钩子）
@@ -204,8 +217,32 @@ func _restore_story_state() -> void:
 func _on_story_ready() -> void:
 	# 进关自动存一次。放在恢复之后，存下来的就是玩家真正看到的状态。
 	# 没有活动槽位时（F6 单开、headless 测试）不写盘。
+	# 是不是第一次落地要在存之前问：这一存就会清掉新档的 use_level_spawn。
+	var first_landing := _is_first_landing()
+	if first_landing:
+		StoryFlagManager.set_flag(FLAG_LANDED)
 	if _courtyard != null:
 		_courtyard.autosave()
+	if first_landing:
+		_play_landing()
+
+
+## 新档还没存过真坐标（use_level_spawn）= 刚从前情提要落地。读档、被抓送回开头、
+## F6 单开都不算。
+func _is_first_landing() -> bool:
+	return not StoryFlagManager.has_flag(FLAG_LANDED) \
+		and bool(SaveManager.current_save.get("use_level_spawn", false))
+
+
+## 等黑幕淡完、画面停一拍，丽娘开口。先开对话框（它自己持锁）再还这里的锁，
+## 中间不留可操作的空隙。
+func _play_landing() -> void:
+	if _liniang != null:
+		_liniang.lock_input(LANDING_LOCK)
+	await get_tree().create_timer(LANDING_BEAT_SECONDS, false).timeout
+	_say(LANDING_THOUGHT, SPEAKER_LINIANG)
+	if _liniang != null:
+		_liniang.unlock_input(LANDING_LOCK)
 
 
 # --- 现场链路 -------------------------------------------------------------------
@@ -557,9 +594,11 @@ func _on_trap_activated() -> void:
 ## 开锁 = 门开了 = 直接进里院。玩家**不会**走到锁右边那片地方去
 ## （那里始终有实体阻挡，见 `_apply_inner_gate_lock()`），所以这里主动
 ## 走一次场景切换——「怎么走」仍然是关卡的 `go_to_next_level()`。
+## 关于这把锁的三句话在里院开头说（`FLAG_C02_ARRIVAL_PENDING`），这里不停。
 func _on_gate_lock_solved() -> void:
 	if not StoryFlagManager.has_flag(FLAG_INNER_GATE_UNLOCKED):
 		StoryFlagManager.set_flag(FLAG_INNER_GATE_UNLOCKED)
+		StoryFlagManager.set_flag(FLAG_C02_ARRIVAL_PENDING)
 		_apply_inner_gate_lock()
 	_enter_inner_courtyard()
 

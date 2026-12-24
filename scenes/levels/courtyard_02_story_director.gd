@@ -4,8 +4,10 @@ extends StoryDirector
 ## 因果链待叙事定稿。现在只做：进关自动存档、调查过的物件记 Flag，
 ## 以及路中间的第二块箱子碎片（位置是占位，终稿归用户）：按 E → 画中画 →
 ## 再按一下收进梦奁（`scenes/components/box_fragment_pickup.tscn`）。
-## 不会漏：碎片没捡、或药圃笔记没读（2026-12-23 用户定：c03 墓碑上的“云游”要读过笔记才懂），
+## 不会漏：碎片没捡、或药圃笔记没读（2026-12-23 用户定；笔记让玩家认得“云游”，c04 醒来那句才懂），
 ## 去 c03 的出口都不放行，只给念头提醒回头（`_on_exit_blocked()`）。
+##
+## 开头：c01 的旋锁一解开就切过来，丽娘站在出生点先说三句（`_play_arrival()`），只说一次。
 ##
 ## 药圃这一段的顺序（2026-12-23 用户定）：
 ##   1. 调查药圃（`Props/FlowerSpot`，这时石像还不能调查）；
@@ -22,6 +24,9 @@ extends StoryDirector
 ## 下巴下滑的石头摩擦声在画中画场景里（`statue_compartment_view.tscn` 的 `ChinSlideSound`）。
 ## 署名“云游”是母亲的笔名（2026-12-21 定）。
 
+## c01 解开旋锁时写下、开头三句说完后清掉。读档、单开本关都没有它，不会说。
+## 与 courtyard_01_story_director.gd 的 FLAG_C02_ARRIVAL_PENDING 必须一致。
+const FLAG_ARRIVAL_PENDING := &"courtyard_02.arrival_pending"
 const FLAG_SCREEN_EXAMINED := &"courtyard_02.screen_examined"
 ## 调查过药圃，三尊石像已经睁眼。
 const FLAG_STATUES_AWAKE := &"courtyard_02.statues_awake"
@@ -33,13 +38,18 @@ const FLAG_HERB_NOTE_FOUND := &"courtyard_02.herb_note_found"
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_02.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 const SPEAKER_LINIANG := "丽娘"
+const ARRIVAL_LOCK := &"courtyard_02_arrival"
+## 切过来先让玩家看一眼院子，再开口。
+const ARRIVAL_BEAT_SECONDS := 0.8
+## 刚进里院说的三句，说的是身后那把旋锁（用户 2026-12-24 定稿）。在 c01 点“跳过谜题”的玩家也会听到，别写成解法。
+const ARRIVAL_THOUGHT := "寻常院子的门都是从里头锁的。怎么偏偏刚才那一扇的锁在外头？\n难道……这里从前关过人？\n罢了，先往前走走看。"
 ## 调查完药圃、走出几步之后的自语（2026-12-24 文本整理）。
 const STATUES_THOUGHT := "嗯？刚刚这些石像就是睁着眼睛的吗？"
 ## 第一次读完药圃笔记之后的自语（2026-12-24 文本整理）。“又是”接 c01 香炉纸条的落款；
 ## 纸条可以不看，没看过的就换成不带“又是”的第一句。
 const HERB_NOTE_THOUGHT_AGAIN := "云游……又是云游，难道这是云游的院子？"
 const HERB_NOTE_THOUGHT_FIRST := "云游……难道这是云游的院子？"
-const HERB_NOTE_THOUGHT_END := "怀瑾是阿爹的字，此人与阿爹是什么关系，竟如此亲昵地称呼。\n我从未听闻府中曾有过这样一位…云游，会是阿爹的旧友吗。"
+const HERB_NOTE_THOUGHT_END := "怀瑾是阿爹的字，此人与阿爹是什么关系，竟如此亲昵地称呼。\n我从未听闻府中曾有过这样一位……云游，会是阿爹的旧友吗？"
 ## c01 香炉灰里的纸条拿出来看过（只看了香炉、没拿纸条不算）。
 const FLAG_C01_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
 ## 离石像这么近才说那句自语：保证说的时候石像还在画面里（视口半宽 736）。
@@ -59,6 +69,7 @@ const FRAGMENT_REMINDER := "草丛中那块木板……还是带上吧。"
 const HERB_GARDEN_REMINDER := "方才那丛花……怎么还开着？回去看看吧。"
 const STATUE_REMINDER := "中间那尊石像……还是回去看看吧。"
 
+signal arrival_finished ## 开头三句说完、操作已交还（测试钩子）
 signal fragment_collected ## 第二块碎片收进梦奁、说明放完（测试钩子）
 
 @export var dialogue_box_path: NodePath
@@ -122,8 +133,29 @@ func _restore_story_state() -> void:
 
 
 func _on_story_ready() -> void:
+	if StoryFlagManager.has_flag(FLAG_ARRIVAL_PENDING):
+		_play_arrival()
+		return
 	if _courtyard != null:
 		_courtyard.autosave()
+
+
+## 刚从 c01 过来：停一拍，丽娘说三句。先开对话框（它自己持锁）再还这里的锁，中间不留可操作的空隙。
+## 说完才清 Flag、存档：话没听完就退出，读档会重说（离开 c01 时已经存过一次）。
+func _play_arrival() -> void:
+	if _liniang != null:
+		_liniang.lock_input(ARRIVAL_LOCK)
+	await get_tree().create_timer(ARRIVAL_BEAT_SECONDS, false).timeout
+	if _dialogue != null:
+		_dialogue.call("show_text", ARRIVAL_THOUGHT, null, SPEAKER_LINIANG)
+	if _liniang != null:
+		_liniang.unlock_input(ARRIVAL_LOCK)
+	if _dialogue != null:
+		await Signal(_dialogue, &"closed")
+	StoryFlagManager.clear_flag(FLAG_ARRIVAL_PENDING)
+	if _courtyard != null:
+		_courtyard.autosave()
+	arrival_finished.emit()
 
 
 func _on_screen_examined(_player: Node) -> void:

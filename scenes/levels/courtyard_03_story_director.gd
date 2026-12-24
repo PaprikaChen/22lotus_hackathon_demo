@@ -42,7 +42,7 @@ const LANTERN_CHANGE_LOCK := &"lantern_change"
 const BORROW_FIRE_LOCK := &"borrow_fire"
 const INCENSE_MEMORY_LOCK := &"incense_memory"
 const INCENSE_MEMORY_SCENE := "res://scenes/levels/courtyard_03_incense_memory_v2.tscn"
-const RETURN_DIALOGUE := "原来……\n竟也有人这般，盼我平安…"
+const RETURN_DIALOGUE := "原来……\n竟也有人这般，盼我平安……"
 const INVESTIGATION_01_TEXT := "我方才是不是……已经来过这里了？"
 ## 第二次循环走过主门（画面里 x≈924–1176），看见门右边的草丛：下黑边字幕，不停住玩家（用户 2026-12-23 给定）。
 const GATE_GRASS_TEXT := "这里的草好像更茂盛了。\n是我的错觉吗……"
@@ -56,15 +56,15 @@ const INVESTIGATION_02_TEXT := "这个佛像是在盯着我看吗……"
 const SERVANT_WINDOWS_THOUGHT := "……\n还是小心点吧，别被发现了。"
 ## 人已经在花窗右边很远（旧存档从后面读进来，突脸补播时看不见）就不说。
 const SERVANT_WINDOWS_THOUGHT_MAX_X := 2700.0
-## 墓碑（用户 2026-12-22 定稿）：丽娘的对话框 → 碑文（下黑边字幕）→ 丽娘的对话框。
+## 墓碑：丽娘的对话框 → 碑文（下黑边字幕）。不能露出“云游”，也不能说是谁的墓：
+## 这时要让玩家以为云游已经逃出去了（用户 2026-12-24 定）。
 const INVESTIGATION_03_THOUGHTS := "刚刚这里好像没有墓碑，什么时候出现的？\n蜡烛也都自己点燃了……"
-const INVESTIGATION_03_INSCRIPTION := "墓碑上的字不知为何已经看不清了，只能模糊辨认出“云游”二字。"
-const INVESTIGATION_03_AFTER_THOUGHT := "云游，竟然已经死了吗……"
+const INVESTIGATION_03_INSCRIPTION := "墓碑上的字不知为何已经看不清了，认不出是谁的墓碑。"
 ## 借火与香炉的台词（占位，终稿归用户）。
 const BORROW_QUESTION := "墓前的蜡烛静静燃着。前方昏暗，要借一点火吗？"
 const BORROW_OPTIONS: PackedStringArray = ["借火", "不借"]
 const TOMB_CARRYING_TEXT := "火已经借到了。"
-const BURNER_NO_FIRE_TEXT := "香炉是冷的……\n说不定点燃它便可看到字条上所说的“引魂入梦”\n但是该如何点燃它呢……？"
+const BURNER_NO_FIRE_TEXT := "香炉是冷的……\n说不定点燃它便可看到字条上所说的“引魂入梦”。\n但是该如何点燃它呢……？"
 ## c01 香炉灰里的字条可以不看；没看过就不提它。
 const BURNER_NO_FIRE_NO_NOTE_TEXT := "香炉是冷的……\n但是该如何点燃它呢……？"
 const FLAG_C01_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
@@ -95,7 +95,7 @@ const SPEAKER_GUARD := "家丁"
 const BOX_FIRST_THOUGHT := "又是这面墙……\n外面暂时没有人守着。\n已经找到三块木板了，应该够拼成一只箱子了。"
 ## 箱子拼好、第一次站上去之前。
 const BOX_READY_THOUGHT := "终于拼好了，站上去试试能不能从这里翻出去。"
-const MEMORY_AFTER_THOUGHT := "刚刚的画面…是这里的记忆吗\n她……翻出去了？"
+const MEMORY_AFTER_THOUGHT := "刚刚的画面……是这里的记忆吗？\n她……翻出去了？"
 ## 看完记忆、伸手去扒墙沿之前。
 const CLIMB_TRY_THOUGHT := "我也试试看罢……"
 ## 撑不上去之后的心声（占位，台词归用户）。
@@ -274,7 +274,6 @@ func _on_investigation_03(_actor: Node) -> void:
 	if not _investigation_03.is_revisit() or _settled:
 		await _say_and_wait(INVESTIGATION_03_THOUGHTS, SPEAKER_LINIANG)
 		await _say_and_wait(INVESTIGATION_03_INSCRIPTION, "")
-		await _say_and_wait(INVESTIGATION_03_AFTER_THOUGHT, SPEAKER_LINIANG)
 	if not _settled and await _dialogue.ask(BORROW_QUESTION, BORROW_OPTIONS) == 0:
 		await _borrow_fire()
 	_riddle_busy = false
@@ -306,7 +305,7 @@ func _on_lantern_change_triggered(_actor: Node) -> void:
 	if first_look:
 		await _candle.settle_slips()
 	if _photo_done and not was_done:
-		_dialogue.show_subtitle("这盏香炉……莫不是前路那个", 4.0)
+		_dialogue.show_subtitle("这盏香炉……莫不是前路那个？", 4.0)
 	await _end_riddle(LANTERN_CHANGE_LOCK)
 
 
@@ -395,7 +394,7 @@ func _process(delta: float) -> void:
 		_wrong_way = true
 		_candle.flutter()
 		_dialogue.clear_subtitle()
-		_dialogue.show_subtitle("既已有火，倒不如回去瞧瞧", 3.6)
+		_dialogue.show_subtitle("既已有火，倒不如回去瞧瞧。", 3.6)
 	if _dialogue.is_showing():
 		return
 	# 照片齐了还在转悠：先提醒去墓前借火，有了火再提醒香炉在哪。

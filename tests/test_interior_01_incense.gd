@@ -75,7 +75,7 @@ func _run_self_test() -> void:
 		"丽娘第一句")
 	dialogue.advance()
 	await _wait_frames(2)
-	_check(dialogue.get_current_text() == "“这一次……是娘的回忆吗？”", "丽娘第二句")
+	_check(dialogue.get_current_text() == "“这一次……又是与娘有关的回忆吗？”", "丽娘第二句")
 	dialogue.advance()
 	_check(await _until(func() -> bool: return dialogue.is_choosing(), 60)
 		and dialogue.get_current_text() == director.INCENSE_LIGHT_QUESTION, "问是否点燃香炉")

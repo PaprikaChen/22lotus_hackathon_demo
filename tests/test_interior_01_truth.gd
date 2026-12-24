@@ -138,23 +138,31 @@ func _run() -> void:
 	_body.global_position.x = 3500.0  # 离香炉远一点，后面验证人在远处香炉也照样出现
 	_box.open()
 	_box.call("_on_slot_pressed", TRUNK)
+	var lid_spoke := [false]
+	var note_lid_line := func(_line: String) -> void: lid_spoke[0] = true
+	_dialogue.line_shown.connect(note_lid_line)
 	_box.press_entry_action()
 	_check(not _box.is_open() and not get_tree().paused, "按下后梦奁合上、解除暂停")
 	_check(_body.get_input_lock_sources().has(_director.TRUTH_LOCK), "整段锁输入")
 	var bgm: LevelBgm = _level.get_node("TruthBgm")
 	_check(bgm.playing, "一点「拿出来看」回忆的音乐就起")
-	_check(await _until(func() -> bool: return _dialogue.is_showing(), 120)
-		and _dialogue.get_current_text() == _director.LID_GAP_LINE, "箱盖缺口：原来是这里缺的那块箱角")
-	_check(_level.get_node("LidGapView").frames[0] == LAST_FRAGMENT, "拿出来看也是同一张图")
-	await _wait(1.2)
+	var lid := _level.get_node("LidGapView")
+	_check(await _until(func() -> bool: return lid.is_open(), 120) and lid.frames[0] == LAST_FRAGMENT, "拿出来看也是同一张图")
+	await _wait(1.8)
+	_check(lid.is_open() and not _mono().is_playing(), "箱盖的画自己停一会儿，看得清")
 	await _shot("06_lid")
-	await _close_dialogue()
+	_check(await _until(func() -> bool: return _mono().is_playing(), 300) and not lid_spoke[0], "箱盖那里没有台词，自己接到独白")
+	_dialogue.line_shown.disconnect(note_lid_line)
 
 	# --- 5. 娘的独白 → 真相 → 灵堂 → 回屋 ---
 	await _run_monologue()
 	_check(await _until(func() -> bool: return _dialogue.is_showing(), 60)
 		and _dialogue.get_current_text() == _director.MONOLOGUE_AFTER_LINE and not _truth().is_playing(),
 		"独白放完还黑着，丽娘叫一声阿娘")
+	var face := (_dialogue.get_node("Root/Portrait") as TextureRect)
+	var face_art := face.texture as AtlasTexture
+	_check(face.is_visible_in_tree() and face_art != null and face_art.atlas == _director.LINIANG_SCARED
+		and face_art.region == (_dialogue.liniang_portrait as AtlasTexture).region, "这一声用惊恐立绘，裁切和平时一样")
 	await _shot("06c_after_monologue")
 	await _close_dialogue()
 	_check(await _until(func() -> bool: return _truth().is_playing(), 120), "独白之后接坠墙真相")

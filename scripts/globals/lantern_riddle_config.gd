@@ -9,17 +9,17 @@ extends RefCounted
 
 const RIDDLES: Array[Dictionary] = [
 	{
-		"verse": "矮屋香火盛，\n求财或成病；",
+		"verse": "矮屋香火盛，\n求财或成病。",
 		"options": ["五通神", "麻胡", "落花洞女"],
 		"answer": 0,
 	},
 	{
-		"verse": "竹胎纸面，成对而立；\n五官皆全，唯独无眼；",
+		"verse": "竹胎纸面，成对而立；\n五官皆全，唯独无眼。",
 		"options": ["傩面", "瓦猫", "纸扎人"],
 		"answer": 2,
 	},
 	{
-		"verse": "奔走终夜，不出一室；\n无人牵引，见火则活；",
+		"verse": "奔走终夜，不出一室；\n无人牵引，见火则活。",
 		"options": ["皮影", "走马灯", "孔明灯"],
 		"answer": 1,
 	},

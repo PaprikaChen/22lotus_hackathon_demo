@@ -122,6 +122,7 @@ var _steps: Array[Array] = []
 ## 镜头：缩放和平移都落在它身上，外面的 `_picture` 只管裁切。
 var _stage: Node2D = null
 var _dim: ColorRect = null
+var _coins: Node2D = null
 var _flames: Array[Sprite2D] = []
 var _music: AudioStreamPlayer = null
 var _borrowed_music: AudioStreamPlayer = null
@@ -411,7 +412,7 @@ func _build() -> void:
 	_layer.add_child(_bell)
 
 
-## 灵堂的动静：六点烛光、飘落的纸钱、压暗层、一炉香。叠在画上，不改画。
+## 灵堂的动静，由后往前：六点烛光、压暗层、一炉香、飘落的纸钱（2026-12-24 用户定：盖在香炉上面）。叠在画上，不改画。
 func _build_mourning() -> void:
 	var additive := CanvasItemMaterial.new()
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -419,12 +420,6 @@ func _build_mourning() -> void:
 	for point in flame_points:
 		_flames.append(_add_glow(glow, additive, point, 0.62, Color(1.0, 0.86, 0.66, 0.0)))
 		_flames[-1].set_meta(&"lit", true)
-	if paper_coin_count > 0:
-		var coins: Node2D = PAPER_COINS.new()
-		coins.name = "PaperCoins"
-		coins.set(&"amount", paper_coin_count)
-		coins.set(&"speed_scale", playback_speed)
-		_stage.add_child(coins)  # 在压暗层下面：烛灭一支，纸钱也跟着暗一层
 	_dim = ColorRect.new()
 	_dim.name = "Dim"
 	_dim.color = Color(0, 0, 0, 0)
@@ -451,6 +446,12 @@ func _build_mourning() -> void:
 		var tip: Vector2 = censer_position + censer_tip * censer_scale
 		var ember := _add_glow(glow, additive, tip, 0.16, Color(1.0, 0.42, 0.2, 0.9))
 		ember.name = "Ember"
+	if paper_coin_count > 0:
+		_coins = PAPER_COINS.new()
+		_coins.name = "PaperCoins"
+		_coins.set(&"amount", paper_coin_count)
+		_coins.set(&"speed_scale", playback_speed)
+		_stage.add_child(_coins)
 
 
 func _add_glow(texture: Texture2D, blend: Material, at: Vector2, size: float, color: Color) -> Sprite2D:
@@ -478,7 +479,7 @@ func _make_glow() -> GradientTexture2D:
 	return texture
 
 
-## 烛光各自晃；灭掉的慢慢暗下去。
+## 烛光各自晃；灭掉的慢慢暗下去。纸钱在压暗层上面，自己跟着暗。
 func _process(delta: float) -> void:
 	if _flames.is_empty():
 		return
@@ -490,6 +491,9 @@ func _process(delta: float) -> void:
 			target = 0.34 + 0.07 * sin(_flicker_time * (5.1 + i * 0.7) + i * 1.9) \
 				+ 0.04 * sin(_flicker_time * (11.3 + i * 1.3))
 		flame.modulate.a = lerpf(flame.modulate.a, target, 1.0 - exp(-delta * 8.0))
+	if _coins != null:
+		var light := 1.0 - _dim.color.a
+		_coins.modulate = Color(light, light, light)
 
 
 func skip() -> void:
@@ -505,6 +509,7 @@ func _teardown() -> void:
 	_flames.clear()
 	_stage = null
 	_dim = null
+	_coins = null
 	_music = null  # 自己建的声音节点挂在 _layer 下，跟着一起删
 	_sfx = null
 	_bell = null

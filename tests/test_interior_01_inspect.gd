@@ -5,6 +5,8 @@ extends Node2D
 const SCENE := "res://scenes/levels/interior_01.tscn"
 ## 书案画中画里没打开的药包；近景里“安神花”药签翘起的那个角、没到底的一截、撕过头的一截（游戏区坐标）。
 const SEALED_AT := Vector2(1060, 380)
+## 画像画中画里合着的画卷中段。
+const ROLLED_AT := Vector2(692, 377)
 const SLIP_CORNER := Vector2(890, 210)
 const SHORT_PULL := Vector2(-120, 40)
 const LONG_PULL := Vector2(-330, 110)
@@ -164,17 +166,29 @@ func _run() -> void:
 	await _frames(40)
 	await _shot("desk_view")
 
+	# 案上一次只有一处能点：打开的药包 → 没打开的药包 → 药碗。
+	_check(_open_spots(desk_spots) == [&"OpenPacket"], "第一处：只有打开的药包有眼睛图标")
+	await _click(Vector2(480, 150))
+	await _click(SEALED_AT)
+	_check(not view.is_open() and not level.get_node("SealedPacketView").is_open() and not dialogue.is_showing(),
+		"还没轮到的药碗和没打开的药包点了没反应")
+
 	# 打开的药包：药纸近景 + 一句旁白，关掉字回到案前。
 	await _click(Vector2(720, 400))
 	_check(packets_view.is_open() and dialogue.get_current_text() == director.OPEN_PACKET_TEXT, "点打开的药包：出它自己的画中画和旁白")
-	_check(not desk_spots.get_node("Bowl").is_visible_in_tree(), "看药包时案上的图标收起")
+	_check(_open_spots(desk_spots).is_empty(), "看药包时案上的图标收起")
 	await _frames(40)
 	await _shot("desk_packets")
 	await _click(Vector2(480, 150))
 	_check(not view.is_open(), "看药包时点不到后面的药碗")
 	_check(await _until_closed(dialogue), "药包旁白关掉")
 	await _frames(50)
-	_check(not packets_view.is_open() and desk_view.is_open() and desk_spots.get_node("Bowl").is_visible_in_tree(), "回到案前，可以接着点")
+	_check(not packets_view.is_open() and desk_view.is_open() and _open_spots(desk_spots) == [&"SealedPackets"],
+		"回到案前，第二处：只剩没打开的药包")
+	await _shot("desk_step2")
+	await _click(Vector2(480, 150))
+	await _click(Vector2(650, 400))
+	_check(not view.is_open() and not packets_view.is_open() and not dialogue.is_showing(), "看过的药包和没轮到的药碗点了没反应")
 	_check(not StoryFlagManager.has_flag(director.FLAG_MEDICINE_PACKETS_SEEN), "没打开的药包还没看：不算看全")
 
 	await _peel_sealed_packet(level, director, dialogue, desk_view)
@@ -183,8 +197,9 @@ func _run() -> void:
 	_check(not desk_view.is_open() and body.get_input_lock_sources().is_empty(), "按 E 离开书案、还输入")
 	_check(desk.get_inspect_state() == Interactable.InspectState.UPDATED, "药碗还没看：调查点提示还有东西")
 
-	# 药碗：看过碗里再放下，第一次接回忆，回忆完回到案前。
+	# 药碗：碗里、碗底都看过，案上的线索才算全，放下碗接回忆，回忆完回到案前。
 	await _press_interact()
+	_check(_open_spots(desk_spots) == [&"Bowl"], "离开再打开书案，还是轮到药碗")
 	await _click(Vector2(610, 150))
 	_check(view.is_open() and not packets_view.is_open() and dialogue.get_current_text() == director.BOWL_TEXT,
 		"点药碗：出碗的画中画和旁白")
@@ -198,6 +213,7 @@ func _run() -> void:
 	await _frames(40)
 	_check(not view.is_open() and desk_view.is_open() and not dialogue.is_showing()
 		and not StoryFlagManager.has_flag(director.FLAG_MEDICINE_MEMORY_SEEN), "没看碗里就放下：不接回忆，回到案前")
+	_check(_open_spots(desk_spots) == [&"Bowl"], "药碗没看全：案上还是只有它能点")
 	await _click(Vector2(480, 150))
 	await _until_closed(dialogue)
 	await _click(Vector2(714, 200))
@@ -210,6 +226,17 @@ func _run() -> void:
 	await _until_closed(dialogue)
 	await _click(Vector2(200, 300))
 	_check(not view.is_detail_visible(&"Inside"), "再点一下回到正面")
+	await _press_interact()
+	await _frames(40)
+	_check(not view.is_open() and desk_view.is_open() and not dialogue.is_showing()
+		and desk_spots.get_node("Bowl").is_visible_in_tree()
+		and not StoryFlagManager.has_flag(director.FLAG_MEDICINE_MEMORY_SEEN), "碗底还没看就放下：不接回忆，回到案前")
+	await _press_interact()
+	await _frames(40)
+	_check(desk.get_inspect_state() == Interactable.InspectState.UPDATED, "只差碗底：调查点仍提示还有东西")
+	await _press_interact()
+	await _click(Vector2(480, 150))
+	await _until_closed(dialogue)
 	await _click(Vector2(723, 480))
 	_check(view.is_detail_visible(&"Bottom"), "点碗足看碗底")
 	await _frames(40)
@@ -224,12 +251,18 @@ func _run() -> void:
 	dialogue.advance()
 	_check(await _pump_memory(level, director), "回忆和黑底解说放完，落 Flag")
 	await _frames(80)
-	_check(desk_view.is_open() and desk_spots.get_node("OpenPacket").is_visible_in_tree(), "回忆完回到案前，还能点药包")
+	_check(desk_view.is_open() and _open_spots(desk_spots).size() == 3, "回忆完回到案前，三处都能随便重看")
 	await _shot("desk_after_memory")
+	await _click(SEALED_AT)
+	var sealed: CanvasLayer = level.get_node("SealedPacketView")
+	_check(sealed.is_open() and not sealed.get_node("Root/Frame/Base/SlipTop").visible
+		and dialogue.get_current_text() == director.SEALED_PACKETS_THOUGHT, "再看药包：直接是“浮游花”，不再念旁白、不用再撕")
+	await _until_closed(dialogue)
+	await _frames(40)
 	await _press_interact()
 	await _frames(40)
 	_check(not desk_view.is_open() and body.get_input_lock_sources().is_empty(), "离开书案、还输入")
-	_check(desk.get_inspect_state() == Interactable.InspectState.SEEN, "两样都看过：记成看过")
+	_check(desk.get_inspect_state() == Interactable.InspectState.SEEN, "线索和回忆都看过：记成看过")
 
 	# 看过回忆：只细看，不重播。
 	await _press_interact()
@@ -281,9 +314,126 @@ func _run() -> void:
 	_check(level.get_node("SealedPacketView").is_peeled()
 		and level.get_node("DialogueBox").get_current_text() == director_script.SEALED_PACKETS_THOUGHT,
 		"读档：药签还是撕掉的样子")
+	# 旧存档可能先看过药碗、最后才看药包：也从药包收起之后接回忆。
+	StoryFlagManager.clear_flag(director_script.FLAG_MEDICINE_MEMORY_SEEN)
+	_check(await _until_closed(level.get_node("DialogueBox"))
+		and await _until_text(level.get_node("DialogueBox"), director_script.LINIANG_LINE)
+		and not level.get_node("SealedPacketView").is_open(), "最后看的是药包：收起后同样失焦、接丽娘那句")
+	level.queue_free()
+	await _frames(3)
+
+	await _desk_order_from_old_saves(director_script)
+	await _click_portrait_open(false)
+	await _click_portrait_open(true)
+	await _click_first_option()
 
 	print("[TEST:interior_01_inspect] --- done: %d passed, %d failed ---" % [_pass_count, _fail_count])
 	get_tree().quit(_fail_count)
+
+
+## 顺序改定之前的存档可能先看了后面的：从最前面没看过的那处补起，不会卡住。
+func _desk_order_from_old_saves(flags: GDScript) -> void:
+	var bowl: Array[StringName] = [flags.FLAG_BOWL_INSIDE_SEEN, flags.FLAG_BOWL_BOTTOM_SEEN]
+	var packets: Array[StringName] = [flags.FLAG_OPEN_PACKET_SEEN, flags.FLAG_SEALED_PACKETS_SEEN, flags.FLAG_MEDICINE_PACKETS_SEEN]
+	var memory: Array[StringName] = [flags.FLAG_MEDICINE_MEMORY_SEEN]
+	var sealed_only: Array[StringName] = [flags.FLAG_SEALED_PACKETS_SEEN]
+	for save: Array in [
+			["只看过药碗", bowl, [&"OpenPacket"]],
+			["只撕过药签", sealed_only, [&"OpenPacket"]],
+			["回忆放过、药包没看", bowl + memory, [&"OpenPacket"]],
+			["线索看全、回忆没放", bowl + packets, [&"Bowl"]],
+			["回忆放过、线索看全", packets + memory, [&"SealedPackets", &"OpenPacket", &"Bowl"]]]:
+		StoryFlagManager.reset()
+		for flag: StringName in save[1]:
+			StoryFlagManager.set_flag(flag)
+		var level := (load(SCENE) as PackedScene).instantiate()
+		add_child(level)
+		await _frames(3)
+		(level.get_node("Props/medicine") as Interactable).interact(level.get_node("Player"))
+		await _frames(3)
+		_check(_open_spots(level.get_node("DeskInspectView/Root/Frame/Hotspots")) == save[2], "旧存档（%s）：开放 %s" % [save[0], save[2]])
+		level.queue_free()
+		await _frames(3)
+
+
+## 案面上现在有眼睛图标、能点的几处（按场景里的先后）。
+func _open_spots(spots: Control) -> Array:
+	return spots.get_children().filter(func(spot: Control) -> bool: return spot.is_visible_in_tree()) \
+		.map(func(spot: Control) -> StringName: return spot.name)
+
+
+## 第一次看画像，用鼠标点画卷揭开。`look_first` = 先选「先绕到画前仔细观察」，过渡句还在时再点。
+func _click_portrait_open(look_first: bool) -> void:
+	var label := "念过渡句时" if look_first else "还在选时"
+	StoryFlagManager.reset()
+	var level := (load(SCENE) as PackedScene).instantiate()
+	add_child(level)
+	await _frames(3)
+	var director: Node = level.get_node("StoryDirector")
+	var dialogue: Node = level.get_node("DialogueBox")
+	var view: CanvasLayer = level.get_node("PortraitInspectView")
+	var press: Control = view.get_node("Root/Frame/Cover/Press")
+	(level.get_node("Props/ScreenPortrait") as Interactable).interact(level.get_node("Player"))
+	await _frames(1)
+	_hover(ROLLED_AT)
+	_button(ROLLED_AT, true)
+	_button(ROLLED_AT, false)
+	await _frames(2)
+	_check(view.is_covered() and dialogue.is_choosing(), "点画卷（%s）：刚弹出的一瞬间点不算" % label)
+	if look_first:
+		var second := _option_at(dialogue, 1)
+		_hover(second)
+		await _frames(2)
+		_check(_option_text(dialogue, 1).begins_with("▸") and not _option_text(dialogue, 0).begins_with("▸"),
+			"点选项：鼠标移到第二项，高亮跟过去")
+		await _shot("option_hover")
+		await _click(second)
+		_check(dialogue.get_current_text() == director.PORTRAIT_OUTLINE_TEXT and view.is_covered(),
+			"点选项：点第二项 = 先仔细观察，出过渡句、画还合着")
+	await _click(Vector2(200, 100))
+	_check(view.is_covered() and dialogue.is_showing(), "点画卷（%s）：点在画外面没反应" % label)
+	_check((press.get_node("Eye") as Control).visible, "点画卷（%s）：画卷上有眼睛图标" % label)
+	await _shot("click_%s_idle" % ("look" if look_first else "choose"))
+	_hover(ROLLED_AT)
+	await _frames(2)
+	_check((press.get_node("Hand") as Control).visible, "点画卷（%s）：鼠标移上去变成手" % label)
+	await _shot("click_%s_hover" % ("look" if look_first else "choose"))
+	await _click(ROLLED_AT)
+	_check(not view.is_covered() and not dialogue.is_showing() and not press.visible,
+		"点画卷（%s）：点一下就揭开，选项和字都收掉" % label)
+	await _click(ROLLED_AT)
+	_check(await _until_text(dialogue, director.PORTRAIT_FACE_TEXT.split("\n")[0]),
+		"点画卷（%s）：展开途中再点没事，展开完照常接旁白" % label)
+	level.queue_free()
+	await _frames(3)
+
+
+## 点选项文字「伸手揭开」：和点画卷一样直接展开。
+func _click_first_option() -> void:
+	StoryFlagManager.reset()
+	var level := (load(SCENE) as PackedScene).instantiate()
+	add_child(level)
+	await _frames(3)
+	var dialogue: Node = level.get_node("DialogueBox")
+	var view: CanvasLayer = level.get_node("PortraitInspectView")
+	(level.get_node("Props/ScreenPortrait") as Interactable).interact(level.get_node("Player"))
+	await _frames(3)
+	await _click(_option_at(dialogue, 0))
+	_check(not view.is_covered() and not dialogue.is_showing(), "点选项：点第一项 = 伸手揭开")
+	level.queue_free()
+	await _frames(3)
+
+
+## 第 `index` 个选项文字露在画面里那部分的中心（游戏区坐标，给 `_hover()` / `_click()` 用）。
+## headless 下字体量出来偏高，第二项的正中心会落到画面外，那里收不到鼠标移动。
+func _option_at(dialogue: Node, index: int) -> Vector2:
+	var list: Control = dialogue.get_node("Root/Panel/Margin/HBox/ChoiceList")
+	var on_screen := (list.get_child(index) as Control).get_global_rect().intersection(get_viewport_rect())
+	return on_screen.get_center() - Vector2(0, 90)
+
+
+func _option_text(dialogue: Node, index: int) -> String:
+	return (dialogue.get_node("Root/Panel/Margin/HBox/ChoiceList").get_child(index) as Label).text
 
 
 ## 屋里屏风上现在画的是哪一种样子（两张不会同时显示）。
@@ -341,6 +491,7 @@ func _peel_sealed_packet(level: Node, director: Node, dialogue: Node, desk_view:
 	await _frames(40)
 	_check(not sealed.is_open() and desk_view.is_open() and not dialogue.is_showing()
 		and not StoryFlagManager.has_flag(director.FLAG_SEALED_PACKETS_SEEN), "没撕就离开：回到案前，不算看过")
+	_check(_open_spots(desk_view.get_node("Root/Frame/Hotspots")) == [&"SealedPackets"], "没撕过：案上还是只有它能点")
 
 	await _click(SEALED_AT)
 	_check(await _until_closed(dialogue), "再点开，旁白照样出")
@@ -380,13 +531,13 @@ func _peel_sealed_packet(level: Node, director: Node, dialogue: Node, desk_view:
 	await _shot("sealed_peeled")
 	_check(await _until_closed(dialogue), "丽娘说完")
 	await _frames(40)
-	_check(not sealed.is_open() and desk_view.get_node("Root/Frame/Hotspots/Bowl").is_visible_in_tree(), "收起，回到案前")
-
+	_check(not sealed.is_open() and _open_spots(desk_view.get_node("Root/Frame/Hotspots")) == [&"Bowl"],
+		"收起，回到案前，第三处：只剩药碗")
+	await _shot("desk_step3")
 	await _click(SEALED_AT)
-	_check(sealed.is_open() and not slip.visible and dialogue.get_current_text() == director.SEALED_PACKETS_THOUGHT,
-		"再看：直接是“浮游花”，不再念旁白、不用再撕")
-	await _until_closed(dialogue)
-	await _frames(40)
+	await _click(Vector2(650, 400))
+	_check(not sealed.is_open() and not level.get_node("PacketsInspectView").is_open() and not dialogue.is_showing(),
+		"看过的两种药包点了没反应")
 
 
 ## `at` = 游戏区坐标（PSD 画布像素）。

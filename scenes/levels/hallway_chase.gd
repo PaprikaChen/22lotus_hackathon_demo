@@ -896,7 +896,6 @@ func _wire() -> void:
 	# 陷阱 B 是 RiverCrossing：同名 player_hit / ghost_hit 信号，接法不变。
 	_trap_b.ghost_hit.connect(_on_trap_ghost_hit.bind(_trap_b))
 	# 落闸震屏接在匾额画面的 slammed 上（真正砸到地面那一刻），见 _build_rewind_presentation。
-	_trap_a.ghost_passed_safely.connect(_on_ghost_passed_safely)
 	_ghost.caught_player.connect(_on_player_caught)
 	_ghost.hit_taken.connect(_on_ghost_wounded)
 	_ghost.died.connect(_on_ghost_died)
@@ -927,10 +926,6 @@ func _on_gate_slammed() -> void:
 	elif dist < half_view + PLAQUE_HALF_WIDTH:
 		_shake.shake(PLAQUE_SHAKE_FAR.x, PLAQUE_SHAKE_FAR.y)
 		_chase_audio.play_impact(_trap_a.global_position, -16.0)
-
-
-func _on_ghost_passed_safely(_ghost_node) -> void:
-	_show("匾额被你定住了——它跟着过来了！")
 
 
 func begin_precepts() -> void:

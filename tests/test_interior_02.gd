@@ -132,7 +132,7 @@ func _run_self_test() -> void:
 	_check(level.get_player_texture_path().ends_with("mom1.png"), "第 1 幕使用 mom1")
 	_check(is_equal_approx(absf((puppet.get_node("Sprite") as Sprite2D).scale.x),
 		(level.get_node("StageVisual") as Node2D).scale.x), "妈妈和布景同一比例（= PSD 里的大小）")
-	_check(caption.text == "姑娘只身千里,岂不惧乎?" and caption.visible,
+	_check(caption.text == "姑娘只身千里，岂不惧乎？" and caption.visible,
 		"第 1 幕摆完开演后右上字幕正确")
 
 	# 用真实 Area2D 触发第 1→2 幕，后续再用公共换幕入口快速遍历。

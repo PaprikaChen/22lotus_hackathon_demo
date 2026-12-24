@@ -65,7 +65,8 @@
     左侧可选立绘位，**分页显示**：`show_text(text, portrait, speaker)` 按行
     拆成句子，空格/ui_accept 逐句推进，末句后自动关闭并发 `closed` 信号；
     显示期间用 `begin_interaction(&"dialogue_box")` 锁玩家，空格不会触发
-    跳跃）。**所有**交互与对话文字统一走这个框，禁止各处自画浮动文字。
+    跳跃）。`ask()` 的选项文字全都能用鼠标点（移上去高亮、点下去选定），不受 `advance_on_click` 管。
+    **所有**交互与对话文字统一走这个框，禁止各处自画浮动文字。
     立绘：丽娘、丫鬟春香有默认立绘；家丁没有，只有调用方递了才显示（目前只有 c01 窗边偷听的
     剪影 `jiading_silhouette_portrait.png`，由 `tools/build_jiading_silhouette.py` 从 c03 突脸图生成，
     调色改脚本顶部的常量再重跑）。
@@ -129,6 +130,8 @@
     是**永久**实体阻挡：锁右边那片地方玩家永远走不进去，**开锁即自动跳转
     courtyard_02**（Director 的 `_enter_inner_courtyard()` → 关卡的
     `go_to_next_level()`，幂等）。已解锁时重进本关按 E 也走同一条路。
+    解开的那一刻写 Flag `courtyard_02.arrival_pending`，c02 开头（`_play_arrival()`）停一拍，
+    丽娘说三句关于这把锁的话（`ARRIVAL_THOUGHT`），说完清掉 Flag 再存档，所以只说一次。
   - `scripts/ui/screen_fade.gd` + `scenes/ui/screen_fade.tscn`（ScreenFade，
     layer 95）：**项目唯一可复用的全屏淡入淡出**，`fade_out()` / `fade_in()`
     均可 await，重入自动掐掉上一个 Tween。只管画面黑白，不锁玩家不切场景。
@@ -166,6 +169,8 @@
     可跑）；`tests/test_rotary_lock_view.tscn` 是占位视觉的肉眼检查房。
 - 箱笼碎片 / 两次翻墙（2026-11-16，灰盒，台词全部占位）：流程见
   `DEMO_STORY_FLOW.md` c01 表第 5a、11–15 步，c02 表第 5a 步，c03 表第 9a、10a–10e 步。
+  - **c01 落地**（2026-12-24 用户定稿）：新档第一次进关，等前情提要的黑幕淡完，丽娘说要找出路（三页，`_play_landing()`）。
+    靠存档的 `use_level_spawn` 认“刚落地”，写 `courtyard_01.landed` 只说一次；F6 单开没有新档，不会出。
   - **c01 第一次**（`courtyard_01_story_director.gd`）：Flag
     `courtyard_01.cat_encountered` / `wall_examined` / `wall_attempt_finished`。
     墙下固定着 `Props/WestWall/BoxSkeleton`（箱子的底座 + 后板，和 c03 同一副；纯静态、一直显示，
@@ -341,7 +346,7 @@
     `Cover` / `LanternLight` 逐像素相同，没有重复挂。
     突脸 = `scripts/components/peek_scare.gd`（不挂 class_name）：玩家第一次走过 `trigger_x` → `Art` 按
     `positions` 逐个闪现 → 淡出，写持久 Flag `courtyard_03.scare.*` 不再播；`required_flag` 可加门槛，
-    `sting` 留着接音效（当前静默）。**触发点、时长和先后都是占位，节奏归用户定**：去程 花窗家丁 x1600（见下）、柳树妈妈 x3600（用户要求妈妈别贴画面边，从 x3300 右挪：丽娘停在下桥处，妈妈约在画面七成处）；回程（`incense_memory_finished` 之后）墓碑妈妈 x4850、灯笼区花窗家丁 x6350。
+    `sting` 接音效：两处妈妈都用 c01 柳树石像那声 `sfx/scare/statue_flash_scrape.wav`（用户 2026-12-24 定），两处家丁静默。**触发点、时长和先后都是占位，节奏归用户定**：去程 花窗家丁 x1600（见下）、柳树妈妈 x3600（用户要求妈妈别贴画面边，从 x3300 右挪：丽娘停在下桥处，妈妈约在画面七成处）；回程（`incense_memory_finished` 之后）墓碑妈妈 x4850、灯笼区花窗家丁 x6350。
     花窗家丁：`Art` 下 `Servant1..5` 是 PSD 里的五个位置（用户给图定的：第一扇窗三个、第二扇两个，全部正着）。用户 2026-12-24 定的五帧：
     左窗一个 → 右窗两个 → 五个一起 → 还是五个 → 硬切消失（`step_children` 写每帧亮谁，每帧 0.35 秒，共 1.4 秒），静音，不停住玩家。
     触发线 x1600：保证右窗已经进画面、五个全出来时丽娘还没走到窗前挡住。
@@ -494,12 +499,17 @@
     旁白关掉后按住“安神花”签往里拖（`scripts/ui/peel_slip.gd` 管鼠标，`paper_peel.gdshader` 画卷起来的纸，绳子压在签上面）；没撕过头松手会贴回去，
     撕过头整张飘走露出“浮游花”，停 `reveal_seconds` 再由丽娘说 `SEALED_PACKETS_THOUGHT`。没撕就离开不算看过；撕过落 `interior_01.sealed_packets_seen`，
     之后再看直接是“浮游花”，只说丽娘那句。签背 `slip_top_back.png` 是脚本从正面推出来的，不是画师画的；背后压暗的书案就是还开着的案面画中画，没有另导。
-    第一次**看过碗里再放下碗**接失焦和回忆，回忆完也回到案前。两种药包都看过落 `interior_01.medicine_packets_seen`；碗或药包还差一样，
+    **案上一次只开放一处**（2026-12-24 用户定）：打开的药包 → 没打开的药包 → 药碗，看完一处才换下一处出眼睛图标，没看完就一直是它；
+    Director 的 `_open_next_desk_hotspot()` 按现有 Flag 推出轮到哪处，再调 `limit_hotspots()`，没有另存进度。回忆放过之后三处全部开放，随便重看。
+    **案上的线索全看过才接失焦和回忆**（2026-12-24 用户定，原来看过碗里就接）：碗里、碗底、打开的药包、撕开药签的药包，
+    最后一样收起、回到案前时接上（`_is_desk_explored()` → `_play_desk_memory()`），回忆完也回到案前。碗里 / 碗底落 `interior_01.bowl_inside_seen` /
+    `interior_01.bowl_bottom_seen`，两种药包都看过落 `interior_01.medicine_packets_seen`；还差一样，
     调查点就保持「还有东西」（`_apply_medicine_desk_unread()`）；木头该不该醒等离开书案再看。旁白在 Director 的
     `BOWL_TEXT` / `BOWL_DETAIL_TEXTS` / `OPEN_PACKET_TEXT` / `SEALED_PACKETS_TEXT`。
     窗边石头 `Props/stones` → `stones_inspect_view.tscn`（2026-12-24，顶替 `StoneOverlay`）：四块石头各说来处，纸条点开换近景，文字在 `STONE_TEXTS`。屏风画像
     `Props/ScreenPortrait`（x3500）→ `portrait_inspect_view.tscn`，第一次看（2026-12-24 用户定稿）：
-    合上的画卷 + 两个选项「伸手揭开 / 先绕到画前仔细观察」（选后者多一句过渡；`ask("")` = 只出选项、不带问句）→
+    合上的画卷 + 两个选项「伸手揭开 / 先绕到画前仔细观察」（选后者多一句过渡；`ask("")` = 只出选项、不带问句；
+    鼠标点画卷 = 伸手揭开，念过渡句时点也直接揭开：`Cover/Press` → `cover_pressed`）→
     `open_cover()`：旧绳淡掉、画从天杆往下慢慢垂开（`assets/shaders/scroll_unroll.gdshader` 挂在 Base 上，
     用时 `untie_seconds` / `unroll_seconds`）→ 三句旁白 → 簪子 / 衣服 / 落款三处特写留在画旁，点开哪处就出哪处的旁白
     （Director 的 `PORTRAIT_DETAIL_TEXTS`，键 = 热点节点名；说完才能点别处或离开）。展开过落
@@ -526,7 +536,7 @@
     （`scripts/components/keepsake_glow.gd`）发金光并隔 9 秒响一声 → 梦奁那一页出现「拿出来看」
     （`MemoryBoxUI.set_entry_action()` / `entry_action_pressed`：UI 只报 id，不知道会发生什么；
     放「按 Tab 打开梦奁」的提示之前调 `open_through_dialogue(对话框)`，字一出来按 Tab 就能直接开，c01 收木板那句也用它）→
-    `LidGapView`（`scripts/ui/lid_gap_view.gd`，箱盖缺角被金光填上）→ `Cutscenes/MotherMonologue`
+    `LidGapView`（`scripts/ui/lid_gap_view.gd`，箱盖缺角被金光填上，没有台词，停 `lid_gap_hold` 秒自己接下去）→ `Cutscenes/MotherMonologue`
     （`scripts/narrative/mother_monologue.gd`：台词、街声时机、哪几句垫画都在它的 `LINES` 里；自己建一块
     NarrationOverlay 垫在 57 层，说到箱子来历那句配 `travel_box.png`
     （`tools/render_travel_box.gd` 用拼箱子的 3D 模型拍的），“攀上墙头”到“一墙之隔”那几句黑底换成假回忆第 1 帧那张画（`add_picture()` / `set_text_style()`，
@@ -535,7 +545,7 @@
     点「拿出来看」时 Director `fade_in()`，真相开演前用 `use_music()` 交过去，第一次花屏卡住、褪色时停，之后不再响）→ `Cutscenes/WallTruth`
     （`scripts/narrative/mother_wall_truth_cutscene.gd`，**继承** c03 的假回忆演出，只改写帧数 / 图层 /
     画面位置三个钩子；灵堂出现时放 `bell_sound`（单独一个播放器，余音和木鱼叠着）、飘白纸钱
-    `scripts/components/paper_coins.gd`；灵堂现在没有台词，静停 `mourning_hold` 秒自己往下演，要加回来用 `wait_for_release` / `mourning_shown` / `release()`）→ 落
+    `scripts/components/paper_coins.gd`（2026-12-24 用户定：盖在香炉上面，所以在压暗层之外，由演出按压暗程度给它调暗）；灵堂现在没有台词，静停 `mourning_hold` 秒自己往下演，要加回来用 `wait_for_release` / `mourning_shown` / `release()`）→ 落
     `interior_01.wall_truth_seen` → 黑一会儿、亮回屋里 → 香炉。读档停在哪一步都能接上。
     素材 `assets/art/cg/wall_truth/` 由 `tools/split_wall_truth_psd.py` 从「妈妈跳墙真回忆.psd」导出，
     和假回忆相同的帧直接用 `wall_memory/`；同样别 preload。
@@ -552,7 +562,7 @@
     `assets/shaders/prop_grade.gdshader`（去色 / 压对比 / 乘纸色，参数在 Grade 组），只有
     `ember_keep_rect` 里香头那粒红火星保留原色，另挂一盏会轻微跳动的小暖光 `EmberTip`
     （Ember Tip 组）；烟不调色。调查 → 锁输入（`incense_burner`）→ 第一次先出丽娘两句
-    （「这香炉，何时出现在这里的？」「这一次……是娘的回忆吗？」）→ `DialogueBox.ask` 问
+    （「这香炉，何时出现在这里的？」「这一次……又是与娘有关的回忆吗？」）→ `DialogueBox.ask` 问
     「是否点燃香炉？」是/否（选项和问题同时出）；选是 → 换点燃图、炉口火光、烟升起，落
     `interior_01.incense_lit` → 再问「是否进入浮烟回忆？」；任何一步选否都直接还输入，
     下次调查跳过两句对白，已点燃就直接问进不进。进入 → `IncenseFade` 白幕 → 颜色沉成黑
@@ -624,7 +634,9 @@
     **首次教学**（之前的关卡都没有用过它）：用户定的方向是陷阱 A 介绍效果
     和用法、陷阱 B 让玩家自己发现并练习。开场由 hallway_chase_story_director.gd 演（锁输入，全用丽娘对话框）：
     “我这是在哪？”（受惊脸）→ Player.scripted_jump() 原地试跳一次 → “身体突然变得轻快了很多……”（受惊脸）→
-    “罢了，且往前头寻条出路罢。”（默认平静立绘）→ 读完交还操作（2026-12-20 用户定）。首次走到浮游花裂隙左沿前 42px 暂停，
+    “罢了，且往前头寻条出路罢。”（默认平静立绘）→ 读完交还操作（2026-12-20 用户定），
+    同时 `Bgm`（原 c04 那首，2026-12-24 用户挪来）慢慢淡入，被抓重试不断；家丁死亡演出一开始（`chase_won`）用 `bgm_win_fade_seconds`（默认 4 秒，在 StoryDirector 上调）
+    慢慢淡到停，之后到离关都不再响（2026-12-24 用户定）；c04 自己的 `Bgm` 关了自动播放。首次走到浮游花裂隙左沿前 42px 暂停，
     按住右方向再按空格起跳。首次接近匾额时停步，听到砸落后丽娘说话，读完对齐上升段，暂停等 Shift，恢复后沿用正常渐停。
     穿过匾额后才单独提示松手回充，松手后再提示未蓄满也可用，全程不停步。第一次施法蓄力条照常消耗
     （2026-12-20 试过冻住到穿过匾额，用户否掉：怕玩家不重视蓄力条）。

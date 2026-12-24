@@ -2,6 +2,7 @@ extends Node2D
 ## courtyard_02 药圃 → 石像睁眼 → 石像暗格 → 药圃笔记的冒烟测试（`[TEST:c02_statue]` 行）。
 ##
 ## 覆盖：
+##   · 从 c01 开锁过来：停一拍，丽娘在出生点说三句关于锁的话，期间不能动；说完清标记，重进不再说
 ##   · 新开局石像闭眼、不能调查；调查药圃，字和丽娘接的那段都说完，石像睁眼
 ##   · 没走开之前不说话；走开几步（真的按键走）自动说自语，说完中间那尊亮起、能调查；
 ##     往左走也一样，人已经站在石像范围里时提示照样出得来
@@ -19,6 +20,7 @@ extends Node2D
 ## headless 自动跑并退出（退出码 = 失败数）。
 
 const LEVEL_SCENE := "res://scenes/levels/courtyard_02.tscn"
+const FLAG_ARRIVAL := &"courtyard_02.arrival_pending"
 const FLAG_NOTE := &"courtyard_02.herb_note_found"
 const FLAG_AWAKE := &"courtyard_02.statues_awake"
 const FLAG_NOTICED := &"courtyard_02.statues_noticed"
@@ -29,7 +31,7 @@ const STATUES_THOUGHT := "嗯？刚刚这些石像就是睁着眼睛的吗？"
 const NOTE_FIRST_LINE := "找到了被藏起来的笔记。"
 const NOTE_THOUGHT_END: Array[String] = [
 	"怀瑾是阿爹的字，此人与阿爹是什么关系，竟如此亲昵地称呼。",
-	"我从未听闻府中曾有过这样一位…云游，会是阿爹的旧友吗。",
+	"我从未听闻府中曾有过这样一位……云游，会是阿爹的旧友吗？",
 ]
 const INPUT_LOCK := &"statue_compartment_inset"
 ## 下巴机关在画中画 Frame 里的原始 y（PSD 像素，见 statue_compartment_view.tscn）。
@@ -48,6 +50,7 @@ func _run_self_test() -> void:
 	WorldTimeManager.reset_state()
 	_clear_flags()
 	MemoryManager.reset()
+	await _test_arrival()
 	StoryFlagManager.set_flag(FLAG_C01_INCENSE)
 	await _test_full_flow()
 	_clear_flags()
@@ -65,8 +68,40 @@ func _run_self_test() -> void:
 
 func _clear_flags() -> void:
 	for flag: StringName in [FLAG_NOTE, FLAG_AWAKE, FLAG_NOTICED, FLAG_GARDEN_INSPECTED, FLAG_FRAGMENT,
-			FLAG_C01_INCENSE]:
+			FLAG_C01_INCENSE, FLAG_ARRIVAL]:
 		StoryFlagManager.clear_flag(flag)
+
+
+func _test_arrival() -> void:
+	StoryFlagManager.set_flag(FLAG_ARRIVAL)
+	var level := (load(LEVEL_SCENE) as PackedScene).instantiate()
+	add_child(level)
+	await _wait_frames(3)
+	var p: Player = level.get_node("Player")
+	var dialogue = level.get_node("DialogueBox")
+	var director = level.get_node("StoryDirector")
+	_check(director.FLAG_ARRIVAL_PENDING == FLAG_ARRIVAL, "开头：和 c01 用的是同一个标记")
+	_check(p.is_input_locked() and not dialogue.is_showing(), "开头：先锁住输入停一拍，不马上出字")
+	await _wait_seconds(director.ARRIVAL_BEAT_SECONDS + 0.2)
+	var lines: PackedStringArray = director.ARRIVAL_THOUGHT.split("\n")
+	_check(lines.size() == 3, "开头：分三句")
+	for line in lines:
+		_check(dialogue.get_current_text() == line and p.is_input_locked(), "开头：丽娘说：%s" % line)
+		_check(StoryFlagManager.has_flag(FLAG_ARRIVAL), "开头：没说完先不清标记")
+		dialogue.advance()
+	await _wait_frames(2)
+	_check(not dialogue.is_showing() and not p.is_input_locked(), "开头：说完还输入")
+	_check(not StoryFlagManager.has_flag(FLAG_ARRIVAL), "开头：说完清掉标记")
+	level.queue_free()
+	await _wait_frames(2)
+
+	level = (load(LEVEL_SCENE) as PackedScene).instantiate()
+	add_child(level)
+	await _wait_seconds(level.get_node("StoryDirector").ARRIVAL_BEAT_SECONDS + 0.2)
+	_check(not level.get_node("DialogueBox").is_showing() and not level.get_node("Player").is_input_locked(),
+		"开头：重进不再说")
+	level.queue_free()
+	await _wait_frames(2)
 
 
 func _test_full_flow() -> void:

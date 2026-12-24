@@ -378,7 +378,7 @@ func _lines_for(step: int) -> Array:
 				_line(CHILD_LINIANG, "不来了。", 5, &"gust"),
 				_line(CHILD_CHUNXIANG, "怎得不来了？"),
 				_line(CHILD_LINIANG,
-					"她说，小孩子不能老在梦里待着。\n\n她还说，无论是否能相见\n\n我好好的，她就放心了。", 6),
+					"她说，小孩子不能老在梦里待着。\n\n她还说，无论是否能相见，\n\n我好好的，她就放心了。", 6),
 			]
 	return []
 

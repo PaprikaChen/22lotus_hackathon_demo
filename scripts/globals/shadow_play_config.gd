@@ -40,7 +40,7 @@ const STAGES: Array[Dictionary] = [
 	{
 		# 出场位置 = PSD 里妈妈站的地方，不挡住左边那条小鱼。
 		"spawn_x": 481.0, "exit_x": 1370.0, "ground_y": 673.0, "player_scale": 1.0,
-		"caption": "姑娘只身千里,岂不惧乎?", "caption_position": Vector2(800.0, 150.0),
+		"caption": "姑娘只身千里，岂不惧乎？", "caption_position": Vector2(800.0, 150.0),
 		"caption_size": Vector2(400.0, 80.0), "caption_alignment": HORIZONTAL_ALIGNMENT_RIGHT,
 		"left_bound": 70.0, "background": CURTAIN_PATH,
 		"player_texture": MOM1_PATH, "player_anchor": MOM1_ANCHOR,

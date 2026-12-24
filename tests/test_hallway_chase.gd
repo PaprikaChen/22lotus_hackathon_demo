@@ -29,6 +29,7 @@ func _ready() -> void:
 	var headless := DisplayServer.get_name() == "headless"
 	if headless:
 		await _test_enter_from_black()
+		await _test_bgm_without_opening()
 	var packed := load(LEVEL_SCENE) as PackedScene
 	_level = packed.instantiate()
 	add_child(_level)
@@ -65,6 +66,18 @@ func _test_enter_from_black() -> void:
 	_check(dialogue.is_showing() and dialogue.get_current_text().contains("在哪") and player.is_input_locked(),
 		"亮完丽娘才说第一句")
 	_check(not StoryFlagManager.has_flag(FLAG_ENTER_FADE), "亮完清掉交接 Flag")
+	level.queue_free()
+	await _wait_frames(3)
+
+
+## 不演开场的进关（中途读档走同一条分支）：没有对白可等，配乐直接淡入。
+func _test_bgm_without_opening() -> void:
+	var level = (load(LEVEL_SCENE) as PackedScene).instantiate()
+	level.jump_tutorial_enabled = false
+	add_child(level)
+	await _wait_frames(3)
+	var bgm: LevelBgm = level.get_node("Bgm")
+	_check(not level.get_node("DialogueBox").is_showing() and bgm.playing, "不演开场时配乐直接淡入")
 	level.queue_free()
 	await _wait_frames(3)
 
@@ -121,8 +134,12 @@ func _run_self_test() -> void:
 	_check(dialogue.is_showing() and dialogue.get_current_text().contains("出路")
 		and face.texture == dialogue.liniang_portrait and _body.is_input_locked(),
 		"「罢了」那句转回平静立绘")
+	var bgm: LevelBgm = _level.get_node("Bgm")
+	_check(not bgm.playing, "开场对白没读完之前没有配乐")
 	dialogue.advance()
 	await _wait_frames(2)
+	_check(bgm.playing and bgm.is_fading() and bgm.volume_db < bgm.bgm_volume_db - 20.0,
+		"落地后的对白读完，配乐从极轻慢慢淡入")
 	_check(not dialogue.is_showing() and not _body.is_input_locked(), "开场三句读完才交还操作")
 	Input.action_press(&"jump")
 	await _wait_frames(2)
@@ -732,6 +749,8 @@ func _run_self_test() -> void:
 		"胜负已定后家丁停在匾额右边，不抓人（最左 %.0f）" % ghost_min_x[0])
 	_check(ghost.is_dead(), "胜负已定后补上匾额那一击，家丁死亡")
 	_check(ghost.visible and ghost.modulate.a > 0.99, "受伤演出期间家丁还没开始消散")
+	_check(bgm.playing and bgm.is_fading() and bgm.volume_db > bgm.bgm_volume_db - 10.0,
+		"死亡演出刚开始：配乐还在响（被抓重试没断过），开始慢慢淡出（%.1f dB）" % bgm.volume_db)
 	_check(_level._phase == 2 and StoryFlagManager.has_flag(FLAG_GHOST_DEFEATED),
 		"切到鬼死阶段并记下家丁已死")
 	_check(not _body.is_chase_mode() and _body.jump_enabled, "家丁死后关掉追逐模式")
@@ -747,6 +766,7 @@ func _run_self_test() -> void:
 	_check(not _level.get_node("Background/RewindAmbience").is_looping(), "鬼死后倒放循环停止")
 	await _check_plaque_kill(ghost, trap_a)
 	_check(not _body.is_input_locked(), "击杀演出放完才还输入")
+	_check(not bgm.playing, "死亡演出放完，配乐已经停了")
 	var faded: bool = await _until(func() -> bool: return not ghost.visible, 120)
 	_check(faded, "受伤演出结束后家丁消散")
 	var flower_gone: bool = await _until(_level._flower.is_vanished, 120)
@@ -820,6 +840,7 @@ func _run_self_test() -> void:
 	_check(not view.is_open() and not dialogue.is_subtitle_active(), "离场前画中画和字幕都收掉")
 	_check(not shadow.visible and shadow._gone, "碎片不起第二道母亲影子")
 	_check(exited and left[0].ends_with("courtyard_04.tscn"), "黑屏后切去 courtyard_04")
+	_check(not bgm.playing, "打败家丁之后到离关，配乐没有再响")
 	_check(fade.is_opaque(), "切场景时屏幕是黑的")
 	_check(StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "交接 Flag 已写下，醒来在下一关演")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE),
@@ -839,6 +860,7 @@ func _run_self_test() -> void:
 	var skipped: bool = await _until(func() -> bool: return forwarded.size() == 1, 30)
 	_check(skipped and forwarded[0].ends_with("courtyard_04.tscn"), "带着 Flag 进关直接转去 courtyard_04")
 	_check(ghost.is_dormant() and not ghost.visible, "重进关卡不重演追逐")
+	_check(not _level.get_node("Bgm").playing, "黑屏转走时不起配乐")
 	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "重进关卡不会再演一次醒来")
 	StoryFlagManager.clear_flag(FLAG_GHOST_DEFEATED)
 	StoryFlagManager.clear_flag(&"hallway_chase.precepts_seen")
@@ -1291,6 +1313,9 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 	_check(hand_gap < 8.0, "家丁的手扣在 PSD 参考层画的腰上，不再拖走影子（差 %.1fpx）" % hand_gap)
 	var dissolving := await _until(func() -> bool:
 		return float(shadow._look.get_shader_parameter(&"dissolve")) > 0.25, 180)
+	var bgm: LevelBgm = _level.get_node("Bgm")
+	_check(bgm.playing and bgm.is_fading() and bgm.volume_db < bgm.bgm_volume_db - 20.0,
+		"家丁散墨时配乐已经很轻，还没断（%.1f dB）" % bgm.volume_db)
 	_check(dissolving and boss._ink_material != null and is_equal_approx(
 		float(shadow._look.get_shader_parameter(&"dissolve")),
 		float(boss._ink_material.get_shader_parameter(&"dissolve"))), "家丁和影子用同一进度散去")

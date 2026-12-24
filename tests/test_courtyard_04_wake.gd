@@ -29,6 +29,7 @@ func _run_self_test() -> void:
 	var dialogue = level.get_node("DialogueBox")
 	var director = level.get_node("StoryDirector")
 	_check(fade.is_opaque(), "进关第一帧就是黑的")
+	_check(not level.get_node("Bgm").playing, "本关背景音乐先关掉了")
 	var spawn_x: float = level.get_node("SpawnPoint").position.x
 	await _wait_frames(3)
 	_check(absf(body.global_position.x - spawn_x) < 2.0, "醒在下一关的开头")

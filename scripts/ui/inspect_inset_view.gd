@@ -7,6 +7,7 @@ extends CanvasLayer
 ## 场景约定（`Root/Frame` 下，全部用 PSD 画布像素摆放，画布 = 1472×648 的游戏区）：
 ##   Cover     可选。先盖着的样子（合上的画卷）；调用方调 `open_cover()` 展开成 Base。
 ##             Base 挂了 `scroll_unroll.gdshader` 就从天杆往下慢慢垂开，没挂就直接淡入。
+##             下面可以放一个 `Press`（点击范围，里面同样是 Eye / Hand）：合着的时候点它发 `cover_pressed`。
 ##   Base      物品大图。
 ##   Hotspots  每个子节点一处可调查区域（矩形就是点击范围），里面的 Eye 是平时的
 ##             眼睛图标，Hand 是鼠标移上去时的手。
@@ -21,6 +22,7 @@ extends CanvasLayer
 
 signal detail_shown(id: StringName)
 signal hotspot_pressed(id: StringName) ## 点了没有同名细节图的区域
+signal cover_pressed ## 还合着的时候点了 Cover；要不要展开由调用方决定
 signal leave_requested
 
 ## true = 细节图顶替大图，再点一下回到大图（药碗换角度）；
@@ -47,6 +49,7 @@ signal leave_requested
 @onready var _frame: Control = $Root/Frame
 @onready var _base: Control = $Root/Frame/Base
 @onready var _cover: Control = get_node_or_null(^"Root/Frame/Cover") as Control
+@onready var _cover_press: Control = get_node_or_null(^"Root/Frame/Cover/Press") as Control
 @onready var _hotspots: Control = $Root/Frame/Hotspots
 @onready var _details: Control = $Root/Frame/Details
 @onready var _hint: Control = $Root/Hint
@@ -75,6 +78,10 @@ func _ready() -> void:
 		hotspot.gui_input.connect(_on_hotspot_gui_input.bind(hotspot))
 		hotspot.mouse_entered.connect(_set_hovered.bind(hotspot, true))
 		hotspot.mouse_exited.connect(_set_hovered.bind(hotspot, false))
+	if _cover_press != null:
+		_cover_press.gui_input.connect(_on_cover_gui_input)
+		_cover_press.mouse_entered.connect(_set_hovered.bind(_cover_press, true))
+		_cover_press.mouse_exited.connect(_set_hovered.bind(_cover_press, false))
 	set_process(false)
 
 
@@ -111,11 +118,16 @@ func open(interactive: bool = true, covered: bool = true) -> void:
 		detail.visible = false
 	for hotspot: Control in _hotspots.get_children():
 		_set_hovered(hotspot, false)
+	if _cover_press != null:
+		_set_hovered(_cover_press, false)
 	_layout()
 	_refresh()
 	_open = true
 	_root.visible = true
 	_fade_to(1.0)
+	# 合着的时候也能点 Cover，同样要先看够 min_view_seconds，所以现在就开始计时。
+	_view_time = 0.0
+	set_process(_covered)
 	if interactive:
 		begin_inspecting()
 
@@ -162,6 +174,7 @@ func open_cover() -> void:
 	if not _open or not _covered:
 		return
 	_covered = false
+	_refresh()
 	_base.visible = true
 	_set_unroll(0.0)
 	_fade_in(_base, untie_seconds)
@@ -243,10 +256,21 @@ func _on_hotspot_gui_input(event: InputEvent, hotspot: Control) -> void:
 			hotspot_pressed.emit(hotspot.name)
 
 
+## 合着的时候还没轮到 `_interactive`（多半有对白框等着选），所以单独判断。
+func _on_cover_gui_input(event: InputEvent) -> void:
+	if _open and _covered and _is_left_press(event):
+		_cover_press.accept_event()
+		cover_pressed.emit()
+
+
 func _is_click(event: InputEvent) -> bool:
+	return _interactive and _is_left_press(event)
+
+
+func _is_left_press(event: InputEvent) -> bool:
 	var mouse := event as InputEventMouseButton
 	return mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT \
-		and _interactive and _view_time >= min_view_seconds
+		and _view_time >= min_view_seconds
 
 
 func _set_hovered(hotspot: Control, hovered: bool) -> void:
@@ -260,6 +284,8 @@ func _refresh() -> void:
 	for hotspot: Control in _hotspots.get_children():
 		hotspot.visible = _interactive and not _covered and _current == &"" and _is_available(hotspot.name) \
 			and (details_replace_base or not _seen.has(hotspot.name))
+	if _cover_press != null:
+		_cover_press.visible = _covered
 	_hint.visible = _interactive
 
 

@@ -9,9 +9,10 @@ extends Node2D
 ##   · 红布条 4 帧在动
 ##   · 突脸：走过触发线才闪现、播完消失、写持久 Flag；假山花窗家丁左窗一个 → 右窗两个 → 五个停两帧；柳树妈妈带演出
 ##     （停住 + 收黑边 + 妈妈自己快闪两下、现身后两秒淡出，屏幕不闪 + 放黑边解锁）；
+##     两处妈妈出现的同一刻放音效（和 c01 柳树石像同一个）；
 ##     回程那两处（墓碑妈妈、灯笼区花窗家丁）香炉回忆做完之前不触发；重进本关不再播
 ##   · 走过主门：草丛那句限时字幕，不锁玩家，只出一次
-##   · 墓碑调查：丽娘的对白，中间碑文那句是字幕
+##   · 墓碑调查：丽娘的对白，最后碑文那句是字幕；不露出是谁的墓
 ##   · 眼珠跟着玩家左右偏
 ##   · 墙下木箱：回忆前和解灯谜时压暗，回忆结束恢复
 ##   · 红色人头灯笼 + 红光：原版灯笼和解灯谜（灯谜版灯笼）时都收着；香炉回忆结束后
@@ -36,6 +37,7 @@ const STORY_FLAGS: Array[StringName] = [
 	&"courtyard_03.wall_attempt_finished",
 ]
 const GROUND_Y := 600.0
+const MOTHER_STING := "res://assets/audio/sfx/scare/statue_flash_scrape.wav"
 
 var _pass_count := 0
 var _fail_count := 0
@@ -204,10 +206,13 @@ func _test_first_pass() -> void:
 	_check(willow.is_playing(), "按住右键走到 x3600：演出开始")
 	await _wait_seconds(0.1)
 	_check(p.call(&"is_input_locked"), "走过 x3600：玩家当场停住（输入锁住）")
+	var willow_sting := _sting_of(willow)
 	_check(not willow_art.visible, "黑边收好之前妈妈还没出来")
+	_check(willow_sting != null and not willow_sting.playing, "柳树妈妈：音效接上了，没提前响")
 	var stop_x := p.global_position.x
 	while not willow_art.visible and willow.is_playing():
 		await get_tree().process_frame
+	_check(willow_sting != null and willow_sting.playing, "柳树妈妈：第一下亮起的同一刻放音效")
 	_check(is_equal_approx(float(bars.get(&"gameplay_height")), 590.0), "上下黑边收到 590（同追逐战击杀演出）")
 	_check(absf(p.global_position.x - stop_x) < 1.0 and sprite.animation == &"idle"
 		and p.call(&"get_state") == Player.State.INTERACT,
@@ -234,7 +239,7 @@ func _test_first_pass() -> void:
 	_check(not lantern_window.has_played() and not lantern_window.get_node("Art").visible,
 		"回忆前走过灯笼区：花窗家丁不出现")
 
-	# 墓碑：丽娘两句 → 碑文字幕（下黑边、没有说话人） → 丽娘一句 → 关框解锁
+	# 墓碑：丽娘两句 → 碑文字幕（下黑边、没有说话人，不露名字） → 关框解锁
 	var dialogue: Node = level.get_node("DialogueBox")
 	var speaker: Label = dialogue.get_node("Root/Panel/Margin/HBox/TextColumn/SpeakerLabel")
 	p.global_position = Vector2(5425.0, GROUND_Y)
@@ -243,8 +248,7 @@ func _test_first_pass() -> void:
 	var expected: Array[String] = [
 		"刚刚这里好像没有墓碑，什么时候出现的？",
 		"蜡烛也都自己点燃了……",
-		"墓碑上的字不知为何已经看不清了，只能模糊辨认出“云游”二字。",
-		"云游，竟然已经死了吗……",
+		"墓碑上的字不知为何已经看不清了，认不出是谁的墓碑。",
 	]
 	for line: String in expected:
 		if line != expected[0]:
@@ -304,6 +308,7 @@ func _test_return_pass() -> void:
 	var tomb_log := await _watch_blackouts(tomb)
 	_check(int(tomb_log["shows"]) == 1 and tomb_log["shown_in_black"] and tomb_log["hidden_in_black"]
 		and int(tomb_log["blackouts"]) >= 3, "墓碑妈妈也是全屏闪黑、只露一面")
+	_check(tomb_log["sting_on_time"] and not tomb_log["sting_early"], "墓碑妈妈：出现的同一刻放音效")
 	_check(not tomb.get_node("Art").visible, "墓碑妈妈播完消失")
 	p.global_position = Vector2(6400.0, GROUND_Y)
 	await _wait_seconds(0.1)
@@ -389,11 +394,23 @@ func _watch_flashes(scare: Node) -> Dictionary:
 	return log
 
 
-## 从现在盯到播完：黑了几下、`Art` 出现几次、在第几下黑时出现、露面多久、出现和消失是不是都藏在黑里。
+## 突脸的音效播放器（没接 `sting` 就是 null）；顺便确认用的是 c01 柳树石像那一个。
+func _sting_of(scare: Node) -> AudioStreamPlayer:
+	for child: Node in scare.get_children():
+		var player := child as AudioStreamPlayer
+		if player != null and player.stream != null and player.stream.resource_path == MOTHER_STING:
+			return player
+	return null
+
+
+## 从现在盯到播完：黑了几下、`Art` 出现几次、在第几下黑时出现、露面多久、出现和消失是不是都藏在黑里、
+## 音效是不是在出现的同一刻响。
 func _watch_blackouts(scare: Node) -> Dictionary:
 	var art: CanvasItem = scare.get_node("Art")
 	var log := {"blackouts": 0, "shows": 0, "appear_on": 0, "seen_ms": 0,
-		"shown_in_black": true, "hidden_in_black": true, "covers_screen": true, "opaque": true}
+		"shown_in_black": true, "hidden_in_black": true, "covers_screen": true, "opaque": true,
+		"sting_on_time": false, "sting_early": false}
+	var sting := _sting_of(scare)
 	var was_black := false
 	var was_visible := art.visible
 	var seen_from := 0
@@ -410,12 +427,14 @@ func _watch_blackouts(scare: Node) -> Dictionary:
 			log["shows"] += 1
 			log["appear_on"] = log["blackouts"]
 			log["shown_in_black"] = log["shown_in_black"] and is_black
+			log["sting_on_time"] = sting != null and sting.playing
 		elif was_visible and not art.visible:
 			log["hidden_in_black"] = log["hidden_in_black"] and is_black
 		if art.visible and not is_black and seen_from == 0:
 			seen_from = Time.get_ticks_msec()
 		elif seen_from > 0 and is_black and log["seen_ms"] == 0:
 			log["seen_ms"] = Time.get_ticks_msec() - seen_from
+		log["sting_early"] = log["sting_early"] or (log["shows"] == 0 and sting != null and sting.playing)
 		was_black = is_black
 		was_visible = art.visible
 		await get_tree().process_frame

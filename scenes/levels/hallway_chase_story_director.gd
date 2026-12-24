@@ -19,12 +19,17 @@ const PRECEPTS_STEPS := [
 	[1, 0.35, 0.32],
 	[1, 0.0, 0.3],
 ]
+## 家丁的死亡演出一开始，配乐用多久慢慢淡到停。演出从开场到家丁散尽约 4.1 秒，默认正好散完就静。
+@export_range(0.0, 15.0, 0.1, "suffix:s") var bgm_win_fade_seconds: float = 4.0
+
 const LookAround := preload("res://scripts/narrative/look_around_sequence.gd")
 const SCARED := preload("res://assets/art/sprites/liniang/liniang_portrait_scared.png")
 @onready var _text_trigger: Area2D = $"../PreceptsTrigger"
 @onready var _player: Player = $"../Player"
 @onready var _dialogue: CanvasLayer = $"../DialogueBox"
 @onready var _fade: ScreenFade = $"../ScreenFade"
+## 关卡配乐。场景里关掉了进关自动播放：开场试跳落地后的对白读完，才慢慢淡入（时长在节点上调）。
+@onready var _bgm: LevelBgm = $"../Bgm"
 
 ## 上一关黑下来的时刻（毫秒）；-1 = 不知道（读档进来），从进关算起。
 static var _black_since_msec: int = -1
@@ -39,11 +44,17 @@ func _connect_actors() -> void:
 	_level.connect(&"ghost_trapped_in_river", _on_ghost_trapped_in_river)
 	_level.connect(&"window_reached", _on_window_reached)
 	_level.connect(&"plaque_approached", _on_plaque_approached)
+	_level.connect(&"chase_won", _on_chase_won)
 	_text_trigger.body_entered.connect(_on_precepts_entered)
 
 
 func _on_ghost_trapped_in_river() -> void:
 	_dialogue.show_subtitle("河只能困它一时……引去匾额下，或许能拦住它！", 5.0)
+
+
+## 死亡演出开始的那一刻发出。演出期间世界是暂停的，LevelBgm 的淡出不受影响；停了就不再响。
+func _on_chase_won() -> void:
+	_bgm.fade_out(bgm_win_fade_seconds)
 
 
 func _restore_story_state() -> void:
@@ -83,6 +94,7 @@ func _on_story_ready() -> void:
 		and _player.global_position.is_equal_approx(_level.get_default_spawn_position())
 	var enters_from_black := StoryFlagManager.has_flag(FLAG_ENTER_FADE_PENDING)
 	if not plays_opening and not enters_from_black:
+		_bgm.fade_in()  # 中途读档：开场早就演过了，配乐直接接上
 		return
 	_player.begin_interaction(STORY_LOCK)
 	if enters_from_black:
@@ -90,6 +102,7 @@ func _on_story_ready() -> void:
 	if plays_opening:
 		await _play_opening()
 	_player.end_interaction(STORY_LOCK)
+	_bgm.fade_in()
 
 
 ## 黑着停住 → 慢慢亮起。这里不另外存档：离开 c03 时那一档带着交接 Flag，

@@ -1,7 +1,7 @@
 extends Node
 ## 手动试玩：直接跳到 courtyard_01 尾部旋锁门口（野猫、西墙翻墙已过，木板已收）。
 ## 试转错提示：第 1 次出念头；第 2 次后关掉锁界面，门口依次发光；第 4 次跳过按钮亮一次。
-## 解开会真的切到 courtyard_02。
+## 解开会真的切到 courtyard_02，丽娘在那边开头说三句关于锁的话。
 
 const C01 := "res://scenes/levels/courtyard_01.tscn"
 const START_X := 8500.0

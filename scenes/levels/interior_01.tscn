@@ -524,9 +524,9 @@ shape = SubResource("InvestigationShape")
 position = Vector2(1908, 419)
 script = ExtResource("10")
 display_text = "靠墙立着一根旧马鞭。
-鞭柄很光滑，像是经常使用
+鞭柄很光滑，像是经常使用。
 木架上挂着残破斗笠。"
-thought_text = "看来云游并非普通的闺阁女子"
+thought_text = "看来云游并非普通的闺阁女子。"
 prompt_text = "查看破窗"
 inspected_flag = &"interior_01.inspected.investigation_point_02"
 
@@ -560,8 +560,8 @@ script = ExtResource("10")
 display_text = "一双适合远行的旧短靴。
 鞋底沾着不同颜色的泥土。
 红土、白沙，还有已经看不出颜色的干泥。"
-thought_text = "被放在这里应当是经常使用的，可她为什么后来会再也出不了房门了
-是生病了吗"
+thought_text = "被放在这里应当是经常使用的，可她为什么后来会再也出不了房门了？
+是生病了吗？"
 prompt_text = "查看镜屏"
 inspected_flag = &"interior_01.inspected.shoes"
 
@@ -602,7 +602,7 @@ position = Vector2(2323, 304)
 script = ExtResource("13")
 display_text = "书架上堆满卷轴与书册，要拿一本看看吗？"
 options = PackedStringArray("拿一个卷轴", "拿一本书册")
-option_texts = PackedStringArray("摊开卷轴，册名是《云州最受欢迎饭店排行榜》", "翻开书册，书名是《野外求生应急指南》")
+option_texts = PackedStringArray("摊开卷轴，册名是《云州最受欢迎饭店排行榜》。", "翻开书册，书名是《野外求生应急指南》。")
 prompt_text = "查看书架"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/Books"]

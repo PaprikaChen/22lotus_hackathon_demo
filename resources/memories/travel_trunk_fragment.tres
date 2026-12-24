@@ -21,7 +21,7 @@ description = "又找到一块同样的箱板。木头里有一股药味。
 [sub_resource type="Resource" id="Stage2"]
 script = ExtResource("2")
 stage_title = ""
-description = "最后一块。断口齐整，像是被人刻意劈开的
+description = "最后一块。断口齐整，像是被人刻意劈开的。
 三块都齐了，够拼回一只箱子了。"
 
 [sub_resource type="Resource" id="Stage3"]
