@@ -3,10 +3,11 @@ extends Node2D
 ##
 ## 覆盖：
 ##   · 新节点都在、贴图都加载上了；旧的整幅眼珠图（Background/Eye、StatueEyes/Art）已撤掉
-##   · 绘制顺序：家丁突脸在中景后面（从花窗里露出来）、妈妈 / 木马 / 红布条在中景前面、浮游花在最前景、
+##   · 绘制顺序：灯笼区家丁在中景后面、假山花窗家丁在中景上面但只从窗洞里露出来（夹在假山和墙之间）、
+##     妈妈 / 木马 / 红布条在中景前面、浮游花在最前景、
 ##     眼珠压在镂空石像下面
 ##   · 红布条 4 帧在动
-##   · 突脸：走过触发线才闪现、按顺序换位置、播完消失、写持久 Flag；柳树妈妈带演出
+##   · 突脸：走过触发线才闪现、播完消失、写持久 Flag；假山花窗家丁左窗一个 → 右窗两个 → 五个停两帧；柳树妈妈带演出
 ##     （停住 + 收黑边 + 全屏闪黑四下，妈妈只在第三、四下之间露面 + 放黑边解锁）；
 ##     回程那两处（墓碑妈妈、灯笼区花窗家丁）香炉回忆做完之前不触发；重进本关不再播
 ##   · 走过主门：草丛那句限时字幕，不锁玩家，只出一次
@@ -65,7 +66,7 @@ func _test_first_pass() -> void:
 
 	# 节点与贴图
 	for path: String in [
-			"Background/BehindMiddle/ServantPeekWindows/Art",
+			"Background/Loop2Middle/WindowOpening/ServantPeekWindows/Art/Servant1",
 			"Background/BehindMiddle/ServantPeekLanternWindow/Art",
 			"Background/Loop2Middle/FloatingFlowers",
 			"Background/Loop2Middle/FallenHorse",
@@ -102,7 +103,12 @@ func _test_first_pass() -> void:
 	var front: CanvasItem = level.get_node("Background/Front")
 	var statue_eyes: CanvasItem = level.get_node("StatueEyes")
 	_check(behind.z_index == back.z_index and behind.get_index() > back.get_index()
-		and behind.z_index < middle.z_index, "家丁突脸画在远景之上、中景之下")
+		and behind.z_index < middle.z_index, "灯笼区家丁突脸画在远景之上、中景之下")
+	# 假山和墙画在同一张中景上：家丁画在中景之上、用窗洞蒙版裁切，才会在假山前、墙后。
+	var opening := loop2_middle.get_node("WindowOpening") as Sprite2D
+	_check(opening.clip_children == CanvasItem.CLIP_CHILDREN_ONLY and opening.texture != null
+		and opening.z_index == 0 and opening.get_index() == 0, "假山花窗家丁画在中景之上，只在窗洞里露出来")
+	_check_window_mask(opening)
 	_check(loop2_middle.z_index == middle.z_index and loop2_middle.get_index() > middle.get_index()
 		and loop2_middle.z_index < p.z_index, "妈妈 / 木马 / 布条在中景之上、玩家之下")
 	var flowers := loop2_middle.get_node("FloatingFlowers") as Sprite2D
@@ -128,8 +134,8 @@ func _test_first_pass() -> void:
 	_check(ribbons.frame != frame_before, "红布条在换帧")
 
 	# 突脸都还没出现
-	var windows: Node = level.get_node("Background/BehindMiddle/ServantPeekWindows")
-	var windows_art: Sprite2D = windows.get_node("Art")
+	var windows: Node = level.get_node("Background/Loop2Middle/WindowOpening/ServantPeekWindows")
+	var windows_art: Node2D = windows.get_node("Art")
 	var willow: Node = level.get_node("Background/Loop2Middle/MotherPeekWillow")
 	var tomb: Node = level.get_node("Background/Loop2Middle/MotherPeekTomb")
 	var lantern_window: Node = level.get_node("Background/BehindMiddle/ServantPeekLanternWindow")
@@ -161,13 +167,20 @@ func _test_first_pass() -> void:
 	await _wait_seconds(0.1)
 	_check(not caption.is_showing(), "走回来再经过主门：不重复")
 
-	# 花窗家丁：越过触发线 → 第 1 个位置闪现 → 依次换位 → 消失、写 Flag
-	p.global_position = Vector2(1950.0, GROUND_Y)
+	# 花窗家丁：越过触发线 → 左窗一个 → 右窗两个 → 五个 → 还是五个 → 消失（用户 2026-12-24 定的五帧）、写 Flag
+	p.global_position = Vector2(1550.0, GROUND_Y)
 	await _wait_seconds(0.1)
-	_check(windows_art.visible and windows_art.position == Vector2(3379, 546), "走过 x1900：花窗家丁在第 1 个位置闪现")
+	_check(not windows.is_playing(), "还没到 x1600：花窗家丁没出来")
+	p.global_position = Vector2(1620.0, GROUND_Y)
+	await _wait_seconds(0.1)
+	_check(windows_art.visible and _visible_servants(windows_art) == ["Servant1"], "第 1 帧：左窗一个家丁")
 	_check(StoryFlagManager.has_flag(&"courtyard_03.scare.servant_windows"), "花窗家丁写了持久 Flag")
 	await _wait_seconds(0.4)
-	_check(windows_art.position == Vector2(3265, 564), "再过 0.4 秒换到第 2 个位置")
+	_check(_visible_servants(windows_art) == ["Servant4", "Servant5"], "第 2 帧：右窗两个，左窗空了")
+	await _wait_seconds(0.35)
+	_check(_visible_servants(windows_art).size() == 5, "第 3 帧：五个一起")
+	await _wait_seconds(0.35)
+	_check(windows_art.visible and _visible_servants(windows_art).size() == 5, "第 4 帧：还是五个")
 	await windows.scare_finished
 	_check(not windows_art.visible and windows.has_played(), "花窗家丁播完消失")
 
@@ -302,7 +315,7 @@ func _test_reload_no_replay() -> void:
 	var level := await _load_level()
 	var all_played := true
 	for path: String in [
-			"Background/BehindMiddle/ServantPeekWindows",
+			"Background/Loop2Middle/WindowOpening/ServantPeekWindows",
 			"Background/BehindMiddle/ServantPeekLanternWindow",
 			"Background/Loop2Middle/MotherPeekWillow",
 			"Background/Loop2Middle/MotherPeekTomb"]:
@@ -311,7 +324,7 @@ func _test_reload_no_replay() -> void:
 	var p: Node2D = level.get_node("Player")
 	p.global_position = Vector2(1950.0, GROUND_Y)
 	await _wait_seconds(0.1)
-	_check(not level.get_node("Background/BehindMiddle/ServantPeekWindows/Art").visible, "重进后走过花窗不再闪现")
+	_check(not level.get_node("Background/Loop2Middle/WindowOpening/ServantPeekWindows/Art").visible, "重进后走过花窗不再闪现")
 	await _free_level(level)
 
 
@@ -327,6 +340,23 @@ func _load_level() -> Node:
 func _free_level(level: Node) -> void:
 	level.queue_free()
 	await _wait_frames(2)
+
+
+## 花窗里此刻亮着的家丁节点名。
+func _visible_servants(art: Node2D) -> Array:
+	return art.get_children().filter(func(child: CanvasItem) -> bool: return child.visible).map(
+		func(child: Node) -> String: return String(child.name))
+
+
+## 窗洞蒙版：假山那块是开的（家丁挡住假山），窗棂和墙是关的（墙挡住家丁）。坐标是 PSD 画布坐标。
+func _check_window_mask(opening: Sprite2D) -> void:
+	var image := opening.texture.get_image()
+	var alpha_at := func(canvas_pos: Vector2i) -> float:
+		return image.get_pixelv(canvas_pos - Vector2i(opening.offset)).a
+	_check(alpha_at.call(Vector2i(3450, 620)) > 0.99 and alpha_at.call(Vector2i(3840, 620)) > 0.99,
+		"窗洞里的假山不挡家丁")
+	_check(alpha_at.call(Vector2i(3474, 620)) < 0.01 and alpha_at.call(Vector2i(3864, 620)) < 0.01
+		and alpha_at.call(Vector2i(3700, 620)) < 0.01, "窗棂和墙挡住家丁")
 
 
 ## 从现在盯到播完：黑了几下、`Art` 出现几次、在第几下黑时出现、露面多久、出现和消失是不是都藏在黑里。

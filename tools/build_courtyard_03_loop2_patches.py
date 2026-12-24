@@ -13,8 +13,16 @@ second-loop layers cannot be slotted between the PSD layers they sit between:
 2. bridge_pond.png — original pond under the two clumps of grass, from the
    layer below the floating flowers. BridgePond limits it to those clumps.
    The former flowers_occluder.png is no longer used.
+3. window_opening_mask.png — the PSD stacks rockery, servant face, wall, but
+   the middle backdrop has rockery and wall flattened together. This mask is
+   opaque exactly where the two rockery windows are open (no frame, no bars,
+   no grass). The servant is drawn above Middle and clipped to it, so the
+   rockery ends up behind the servant and the wall in front.
 
-Usage: python -I tools/build_courtyard_03_loop2_patches.py <project_root> <第二次循环新增东西+突脸.psd> [--overwrite]
+Usage: python -I tools/build_courtyard_03_loop2_patches.py <project_root> <第二次循环新增东西+突脸.psd> [--overwrite] [--only=<patch>]
+
+--only builds one patch (ribbon_clean_patch, bridge_pond, window_opening_mask)
+and leaves the other files and their JSON entries alone.
 """
 import json
 import os
@@ -26,7 +34,8 @@ from psd_tools import PSDImage
 from scipy import ndimage
 
 OVERWRITE = "--overwrite" in sys.argv
-sys.argv = [a for a in sys.argv if a != "--overwrite"]
+ONLY = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")), None)
+sys.argv = [a for a in sys.argv if not a.startswith("--")]
 ROOT = sys.argv[1]
 PSD_PATH = sys.argv[2]
 
@@ -38,6 +47,11 @@ RIBBON_RECT = (9072, 74, 942, 744)
 # Top-level middle layer below 新增-桥前浮游花. Box in PSD canvas pixels.
 POND_LAYER = 3
 POND_BOX = (5040, 304, 5700, 630)
+# Wall layer, and the grass layer above it that crosses the first window.
+WALL_LAYER = 3
+GRASS_LAYER = 5
+# The two flower windows with the rockery behind them. Box in PSD canvas pixels.
+WINDOW_BOX = (3280, 540, 4120, 750)
 # Blur radius (px) of the colour offset field used to grade the ribbon patch.
 SMOOTH_SIGMA = 12.0
 
@@ -118,21 +132,45 @@ def bridge_pond():
     return np.asarray(layer.topil().crop(box)), (x0, y0)
 
 
+def window_opening_mask():
+    psd = PSDImage.open(PSD_PATH)
+    if psd.size != CANVAS or psd[1].name != "前段家丁突脸" or psd[WALL_LAYER].is_group():
+        raise SystemExit("Expected the wall layer above 前段家丁突脸")
+    x0, y0, x1, y1 = WINDOW_BOX
+    opening = np.ones((y1 - y0, x1 - x0))
+    for index in (WALL_LAYER, GRASS_LAYER):
+        layer = psd[index]
+        box = (x0 - layer.left, y0 - layer.top, x1 - layer.left, y1 - layer.top)
+        opening *= 1.0 - np.asarray(layer.topil().convert("RGBA").crop(box))[..., 3] / 255.0
+    out = np.full(opening.shape + (4,), 255.0)
+    out[..., 3] = np.round(opening * 255.0)
+    return crop_to_alpha(out, (x0, y0))
+
+
+# name -> (output file, builder returning (pixels, canvas position[, seam diff]))
+PATCHES = {
+    "ribbon_clean_patch": (f"{OUT}/red_ribbons/ribbon_clean_patch.png", ribbon_patch),
+    "bridge_pond": (f"{OUT}/floating_flowers/bridge_pond.png", bridge_pond),
+    "window_opening_mask": (f"{OUT}/jumpscare_servant/window_opening_mask.png", window_opening_mask),
+}
+
+
 def main():
-    written = {}
-    arr, pos, seam = ribbon_patch()
-    rel = f"{OUT}/red_ribbons/ribbon_clean_patch.png"
-    save(rel, arr)
-    written["ribbon_clean_patch"] = {"file": rel, "canvas_pos": list(pos),
-                                     "size": [arr.shape[1], arr.shape[0]]}
-    print(f"{rel}  {arr.shape[1]}x{arr.shape[0]} at {pos}  seam diff {seam:.1f}")
-    arr, pos = bridge_pond()
-    rel = f"{OUT}/floating_flowers/bridge_pond.png"
-    save(rel, arr)
-    written["bridge_pond"] = {"file": rel, "canvas_pos": list(pos),
-                                   "size": [arr.shape[1], arr.shape[0]]}
-    print(f"{rel}  {arr.shape[1]}x{arr.shape[0]} at {pos}")
+    if ONLY is not None and ONLY not in PATCHES:
+        raise SystemExit(f"Unknown patch {ONLY}; pick one of {', '.join(PATCHES)}")
     meta = os.path.join(ROOT, OUT, "derived_patches.json")
+    written = {}
+    if ONLY is not None and os.path.exists(meta):
+        written = json.load(open(meta, encoding="utf-8"))["patches"]
+    for name, (rel, build) in PATCHES.items():
+        if ONLY is not None and name != ONLY:
+            continue
+        arr, pos, *seam = build()
+        save(rel, arr)
+        written[name] = {"file": rel, "canvas_pos": list(pos),
+                         "size": [arr.shape[1], arr.shape[0]]}
+        note = f"  seam diff {seam[0]:.1f}" if seam else ""
+        print(f"{rel}  {arr.shape[1]}x{arr.shape[0]} at {pos}{note}")
     with open(meta, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"note": "由 tools/build_courtyard_03_loop2_patches.py 生成；canvas_pos 是 PSD 画布坐标。",
                    "patches": written}, fh, ensure_ascii=False, indent=2)

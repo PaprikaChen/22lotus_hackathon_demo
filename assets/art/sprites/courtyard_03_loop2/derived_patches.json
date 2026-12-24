@@ -22,6 +22,17 @@
         660,
         326
       ]
+    },
+    "window_opening_mask": {
+      "file": "assets/art/sprites/courtyard_03_loop2/jumpscare_servant/window_opening_mask.png",
+      "canvas_pos": [
+        3302,
+        548
+      ],
+      "size": [
+        810,
+        179
+      ]
     }
   }
 }

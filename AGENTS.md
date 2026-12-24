@@ -296,7 +296,11 @@
     16366 宽的走廊长卷（第一次 / 第二次循环）。新增层由 `tools/split_courtyard_03_loop2_psd.py`
     导出到 `assets/art/sprites/courtyard_03_loop2/<组>/`，坐标见 `courtyard_03_loop2.json`（PSD 画布坐标）。
     挂法：几个容器节点 `scale = 0.6`，子节点直接填 PSD 坐标。
-    `Background/BehindMiddle`（z -2，画在远景之后、中景之前）放两处家丁突脸——从中景花窗的镂空里露出来；
+    `Background/BehindMiddle`（z -2，画在远景之后、中景之前）放灯笼区那处家丁突脸——从中景花窗的镂空里露出来；
+    去程假山花窗那处家丁要夹在假山和墙之间（用户 2026-12-24 指定，也是 PSD 的叠放顺序），但假山和墙合在同一张中景图里，
+    所以挂在 `Background/Loop2Middle/WindowOpening/ServantPeekWindows`：画在中景之上，`WindowOpening`（clip_children 只裁切、自己不画）
+    用窗洞蒙版 `window_opening_mask.png` 把家丁限在两扇窗的镂空里，假山在后、窗棂和墙在前。蒙版由
+    `tools/build_courtyard_03_loop2_patches.py --only=window_opening_mask` 从 PSD 墙层透明度导出；中景的窗改了要重导。
     `Background/Loop2Middle/FloatingFlowers` 用绝对 z 103 画在桥栏和丽娘前，复用药圃的 `FlowerRig`，
     裁切后花根线 y 600、摆动高度 570。其子节点 `BridgePond`（绝对 z -1）随花显隐，用 PSD 花层下的原始
     水面和小舟盖住中景里的两丛黑花（`tools/build_courtyard_03_loop2_patches.py` 导出，轮廓在 Polygon2D 上）。
@@ -317,8 +321,11 @@
     `Cover` / `LanternLight` 逐像素相同，没有重复挂。
     突脸 = `scripts/components/peek_scare.gd`（不挂 class_name）：玩家第一次走过 `trigger_x` → `Art` 按
     `positions` 逐个闪现 → 淡出，写持久 Flag `courtyard_03.scare.*` 不再播；`required_flag` 可加门槛，
-    `sting` 留着接音效（当前静默）。**触发点、时长和先后都是占位，节奏归用户定**：去程 花窗家丁 x1900（5 个位置
-    各 0.35 秒）、柳树妈妈 x3600（用户要求妈妈别贴画面边，从 x3300 右挪：丽娘停在下桥处，妈妈约在画面七成处）；回程（`incense_memory_finished` 之后）墓碑妈妈 x4850、灯笼区花窗家丁 x6350。
+    `sting` 留着接音效（当前静默）。**触发点、时长和先后都是占位，节奏归用户定**：去程 花窗家丁 x1600（见下）、柳树妈妈 x3600（用户要求妈妈别贴画面边，从 x3300 右挪：丽娘停在下桥处，妈妈约在画面七成处）；回程（`incense_memory_finished` 之后）墓碑妈妈 x4850、灯笼区花窗家丁 x6350。
+    花窗家丁：`Art` 下 `Servant1..5` 是 PSD 里的五个位置（用户给图定的：第一扇窗三个、第二扇两个，全部正着）。用户 2026-12-24 定的五帧：
+    左窗一个 → 右窗两个 → 五个一起 → 还是五个 → 硬切消失（`step_children` 写每帧亮谁，每帧 0.35 秒，共 1.4 秒），静音，不停住玩家。
+    触发线 x1600：保证右窗已经进画面、五个全出来时丽娘还没走到窗前挡住。
+    试过、没留下的：单人依次换位、六帧乱换人数、歪头倒挂、配“哼”声、五个齐出闪两下。别自己加回来。
     柳树妈妈带演出（用户 2026-12-21 指定，用 peek_scare 的「演出」组参数）：玩家当场停住、站着播待机（begin_interaction 锁输入、水平速度清零；裸 lock_input 会保持走路动画在原地迈腿）
     → `FrameBars` 上下黑边收到 590（同追逐战击杀演出：0.22 秒收、0.2 秒放）→ 整个屏幕硬切纯黑四下（照用户 2026-12-22 给的录屏逐帧量的：黑 0.035 / 0.07 / 0.2 / 0.37 秒，中间正常画面
     0.1 / 0.17 / 0.4 秒；没有泛白），妈妈趁第三下黑出现、只露面 0.4 秒、趁第四下黑消失 → 放开黑边、解锁，

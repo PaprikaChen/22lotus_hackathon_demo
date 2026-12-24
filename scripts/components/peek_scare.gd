@@ -11,6 +11,9 @@ extends Node2D
 ## `Art` 趁其中一下黑的时候出现、趁最后一下黑的时候消失（只用 `positions` 第一个位置，
 ## 不用 `hold_seconds` 和淡出）。
 ##
+## 「逐帧换人」组可选：`Art` 下面摆好几个人，`step_children` 写每一帧亮哪几个，一帧一帧硬切，
+## 每帧停 `hold_seconds`，不用 `positions`。
+##
 ## 坐标约定：关卡里把本节点的 scale 设成长卷背景的倍率（courtyard 是 0.6），
 ## `positions` 就直接填 PSD 里图层左上角的画布坐标（见各关卡素材目录里的 json）。
 ## `trigger_x` 是世界坐标，和玩家 `global_position.x` 比。
@@ -25,7 +28,7 @@ signal scare_finished
 @export var trigger_x: float = 0.0
 ## `Art` 依次停的位置（本节点坐标 = PSD 画布坐标）。留空就停在 `Art` 原地。
 @export var positions: PackedVector2Array = PackedVector2Array()
-## 每个位置停多久（秒）。比 `positions` 短时，后面的位置沿用最后一个值。
+## 每个位置（逐帧换人时 = 每帧）停多久（秒）。给得不够时，后面的沿用最后一个值。
 @export var hold_seconds: PackedFloat32Array = PackedFloat32Array([0.8])
 ## 停完最后一个位置后的淡出用时；0 = 直接消失。
 @export_range(0.0, 3.0, 0.01, "suffix:s") var fade_out_seconds: float = 0.2
@@ -45,6 +48,11 @@ signal scare_finished
 @export var frame_height: float = 590.0
 @export_range(0.0, 2.0, 0.01, "suffix:s") var frame_close_seconds: float = 0.22
 @export_range(0.0, 2.0, 0.01, "suffix:s") var frame_open_seconds: float = 0.2
+
+@export_group("逐帧换人")
+## 每一帧亮 `Art` 的第几个子节点（从 1 数，一帧可以写好几个，空着 = 这一帧没人）；
+## 整个留空 = `Art` 自己在 `positions` 上换位置。
+@export var step_children: Array[PackedInt32Array] = []
 
 @export_group("全屏闪黑")
 ## 每一下黑多久（秒），有几个数就黑几下；留空 = 不闪黑，按上面的 hold / 淡出播。
@@ -122,8 +130,7 @@ func play() -> void:
 	if not is_inside_tree():
 		return
 	_art.modulate.a = 1.0
-	if positions.size() > 0 and _art is Node2D:
-		(_art as Node2D).position = positions[0]
+	_show_step(0)
 	if blackout_seconds.is_empty():
 		await _show_and_fade()
 	else:
@@ -138,13 +145,12 @@ func play() -> void:
 	scare_finished.emit()
 
 
-## 普通版：依次停在各个位置上，再淡出。
+## 普通版：依次停在各个位置（或换过每一帧）上，再淡出。
 func _show_and_fade() -> void:
 	_reveal_art()
-	var count: int = maxi(positions.size(), 1)
-	for i in count:
-		if i < positions.size() and _art is Node2D:
-			(_art as Node2D).position = positions[i]
+	var count: int = positions.size() if step_children.is_empty() else step_children.size()
+	for i in maxi(count, 1):
+		_show_step(i)
 		await get_tree().create_timer(_hold_for(i), false).timeout
 		if not is_inside_tree():
 			return
@@ -182,6 +188,17 @@ func _show_between_blackouts() -> void:
 			if not is_inside_tree():
 				return
 	layer.queue_free()
+
+
+## 换到第几步：逐帧换人时只亮这一帧写的那几个子节点，否则把 `Art` 挪到第几个位置。
+func _show_step(index: int) -> void:
+	if not step_children.is_empty():
+		for i in _art.get_child_count():
+			var child := _art.get_child(i) as CanvasItem
+			if child != null:
+				child.visible = step_children[index].has(i + 1)
+	elif index < positions.size() and _art is Node2D:
+		(_art as Node2D).position = positions[index]
 
 
 func _reveal_art() -> void:
