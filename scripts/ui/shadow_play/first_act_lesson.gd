@@ -13,7 +13,7 @@ const TITLE_DRAG: String = "摆 放 皮 影"
 const TITLE_WALK: String = "左 右 行 走"
 const REMINDERS: Dictionary = {
 	Step.BOAT: "把船拖到她脚下",
-	Step.FISH: "把鱼拖到水里，放在哪里都可以",
+	Step.FISH: "把鱼拖至水里任意一处",
 	Step.START: "都摆好了，点“开演”",
 	Step.EXIT: "按 D 或 → 一直向右走，进入下一幕",
 }

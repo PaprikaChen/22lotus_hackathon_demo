@@ -6,7 +6,7 @@ extends StoryDirector
 ##   1. 野猫（x≈2150，强制一次）—— 给后面的「学猫叫」埋伏笔
 ##   2. 西墙（A 段，x6750–7400）：调查墙根 → 梦奁【山鸟刻记】
 ##   3. 踩上墙下那块很大的箱板 → 踮脚还差一点 → 木板裂开、摔下来
-##   4. 家丁限时三选一（只有学猫叫能过；选错 → 被家丁抓住的演出 → 送回关卡
+##   4. 家丁限时二选一（只有学猫叫能过；选错 → 被家丁抓住的演出 → 送回关卡
 ##      开头，走回去再踩一次；重来先给一声猫叫提示）
 ##   5. 家丁走远：写 FLAG_WALL_ATTEMPT_FINISHED，操作交还；墙下留着裂开的木板里
 ##      最大的那块（`FragmentPickup`）。按 E → 画中画 → 再按一下收进梦奁【箱子碎片】
@@ -15,8 +15,8 @@ extends StoryDirector
 ##      念头，免得玩家空手走到东边、被陷阱关住再也回不来拿）
 ## 其余碎片在 c02 和 c03 的香炉回忆里；收齐后在 c03 回程的同一面墙下拼箱子。
 ## 其余：进关自动存档、调查过的物件记 Flag、拔草放开西侧镜头。
-## 香炉（可选，2026-12-23 用户定）：看香炉 → 发现香灰里有东西、同时给选项 → 选“拿出来看看”
-## 才出纸条；选“算了”下次再问。拿出来过之后再调查直接看纸条。
+## 香炉（可选，2026-12-23 用户定）：看香炉 → 发现香灰里有东西、同时给选项 → 选“翻出来看看”
+## 才出纸条，看完丽娘接一段（只在第一次）；选“算了”下次再问。翻出来过之后再调查直接看纸条。
 ## 所有台词都是占位，终稿归用户。
 ##
 ## 写新剧情节点时照这个模板：
@@ -56,24 +56,26 @@ const WALL_LOCK := &"courtyard_01_wall_attempt"
 const GuardEncounter := preload("res://scenes/levels/courtyard_01_guard_encounter.gd")
 
 # --- 占位台词（终稿归用户）---
-const CAT_LINES := "一道黑影从脚边沙沙窜过。\n低头看，只有几个潮湿的爪印。"
-const CAT_THOUGHT := "这旧院里的野猫儿倒是愈发嚣张了。"
-const WALL_FIRST_TEXT := "墙外隐约传来旧街上的叫卖声。\n墙下有四个木脚印，还有拖拽过的痕迹。\n墙根的砖上，刻着一只小小的山鸟。"
+## 第一次把香炉灰里的纸条翻出来、看完之后。
+const INCENSE_NOTE_THOUGHT := "这字条好似在说这香炉的用法\n“引魂入梦”？当真是神奇，真想亲眼见识见识\n先收起来罢，万一之后用得上呢。"
+const CAT_LINES := "一道黑影从脚边窜过，很快躲入草丛不见踪迹。"
+const CAT_THOUGHT := "这荒院如今的主人倒变成了狸奴儿，也不知曾经住着谁"
+const WALL_FIRST_TEXT := "墙外隐约传来西街上的叫卖声。\n墙根处有一块大木板，此时已经被杂草覆盖，若非仔细观察还未能发现。\n木板旁的砖上，刻着一只小小的飞鸟，看起来像是山雀。"
 const WALL_FIRST_THOUGHT := "墙不算太高……墙根那块大木板，也许能垫一垫脚。"
 const WALL_AGAIN_THOUGHT := "那块大木板……也许能垫一垫脚。"
-const WALL_AFTER_THOUGHT := "墙外有人守着了。"
-const STAND_THOUGHT := "踮起脚……就差一点。"
-const CRACK_TEXT := "脚下的木板咔地一声裂开了——\n她连人带板摔在墙根下。"
+const WALL_AFTER_THOUGHT := "墙外有护卫开始巡逻了，接下来得小心点了。"
+const STAND_THOUGHT := "（努力踮起脚）……就差一点。"
+const CRACK_TEXT := "脚下的木板“咔”地一声裂开了——\n连人带板狠狠地摔了下来。"
 const CLOSING_TEXT := "脚步声走远了。"
 ## 木板还没收下就去试旋锁门时的念头（占位）。
 const FRAGMENT_REMINDER := "墙下那块裂开的木板……还是带上吧。"
 const MEMORY_BOX_HINT := "（按 Tab 打开梦奁，可以随时翻看收起来的东西。）"
-const CLOSING_THOUGHT := "这块木板……像是从一只出远门的箱笼上拆下来的。\n要是能找齐其余几块，拼回一只箱子……"
-const LOCKED_GATE_THOUGHT := "门锁得死死的。先在院子里找找别的路。"
+const CLOSING_THOUGHT := "这块木板……像是从一个箱子上拆下来的。\n不知这院中是否还有其他部分，要是能找齐其余几块，是不是能重新拼成一只箱子……"
+const LOCKED_GATE_THOUGHT := "这扇门被锁住了。先在院子里找找别的路吧。"
 ## 旋锁第一次转错的念头（占位）。
-const LOCK_CLUE_THOUGHT := "瓶子、花、圆圆的……这几样，\n刚才在门口好像都见过。"
+const LOCK_CLUE_THOUGHT := "瓶形、海棠花形、圆形……\n刚才在月洞门口好像见过类似的物品。"
 ## 第二次转错的念头（占位）：提醒退出锁界面，去看门口亮起来的东西。
-const LOCK_LOOK_AGAIN_THOUGHT := "光对着锁也想不出来……\n先收手，去门口再看一眼。"
+const LOCK_LOOK_AGAIN_THOUGHT := "光对着锁也想不出来……\n再去门口看看，说不定能有什么头绪"
 
 ## 站在大木板上时脚底的高度（地面 y=560，木板厚 34）。
 const FRAGMENT_TOP_Y := 525.0
@@ -99,6 +101,9 @@ const WEST_GATE_SLIDE := 1.4
 const LOCK_CAMERA_SLIDE := &"west_gate_slide"
 
 @export var dialogue_box_path: NodePath
+## 窗边偷听时家丁那句的立绘：隔着窗只看得见一道影子，没有五官
+##（由 tools/build_jiading_silhouette.py 从 c03 的突脸图生成）。
+@export var servant_silhouette: Texture2D
 
 @onready var _courtyard: CourtyardLevel = get_node(level_path) as CourtyardLevel
 @onready var _gate: Interactable = get_node_or_null(^"../Props/GateSpot")
@@ -262,6 +267,9 @@ func _on_incense_option_chosen(index: int) -> void:
 		StoryFlagManager.set_flag(FLAG_INCENSE_NOTE_READ)
 		_show_incense_paper()
 	_apply_incense()
+	if index == 0:
+		await Signal(_dialogue, &"closed")
+		_say(INCENSE_NOTE_THOUGHT, SPEAKER_LINIANG)
 
 
 ## 拿出来过：以后调查直接看纸条，不再问。没拿：眼睛提示照样呼吸，表示这里还有东西。
@@ -295,14 +303,16 @@ func _hide_paper_overlay() -> void:
 
 
 ## 带图的调查点（大门、牌匾）：字在 `interacted` 之前已经送进对白框，
-## 这里只管它底下的 `InsetView`：和字一起开、一起收。
+## 这里只管它底下的 `InsetView`：和字一起开，丽娘接的那句也说完才收。
 func _show_inset_with_dialogue(_player: Node, spot: Interactable) -> void:
 	var view := spot.get_node_or_null(^"InsetView")
 	if view == null or _dialogue == null:
 		return
-	if not _dialogue.is_connected(&"closed", view.close):
-		_dialogue.connect(&"closed", view.close, CONNECT_ONE_SHOT)
 	view.play()
+	# 关卡先收到 closed 接上丽娘那句，所以这里醒来时框要么还开着，要么真说完了。
+	while bool(_dialogue.call("is_showing")):
+		await Signal(_dialogue, &"closed")
+	view.close()
 
 
 func _on_window_trigger_entered(body: Node2D) -> void:
@@ -327,14 +337,16 @@ func _run_window_listening() -> void:
 	if choice != 0:
 		return
 	# 共用对话框会在每一句显示期间持有自己的输入锁；按空格推进并在末句释放。
-	dialogue.call("show_text", "“小姐当真还在房中？”", null, "家丁")
+	dialogue.call("show_text", "“小姐当真还在房中？”", servant_silhouette, "家丁")
 	await dialogue.closed
-	dialogue.call("show_text", "“小姐刚喝了药，睡得正沉，小声些。”", null, "丫鬟春香")
+	dialogue.call("show_text", "“小姐刚喝了药，睡得正沉，你们巡逻路过小姐院前小声些，别把小姐吵醒了。”", null, "丫鬟春香")
 
 
 func _apply_window_encounter() -> void:
 	if _window_trigger != null:
-		_window_trigger.monitoring = not StoryFlagManager.has_flag(FLAG_WINDOW_ENCOUNTERED)
+		# 会从 body_entered 回调里走到这里：回调期间引擎不许直接改 monitoring，只能延迟改。
+		_window_trigger.set_deferred(&"monitoring",
+			not StoryFlagManager.has_flag(FLAG_WINDOW_ENCOUNTERED))
 
 
 ## 门锁着时按 E：把三重旋锁翻出来。UI 自己有 `can_open()` 闸门，
@@ -431,7 +443,7 @@ func _on_big_fragment_used(_player: Node) -> void:
 	_run_wall_attempt()
 
 
-## 踩上大木板 → 踮脚还差一点 → 木板裂开、摔下来 → 家丁三选一
+## 踩上大木板 → 踮脚还差一点 → 木板裂开、摔下来 → 家丁二选一
 ## （选错 → 被抓 → 送回关卡开头）→ 家丁走远、操作交还，墙下留着最大的那块木板
 ## 等玩家自己捡（见 `_on_fragment_collected()`）。
 func _run_wall_attempt() -> void:

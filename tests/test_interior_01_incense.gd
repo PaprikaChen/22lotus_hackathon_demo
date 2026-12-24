@@ -46,8 +46,10 @@ func _run_self_test() -> void:
 	director.set(&"incense_to_black_duration", 0.2)
 	art.set(&"rise_seconds", 0.3)
 	_check(not art.call("is_shown") and not _area_on(point), "看过真相之前没有香炉")
+	_check(_screen_censer_shown(level) == [true, true], "看过真相之前，屏风右边原来的香炉和烟在")
 	_check(level.get_node_or_null("Props/ScreenPassage") == null, "屏风出口已经拿掉（香炉顶替它）")
-	_check(art.call("is_graded"), "彩色香炉套了调色")
+	_check(art.unlit_texture.resource_path.ends_with("interior_01/room/censer.png") and not art.call("is_graded"),
+		"用的是里屋自己的黑白香炉，不用调色")
 	_check(director.get(&"shadow_play_scene") == SHADOW_PLAY_SCENE, "进入浮烟回忆去的是皮影戏关")
 
 	# --- 2. 看完真相回到屋里：站在原地，香炉闪现 ---
@@ -57,7 +59,11 @@ func _run_self_test() -> void:
 	director.call("_bring_incense")
 	await _wait_frames(2)
 	_check(not art.call("is_shown"), "刚回到屋里还没闪现（停一拍）")
+	_check(_screen_censer_shown(level) == [true, true], "闪现之前，屏风右边那只还在")
+	_check(await _until(func() -> bool: return art.call("is_shown"), 300)
+		and _screen_censer_shown(level) == [false, false], "闪现的同一刻，屏风右边那只和它的烟消失")
 	_check(await _until(func() -> bool: return art.call("is_shown") and _area_on(point), 300), "香炉在和离书下闪现")
+	_check(_screen_censer_shown(level) == [false, false], "闪现完，屋里只剩和离书下这一只")
 	_check(await _until(func() -> bool: return detector.get_current_target() == point, 30),
 		"站在原地就能调查香炉")
 
@@ -91,6 +97,8 @@ func _run_self_test() -> void:
 	for i in 20:
 		await _wait_frames(1)
 		energies.append(tip.energy)
+	_check((art.get_node("TipDot") as CanvasItem).modulate.a > 0.3 and (art.get_node("Unlit") as CanvasItem).modulate.a == 1.0,
+		"香头有红火星、炉身没有跟着淡掉")
 	_check(tip.enabled and energies.max() > 0.5 and energies.max() - energies.min() > 0.05,
 		"香头火星亮着、在跳")
 	_check(await _until(func() -> bool: return dialogue.is_choosing(), 120)
@@ -126,6 +134,7 @@ func _run_self_test() -> void:
 	art = level.get_node("Props/IncenseBurner")
 	_check(art.call("is_shown") and not art.call("is_lit"), "读档：看过真相，香炉在、没点")
 	_check(_area_on(level.get_node("Props/IncenseBurnerPoint")), "读档：香炉可以调查")
+	_check(_screen_censer_shown(level) == [false, false], "读档：屏风右边那只不在了")
 	level.queue_free()
 	await _wait_frames(2)
 
@@ -154,6 +163,14 @@ func _spawn_level() -> Node:
 	var level := (load(INTERIOR_01_SCENE) as PackedScene).instantiate()
 	add_child(level)
 	return level
+
+
+## 屏风右边原来那只香炉、它的烟：各自看不看得见。
+func _screen_censer_shown(level: Node) -> Array[bool]:
+	var shown: Array[bool] = []
+	for item_name: String in ["Censer", "CenserSmoke"]:
+		shown.append((level.get_node("Background/Room/PortraitScreen/" + item_name) as CanvasItem).is_visible_in_tree())
+	return shown
 
 
 func _area_on(area: Area2D) -> bool:

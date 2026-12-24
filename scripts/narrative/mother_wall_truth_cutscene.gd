@@ -16,7 +16,7 @@ extends "res://scripts/narrative/mother_wall_memory_cutscene.gd"
 ## 要加回来：由 Director 放，灵堂亮稳后发 `mourning_shown` 停住，说完调 `release()` 再往下演
 ## （`wait_for_release` 为假时不等）。
 ##
-## 占位 / 待定：灵堂那只香炉是借 c01 的（原画里没有），`mourning_censer` 可关；每帧停多久、
+## 占位 / 待定：灵堂那只香炉是另外叠上去的（原画里没有；和主屋同一张黑白香炉图），`mourning_censer` 可关；每帧停多久、
 ## 推多近全是导出参数，节奏终稿归用户。
 ## 不挂全局类名：新 class_name 对 headless 运行不可见（见 AGENTS.md）。
 
@@ -69,13 +69,20 @@ signal _release_requested
 	Vector2(824, 379), Vector2(673, 379), Vector2(797, 379),
 ])
 @export var mourning_censer: bool = true
+## 和主屋里那只是同一只（「妈妈房内」PSD 的黑白香炉），不调色、点燃不换图。
+@export var censer_texture: Texture2D = preload("res://assets/art/sprites/interactables/interior_01/room/censer.png")
+## 中间那根香的香头（贴图像素）和画在上面的红火星半径。
+@export var censer_tip: Vector2 = Vector2(107.0, 3.5)
+@export_range(0.0, 20.0, 0.5) var censer_tip_dot_radius: float = 8.0
 ## 飘落的白纸钱，几片；0 = 不要。
 @export var paper_coin_count: int = 22
 ## 香炉左上角（游戏区坐标）和缩放。
-@export var censer_position: Vector2 = Vector2(708.0, 451.0)
-@export var censer_scale: float = 0.38
+@export var censer_position: Vector2 = Vector2(708.0, 448.4)
+@export var censer_scale: float = 0.258
 ## 烟画得很实，照原样会挡住牌位。
 @export_range(0.0, 1.0, 0.01) var censer_smoke_alpha: float = 0.22
+## 烟在画面上的大小，和香炉各调各的。
+@export var censer_smoke_scale: float = 0.38
 ## 只剩香火之后停多久、再用多久沉成黑。
 @export var ember_seconds: float = 2.6
 @export var to_black_seconds: float = 1.4
@@ -95,6 +102,8 @@ signal _release_requested
 const TRUTH_DIR := "res://assets/art/cg/wall_truth/"
 const PAPER_COINS := preload("res://scripts/components/paper_coins.gd")
 const CENSER_ART := preload("res://scripts/components/incense_burner_art.gd")
+## 烟雾横条里烟根的位置（贴图像素），对准香头。
+const SMOKE_ROOT := Vector2(113.0, 364.0)
 const GAME_RECT := Rect2(0.0, 0.0, 1472.0, 648.0)
 ## 灰白墙上那七帧的位置（拆图脚本打印的）。其余几张都是整幅。
 const TRUTH_RECTS := {
@@ -427,10 +436,19 @@ func _build_mourning() -> void:
 		censer.name = "Censer"
 		censer.position = censer_position
 		censer.scale = Vector2.ONE * censer_scale
+		censer.set(&"unlit_texture", censer_texture)
+		censer.set(&"lit_texture", censer_texture)
+		censer.set(&"grade_enabled", false)
+		censer.set(&"tip_offset", censer_tip)
+		censer.set(&"tip_dot_radius", censer_tip_dot_radius)
+		var smoke_ratio := censer_smoke_scale / censer_scale
+		censer.set(&"smoke_offset", censer_tip - SMOKE_ROOT * smoke_ratio)
 		_stage.add_child(censer)
 		censer.call(&"set_state", true, true)
-		(censer.get_node(^"Smoke") as CanvasItem).modulate.a = censer_smoke_alpha
-		var tip: Vector2 = censer_position + (censer.get(&"tip_offset") as Vector2) * censer_scale
+		var smoke := censer.get_node(^"Smoke") as Node2D
+		smoke.scale = Vector2.ONE * smoke_ratio
+		smoke.modulate.a = censer_smoke_alpha
+		var tip: Vector2 = censer_position + censer_tip * censer_scale
 		var ember := _add_glow(glow, additive, tip, 0.16, Color(1.0, 0.42, 0.2, 0.9))
 		ember.name = "Ember"
 

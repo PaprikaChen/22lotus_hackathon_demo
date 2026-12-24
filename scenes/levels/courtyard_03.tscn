@@ -1,4 +1,4 @@
-[gd_scene load_steps=71 format=3 uid="uid://bgypo4k2v8j21"]
+[gd_scene load_steps=72 format=3 uid="uid://bgypo4k2v8j21"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -33,6 +33,7 @@
 [ext_resource type="Script" uid="uid://ctgk7va70jja7" path="res://scripts/narrative/mother_wall_memory_cutscene.gd" id="wall_memory_script"]
 [ext_resource type="Script" path="res://scripts/narrative/servant_crowd_cutscene.gd" id="servant_crowd_script"]
 [ext_resource type="Texture2D" uid="uid://bvvvpf3wbhiku" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_01.png" id="wall_wood_01"]
+[ext_resource type="Texture2D" uid="uid://cd0porep2yd7b" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_box_assembled.png" id="wall_box_assembled"]
 [ext_resource type="Script" path="res://scripts/components/strip_animation.gd" id="strip_anim"]
 [ext_resource type="Script" path="res://scripts/components/peek_scare.gd" id="peek_scare"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_03_loop2/jumpscare_servant/servant_face.png" id="l2_servant"]
@@ -86,7 +87,7 @@ size = Vector2(382, 140)
 size = Vector2(96, 560)
 
 [sub_resource type="RectangleShape2D" id="BoxBodyShape"]
-size = Vector2(140, 100)
+size = Vector2(140, 135)
 
 [sub_resource type="RectangleShape2D" id="HideSpotShape"]
 size = Vector2(150, 300)
@@ -237,12 +238,12 @@ script = ExtResource("peek_scare")
 player_path = NodePath("../../../Player")
 trigger_x = 3600.0
 positions = PackedVector2Array(6436, 585)
+hold_seconds = PackedFloat32Array(0)
+fade_out_seconds = 2.0
 seen_flag = &"courtyard_03.scare.mother_willow"
 lock_player = true
 frame_bars_path = NodePath("../../../FrameBars")
-blackout_seconds = PackedFloat32Array(0.035, 0.07, 0.2, 0.37)
-blackout_gaps = PackedFloat32Array(0.1, 0.17, 0.4)
-appear_on_blackout = 3
+flash_count = 2
 
 [node name="Art" type="Sprite2D" parent="Background/Loop2Middle/MotherPeekWillow"]
 visible = false
@@ -400,7 +401,7 @@ position = Vector2(6950, 560)
 collision_layer = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WestWall/BoxBody"]
-position = Vector2(0, -50)
+position = Vector2(0, -67.5)
 shape = SubResource("BoxBodyShape")
 
 [node name="BoxSkeleton" type="Sprite2D" parent="Props/WestWall"]
@@ -408,11 +409,11 @@ position = Vector2(0, -69.5)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("wall_wood_01")
 
-[node name="BoxAssembled" type="Polygon2D" parent="Props/WestWall"]
+[node name="BoxAssembled" type="Sprite2D" parent="Props/WestWall"]
 visible = false
-position = Vector2(0, -50)
-color = Color(0.45, 0.32, 0.2, 1)
-polygon = PackedVector2Array(-70, -50, 70, -50, 70, 50, -70, 50)
+position = Vector2(5.4, -77.9)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("wall_box_assembled")
 
 [node name="BoxCollapsed" type="Polygon2D" parent="Props/WestWall"]
 visible = false
@@ -658,6 +659,8 @@ frame_bars_path = NodePath("../../FrameBars")
 camera_path = NodePath("../../FollowCamera2D")
 head_texture = ExtResource("l2_servant")
 player_path = NodePath("../../Player")
+fall_offset = Vector2(70, 107)
+black_hold_seconds = 0.0
 
 [node name="Player" parent="." instance=ExtResource("2")]
 move_speed = 300.0

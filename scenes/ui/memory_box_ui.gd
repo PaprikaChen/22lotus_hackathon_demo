@@ -259,7 +259,7 @@ func _show_detail(memory_id: StringName) -> void:
 		return
 	_selected_id = memory_id
 	var stage_index := MemoryManager.get_current_stage(memory_id)
-	_icon.texture = _display_icon(entry)
+	_icon.texture = _display_icon(entry, stage_index)
 	_icon.visible = _icon.texture != null
 	_memory_title.text = entry.title
 	var status := "记忆 %d / %d" % [stage_index + 1, entry.get_stage_count()]
@@ -318,9 +318,10 @@ func _refresh_action_button() -> void:
 	_action_button.visible = not label.is_empty()
 
 
-func _display_icon(entry: MemoryEntry) -> Texture2D:
-	if entry.icon != null and entry.icon.resource_path != "res://icon.svg":
-		return entry.icon
+func _display_icon(entry: MemoryEntry, stage_index: int) -> Texture2D:
+	var icon := entry.get_stage_icon(stage_index)
+	if icon != null and icon.resource_path != "res://icon.svg":
+		return icon
 	return null
 
 

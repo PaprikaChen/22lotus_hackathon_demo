@@ -5,7 +5,8 @@ extends Node2D
 ##
 ## 只读陷阱的相位来画。判定：危险相位里"砸中"看的是本节点自带的 HitArea
 ## （匾身轮廓，跟着画面一起落下），不是陷阱的整块 KillZone——画面上没碰到就不会死。
-## 整块匾额（画面和判定）按 PLAQUE_SCALE 缩放；z_index 在人物之前，砸中时盖住人物。
+## 整块匾额（画面和判定）按 PLAQUE_SCALE 缩放；z_index 在人物之前，砸中时盖住人物，
+## 家丁死后落地停住就退到人物后面，捡亮片时不挡丽娘。
 ## 一个周期（默认 2 秒，安全 0.5、预告 0.25）里的样子（2026-12-17 用户定：
 ## 不碎、不倒带，就是一遍一遍往下砸）：
 ##   [0, 安全-预告)        从地上升起，越升越慢
@@ -42,6 +43,9 @@ const PLAQUE_SCALE: float = 0.85
 const HANG_HEIGHT: float = 350.0
 ## 画在人物（z 0）之前；陷阱 A 在场景树里排在前景栏杆（z 1）之前，所以仍被栏杆挡住。
 const PLAQUE_Z: int = 1
+## 家丁死后落地停住时的层级（2026-12-24 用户定：捡亮片时匾额在角色后面）。
+## 和人物同为 z 0，陷阱 A 在场景树里排在人物之前，所以画在人物后面。
+const PLAQUE_Z_FALLEN: int = 0
 
 ## 砸下用的秒数：从挂起处静止自由落体落到地面（离地比例 = 1 − u²）。
 const FALL_SECONDS: float = 0.3
@@ -138,7 +142,13 @@ func _lift() -> float:
 	return 0.0
 
 
+## 家丁死后落地停住（击杀演出期间不算，那时匾额还要盖住家丁）。
+func _is_settled() -> bool:
+	return _trap.is_stopped() and scripted_lift < 0.0
+
+
 func _process(_delta: float) -> void:
+	z_index = PLAQUE_Z_FALLEN if _is_settled() else PLAQUE_Z
 	var t: float = _trap.get_cycle_time()
 	var moving := not is_equal_approx(t, _last_t)
 	_last_t = t
@@ -253,7 +263,7 @@ func _make_part(polys: Array[PackedVector2Array]) -> Dictionary:
 func _draw() -> void:
 	if _parts.is_empty():
 		_build_parts()
-	if _trap.is_stopped() and scripted_lift < 0.0:
+	if _is_settled():
 		_draw_fallen()
 		return
 	var warn: bool = scripted_lift < 0.0 and _trap.is_telegraphing()

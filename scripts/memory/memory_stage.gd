@@ -8,3 +8,6 @@ extends Resource
 @export var stage_title: String = ""
 
 @export_multiline var description: String = ""
+
+## 这一阶段自己的插图。留空 = 用信物的 `icon`。
+@export var icon: Texture2D

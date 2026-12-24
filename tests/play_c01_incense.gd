@@ -1,6 +1,6 @@
 extends Node
 ## 手动试玩：直接跳到 courtyard_01 香炉左边（野猫、西墙翻墙已过），香炉还没看过。
-## 按 E 看香炉 → 空格 → 香灰里有东西 + 选项 → 拿出来看看 → 纸条。
+## 按 E 看香炉 → 空格 → 香灰里有东西 + 选项 → 翻出来看看 → 纸条。
 
 const C01 := "res://scenes/levels/courtyard_01.tscn"
 const START_X := 4300.0
@@ -12,6 +12,7 @@ func _ready() -> void:
 	StoryFlagManager.clear_flag(&"courtyard_01.inspected.incense_burner")
 	StoryFlagManager.set_flag(&"courtyard_01.cat_encountered")
 	StoryFlagManager.set_flag(&"courtyard_01.wall_attempt_finished")
+	StoryFlagManager.set_flag(&"courtyard_01.scare.statue_willow")
 	StoryFlagManager.set_flag(&"courtyard_01.window_encountered")
 	MemoryManager.reset()
 	MemoryManager.unlock_memory(&"travel_trunk_fragment")

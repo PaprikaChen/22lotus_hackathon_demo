@@ -1,16 +1,16 @@
 extends StoryDirector
-## courtyard_04 的剧情编排：首次靠近花圃时触发甜香与短暂失焦，之后开放花圃调查。
+## courtyard_04 的剧情编排：首次靠近花圃时触发异香与短暂失焦，之后开放花圃调查。
 ##
 ## 开场醒来：从游廊追逐（hallway_chase）吓晕过来时，那边写下
 ## FLAG_WAKE_PENDING。进关时先黑屏，慢慢亮起，丽娘在开头左右张望几步，
-## 再想起母亲的影子。演完清掉 Flag 再存档，读档不会重演。
+## 再想起墙上那个影子（她以为是云游）。演完清掉 Flag 再存档，读档不会重演。
 
 signal wake_finished ## 开场醒来演完、操作已交还（测试钩子）
 
 const FLAG_SWEET_SCENT_ENCOUNTERED := &"courtyard_04.sweet_scent_encountered"
 const DIZZY_LOCK := &"courtyard_04_dizzy"
 const SPEAKER_LINIANG := "丽娘"
-const FIRST_SCENT_TEXT := "那股甜香再次飘来。"
+const FIRST_SCENT_TEXT := "那股异香再次飘来。"
 const FLOWER_DIALOGUE := "住在这院里的人……每日都闻得到吗？"
 const WINDOW_QUESTION := "这扇窗户破旧到摇摇欲坠。要翻窗户进去吗？"
 const INTERIOR_01_SCENE := "res://scenes/levels/interior_01.tscn"
@@ -26,7 +26,7 @@ const WINDOW_FADE_OUT_SECONDS: float = 0.8
 ## 与 hallway_chase.gd 的 FLAG_WAKE_PENDING 必须一致。
 const FLAG_WAKE_PENDING := &"courtyard_04.wake_after_hallway_chase"
 const WAKE_LOCK := &"courtyard_04_wake"
-const WAKE_LINE := "方才……是母亲的影子么？"
+const WAKE_LINE := "方才，是云游的影子吗？"
 ## 黑屏停留 → 慢慢亮起。
 const WAKE_HOLD_SECONDS: float = 1.0
 const WAKE_FADE_IN_SECONDS: float = 1.2

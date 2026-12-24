@@ -33,6 +33,10 @@ const MEMORY_TOAST_SCENE: PackedScene = preload("res://scenes/ui/memory_toast.ts
 ## 默认 true；丽娘不是"走"在地上的关卡（例如 interior_02 站在船上）设 false。
 @export var player_footsteps: bool = true
 
+## 左上角那行操作提示。留空 = 用 control_hint.tscn 里的默认文字；
+## 本关多了能用的键（例如 hallway_chase 的跳跃、神之力）就在这里写整行。
+@export var control_hint_text: String = ""
+
 ## The player node in this level (optional — UI-only scenes leave it unset).
 @export var player_path: NodePath
 
@@ -148,6 +152,8 @@ func _install_control_hint() -> void:
 	if _control_hint == null:
 		push_error("LevelBase: 无法实例化操作提示。")
 		return
+	if not control_hint_text.is_empty():
+		(_control_hint.get_node(^"Root/Label") as Label).text = control_hint_text
 	add_child(_control_hint)
 
 

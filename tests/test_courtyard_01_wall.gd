@@ -114,7 +114,7 @@ func _test_full_flow() -> void:
 	await _wait_frames(4)
 	_check(absf(p.global_position.y - director.FRAGMENT_TOP_Y) < 4.0, "人站在大木板上")
 	_check(p.get_input_lock_sources().has(director.WALL_LOCK), "整段演出锁输入")
-	_check(await _until(func() -> bool: return dialogue.is_choosing(), 900, dialogue), "家丁事件进入三选一")
+	_check(await _until(func() -> bool: return dialogue.is_choosing(), 900, dialogue), "家丁事件进入二选一")
 	_check(not fragment_art.visible and broken.visible, "家丁来时木板已经裂开")
 	_check(await _until(func() -> bool: return failures[0] == 1, 900, dialogue), "超时不选算选错")
 	_check(absf(p.global_position.y - 599.0) < 6.0, "人摔回地面")

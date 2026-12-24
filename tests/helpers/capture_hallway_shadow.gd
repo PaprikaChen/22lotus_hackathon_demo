@@ -7,8 +7,11 @@ extends Node
 ##   Godot --path D:/22lotus res://tests/helpers/capture_hallway_shadow.tscn \
 ##       -- --mode=kill --out=C:/tmp/cap
 ##
+##   …… -- --mode=fragment --out=C:/tmp/cap
+##
 ## run：把丽娘放到墙前按住方向跑，每 --step 帧存一张（共 --count 张）。
 ## kill：直接触发匾额终击，按真实时间每 --interval 秒存一张，直到演出结束。
+## fragment：跳过追逐，直接走到匾额下捡金光碎片，存画中画、收下时、收下后各一张。
 ## 帧先存在内存里，演出放完再统一写盘，避免写 PNG 拖慢真实时间轴。
 
 const LEVEL := "res://scenes/levels/hallway_chase.tscn"
@@ -38,6 +41,8 @@ func _ready() -> void:
 	var shots: Array[Image] = []
 	if _args.get("mode", "run") == "kill":
 		shots = await _record_kill()
+	elif _args.get("mode", "run") == "fragment":
+		shots = await _record_fragment(body)
 	else:
 		shots = await _record_run(body)
 	for i in shots.size():
@@ -89,6 +94,35 @@ func _record_kill() -> Array[Image]:
 		if t > limit or (t > 1.0 and not _level.is_ghost_hurt_scene_active()):
 			break
 	return shots
+
+
+func _record_fragment(body: Node2D) -> Array[Image]:
+	var shots: Array[Image] = []
+	_level.set(&"_phase", _level.Phase.GHOST_DEAD)
+	_level.get_node("Ghost").hide()
+	_level._dismiss_traps()
+	var exit: Node2D = _level.get_node("Background/DreamExit")
+	var frag: Vector2 = _level.get_node("TrapA/PlaqueVisual").get_glow_piece_ground_point()
+	exit.place(Vector2(frag.x, _level.get_floor_y_at(frag.x)))
+	body.global_position = Vector2(frag.x - 160.0, _level.get_floor_y_at(frag.x - 160.0) - 2.0)
+	while not exit.is_armed():
+		await get_tree().process_frame
+	shots.append(await _grab(0.3))
+	body.global_position = Vector2(frag.x, _level.get_floor_y_at(frag.x) - 2.0)
+	var view: CanvasLayer = _level.get_node("LastFragmentView")
+	while not view.is_open():
+		await get_tree().process_frame
+	shots.append(await _grab(0.8))
+	view.request_collect()
+	shots.append(await _grab(0.08))
+	shots.append(await _grab(0.8))
+	return shots
+
+
+func _grab(delay: float) -> Image:
+	await get_tree().create_timer(delay, true, false, true).timeout
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
 
 
 func _parse_args() -> Dictionary:

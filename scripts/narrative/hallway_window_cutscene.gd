@@ -1,7 +1,7 @@
 extends Cutscene
 ## 花窗现身。只演画面与对白；导演收到 finished 后才允许关卡激活追兵。
 
-const SERVANT := "■■，您不是早已逃出府去了么……\n这一回……小的再不敢放您走了。\n若再叫您走脱了，主君……主君非活活打死小的不可！"
+const SERVANT := "■■，您不是早已逃出府去了么……\n这一回……小的再不敢放您走了。\n若再叫您走脱了，老爷……老爷非活活打死小的不可！"
 const SERVANT_INK := preload("res://assets/shaders/hallway_servant.gdshader")
 const LINIANG := "那是……什么东西……"
 const SHOCKED := preload("res://assets/art/sprites/liniang/liniang_portrait_scared.png")

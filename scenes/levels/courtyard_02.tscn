@@ -224,6 +224,8 @@ position = Vector2(3780, 560)
 script = ExtResource("22")
 display_text = "满圃草木都已枯败，只有这一丛花草仍是烂漫葱郁。
 花茎纤长，远远望去，仿若浮于草木之上。"
+thought_text = "这园里别的草木都已枯败，唯独它这样鲜活，难道是借了旁的花木的精气么？
+……不过，确是极好看的。"
 prompt_text = "查看花朵"
 inspected_flag = &"courtyard_02.inspected.flower_spot"
 
@@ -236,7 +238,7 @@ shape = SubResource("InteractShape")
 
 [node name="StatueCompartment" parent="Props" instance=ExtResource("statue_compartment")]
 position = Vector2(3700, 560)
-display_text = "捡到了某人的笔记。
+display_text = "找到了被藏起来的笔记。
 “怀瑾见我久病枯坐，特将天山所得异花移至窗前。其茎纤长，风来若浮空无所依，故名‘浮游花’。”
 “吾素爱奇花异草，见之甚喜。虽不能远行，抬眼见之，如邀天山之风入院中。——云游”"
 

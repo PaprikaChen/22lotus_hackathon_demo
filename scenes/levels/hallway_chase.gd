@@ -13,9 +13,9 @@ extends CourtyardLevel
 ##   3. 反杀：把家丁引进两个陷阱各命中一次即死；
 ##   4. 收尾（决策 28，2026-12-15）：家丁被匾额砸死后循环停止，匾额停在
 ##      落地的样子；左门仍锁死，只能往右走回匾额下，那里浮现一块发光的
-##      箱子碎片（第四块）。走到即捡起：金光照出墙上母亲的影子约 1 秒、
-##      淡去，梦奁【箱子碎片】到阶段 3，然后黑屏直接切到 courtyard_04 的
-##      开头。醒来张望、丽娘怀疑刚才是不是一场梦，都在 courtyard_04 的
+##      箱子碎片（第四块）。走到即捡起：金光扫过空墙、淡去，弹出画中画
+##      （箱盖缺的那一角），按 E / 点击收进梦奁，【箱子碎片】到阶段 3，
+##      然后黑屏直接切到 courtyard_04 的开头。醒来张望、丽娘怀疑刚才是不是一场梦，都在 courtyard_04 的
 ##      StoryDirector 里演（本关写下 FLAG_WAKE_PENDING 交接）。
 ##   本关是一场幻境：只在追逐时存在。家丁死后不会再回到这里——带着
 ##   FLAG_GHOST_DEFEATED 进关（旧存档）会直接转去 courtyard_04。
@@ -68,6 +68,13 @@ const FLAG_DREAM_FRAGMENT_TAKEN := &"hallway_chase.dream_fragment_taken"
 ## 梦奁【箱子碎片】：c01–c03 是阶段 0–2，本关这块是阶段 3。
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 const TRUNK_STAGE_DREAM: int = 3
+## 捡起后的画中画：箱盖 + 缺的那一角。开着时一句，收下后一句（与 c03 香炉那块同一句）。
+const LastFragmentViewScene := preload("res://scenes/ui/last_fragment_view.tscn")
+const LID_INSET: Texture2D = preload(
+	"res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_03.png")
+const FRAGMENT_TEXT := "是之前那个箱子上的最后一块碎片。"
+const FRAGMENT_TAKEN_TEXT := "把它收进了梦奁。"
+const FRAGMENT_TAKEN_SECONDS: float = 1.8
 const DreamExitScript := preload("res://scenes/levels/hallway_chase_dream_exit.gd")
 const PlaqueVisualScript := preload("res://scenes/levels/hallway_plaque_visual.gd")
 const RewindAmbienceScript := preload("res://scenes/levels/hallway_rewind_ambience.gd")
@@ -114,7 +121,7 @@ const DREAMGAP_RAMP_SECONDS: float = 0.6
 const EXIT_INSET: float = 90.0
 const FADE_OUT_SECONDS: float = 0.45
 const FADE_HOLD_SECONDS: float = 0.25
-## 捡起碎片、影子淡去后：停一拍 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
+## 碎片收进梦奁后：停一拍 → 慢黑 → 切场景（醒来在 courtyard_04 演）。
 const FAINT_DELAY_SECONDS: float = 0.48
 const FAINT_FADE_OUT_SECONDS: float = 1.2
 
@@ -227,6 +234,7 @@ var _vignette: TextureRect = null
 var _window_tween: Tween = null
 var _deny_tween: Tween = null
 var _dream_exit: Node2D = null
+var _fragment_view: CanvasLayer = null
 var _ambience: Node2D = null
 var _plaque: Node2D = null
 var _tutorial_hint: LessonHint
@@ -1510,27 +1518,42 @@ func _build_dream_exit() -> void:
 	# 紧跟墙面：画在墙前、栏杆前景和人物之后。
 	_wall.add_sibling(_dream_exit)
 	_dream_exit.fragment_reached.connect(_on_dream_fragment_reached)
+	_fragment_view = LastFragmentViewScene.instantiate()
+	add_child(_fragment_view)
 
 
-## 捡起第四块碎片：锁输入 → 金光照出母亲的影子约 1 秒、淡去 → 黑屏切关。
-## Flag 和梦奁在演出前就写好，离关存档会带上。
+## 捡起第四块碎片：锁输入 → 金光扫过空墙、淡去 → 画中画，确认收进梦奁 → 黑屏切关。
 func _on_dream_fragment_reached(_body: Node2D) -> void:
 	if _phase != Phase.GHOST_DEAD or _is_resetting:
 		return
 	_is_resetting = true
 	_player.lock_input(LOCK_SOURCE)
 	_player.velocity = Vector2.ZERO
+	_plaque.take_glow_piece()
+	await _dream_exit.play_reveal()
+	await _collect_last_fragment()
+	_faint_and_leave()
+
+
+## 和前三块一样：画中画看清是箱子的哪一块 → 再按一下收进梦奁。
+## Flag 和梦奁在确认时写，离关存档会带上。
+func _collect_last_fragment() -> void:
+	_fragment_view.open(LID_INSET)
+	_dialogue.clear_subtitle()
+	_dialogue.show_subtitle(FRAGMENT_TEXT, INF) # 挂到收下为止
+	await _fragment_view.collect_requested
 	StoryFlagManager.set_flag(FLAG_DREAM_FRAGMENT_TAKEN)
 	if not MemoryManager.has_memory(MEMORY_TRUNK_FRAGMENT):
 		MemoryManager.unlock_memory(MEMORY_TRUNK_FRAGMENT)
 	MemoryManager.set_memory_stage(MEMORY_TRUNK_FRAGMENT, TRUNK_STAGE_DREAM)
 	dream_fragment_taken.emit()
-	_plaque.take_glow_piece()
-	await _dream_exit.play_reveal()
-	_faint_and_leave()
+	_dialogue.clear_subtitle()
+	_dialogue.show_subtitle(FRAGMENT_TAKEN_TEXT, FRAGMENT_TAKEN_SECONDS)
+	await _fragment_view.close()
+	await get_tree().create_timer(FRAGMENT_TAKEN_SECONDS, true, false, true).timeout
 
 
-## 影子淡去后停一拍，慢慢黑下去，黑着屏直接切到下一关的开头。
+## 收下后停一拍，慢慢黑下去，黑着屏直接切到下一关的开头。
 ## 醒来那一套交给下一关：这里只写下 FLAG_WAKE_PENDING。离关存档
 ## （go_to_next_level 里）在写 Flag 之后，读档会落在 courtyard_04 并照样醒来。
 ## 不还输入锁：场景马上就换了，留着锁才不会在最后几帧被玩家动到。

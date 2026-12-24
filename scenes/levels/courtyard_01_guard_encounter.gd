@@ -1,5 +1,5 @@
 extends RefCounted
-## courtyard_01 箱子塌掉后的家丁事件：墙外家丁听见动静，限时三选一。
+## courtyard_01 箱子塌掉后的家丁事件：墙外家丁听见动静，限时二选一。
 ## 只有「学猫叫」能过（前面的野猫一幕埋了伏笔）。
 ##
 ## 只负责「问 + 限时 + 选完的那几句反应」，返回过没过。成功之后写什么 Flag、
@@ -7,21 +7,29 @@ extends RefCounted
 ## `ask()` 先显示问话，玩家推进后才进入选择态，**倒计时从进入选择态开始算**，
 ## 到点还没选就当作「不作声」。
 ##
-## 文案全部占位，终稿归用户。
+## 文案按 2026-12-24 的《游戏文本整理》。
 
 const SPEAKER_GUARD := "家丁"
 const SPEAKER_LINIANG := "丽娘"
-const OPTIONS := ["学猫叫", "不作声", "咳嗽"]
+const OPTIONS := ["学猫叫", "不作声"]
 const CHOICE_MEOW := 0
 const CHOICE_SILENT := 1
 
 const CAT_HINT := "（草丛里，传来一声细细的猫叫。）"
-const GUARD_QUESTION := "“什么动静？谁在墙根底下？”"
+const GUARD_QUESTION := "“什么声音！谁在里面！”"
 const MEOW_LINE := "“喵……喵呜——”"
+## 选完之后的几句：[说话人, 台词]。
 const REACTIONS := {
-	CHOICE_MEOW: ["“嗐，又是那只野猫。”", "“这边墙外也得派人守着。”"],
-	CHOICE_SILENT: ["“不吭声？我明明听见了。”", "“绕过去看看！”"],
-	2: ["“有人！在墙那头！”"],
+	CHOICE_MEOW: [
+		["家丁甲", "“嗐，又是那只野猫。”"],
+		["家丁乙", "“这边墙外也得派人守着。”"],
+	],
+	CHOICE_SILENT: [
+		["家丁甲", "“不对，分明有动静……”"],
+		["家丁乙", "“会不会是小姐？刚才小姐院子那边巡逻的说小姐不见了！”"],
+		["家丁甲", "“走！进去看看！”"],
+		[SPEAKER_LINIANG, "糟了！"],
+	],
 }
 
 var _dialogue: Node
@@ -48,8 +56,8 @@ func run(timeout_seconds: float, with_hint: bool) -> bool:
 	_serial += 1  # 作废还在等的倒计时
 	if choice == CHOICE_MEOW:
 		await _say(MEOW_LINE, SPEAKER_LINIANG)
-	for line: String in REACTIONS.get(choice, REACTIONS[CHOICE_SILENT]):
-		await _say(line, SPEAKER_GUARD)
+	for line: Array in REACTIONS.get(choice, REACTIONS[CHOICE_SILENT]):
+		await _say(line[1], line[0])
 	return choice == CHOICE_MEOW
 
 

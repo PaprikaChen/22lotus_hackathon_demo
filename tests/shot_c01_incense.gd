@@ -19,7 +19,7 @@ func _ready() -> void:
 	for flag in FLAGS:
 		StoryFlagManager.clear_flag(flag)
 	for flag: StringName in [&"courtyard_01.cat_encountered", &"courtyard_01.wall_attempt_finished",
-			&"courtyard_01.window_encountered"]:
+			&"courtyard_01.window_encountered", &"courtyard_01.scare.statue_willow"]:
 		StoryFlagManager.set_flag(flag)
 	var level: Node = (load("res://scenes/levels/courtyard_01.tscn") as PackedScene).instantiate()
 	add_child(level)

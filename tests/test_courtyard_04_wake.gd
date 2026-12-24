@@ -1,6 +1,6 @@
 extends Node2D
 ## courtyard_04 开场醒来的冒烟测试：从游廊追逐吓晕过来（交接 Flag 在）时，
-## 进关先黑屏，亮起后丽娘左右张望几步，再说刚刚好像是一场噩梦；演完清掉
+## 进关先黑屏，亮起后丽娘左右张望几步，再问方才是不是云游的影子；演完清掉
 ## Flag、还输入。没有交接 Flag 的正常进关什么都不演。
 ##
 ## headless 自动跑并退出（退出码 = 失败数）。
@@ -44,7 +44,7 @@ func _run_self_test() -> void:
 	_check(absf(body.global_position.x - spawn_x) < 80.0, "张望只挪几步，仍在开头")
 	_check(dialogue.is_showing() and dialogue.get_current_text() == director.WAKE_LINE
 		and dialogue._speaker_label.text == director.SPEAKER_LINIANG,
-		"由丽娘说出是不是做梦")
+		"由丽娘问出是不是云游的影子")
 	_check(not body.get_input_lock_sources().has(director.WAKE_LOCK), "演完还输入锁")
 	_check(not StoryFlagManager.has_flag(FLAG_WAKE_PENDING), "演完清掉交接 Flag")
 	dialogue.hide_box()

@@ -5,10 +5,12 @@ extends Node2D
 const CANDLE := preload("res://resources/sprite_frames/liniang_candle.tres")
 const SLIPS := preload("res://assets/shaders/lantern_slips.gdshader")
 const PAPER_SOUND := preload("res://assets/audio/sfx/paper/paper_page_turn.wav")
-# 持烛图集六个单格的烛芯，按 liniang_Candle_centered.png 的 512 方格计
+# 持烛步行六个单格的烛芯，按 liniang_Candle_centered.png 的 512 方格计
 # （各帧已按头部居中平移，见 tools/center_sprite_frames.py --ref）。
 const WICKS := [Vector2(274, 166), Vector2(273, 169), Vector2(273, 167),
 		Vector2(272, 167), Vector2(273, 169), Vector2(272, 167)]
+# 持烛待机四帧（liniang_Candle_idle.png）只有眼睛在动，烛芯同一个位置。
+const IDLE_WICK := Vector2(272, 167)
 const ASH := Vector2(4507, 495)
 
 @onready var _actor: AnimatedSprite2D = $"../Player/PlayerVisual/Sprite"
@@ -111,8 +113,11 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func wick_position(index: int) -> Vector2:
-	var offset: Vector2 = WICKS[index] - Vector2(256, 256)
+## 当前画面里烛芯的世界坐标；火还没到手时，按持烛待机算。
+func wick_position() -> Vector2:
+	var walking := _carry and _actor.animation == &"walk"
+	var wick: Vector2 = WICKS[_actor.frame] if walking else IDLE_WICK
+	var offset := wick - Vector2(256, 256)
 	if _actor.flip_h:
 		offset.x = -offset.x
 	return _actor.to_global(offset + _actor.offset)
@@ -123,13 +128,13 @@ func _draw() -> void:
 		draw_texture_rect(_halo, Rect2(ASH - Vector2(33, 33), Vector2(66, 66)), false, Color(1, 1, 1, _ember))
 		draw_circle(ASH, 2.0, Color(1.0, 0.52, 0.28, _ember))
 	if _borrowing:
-		var spark := _tomb_flame.lerp(wick_position(0), _travel) - Vector2(0, sin(PI * _travel) * 46.0)
+		var spark := _tomb_flame.lerp(wick_position(), _travel) - Vector2(0, sin(PI * _travel) * 46.0)
 		var glow := 24.0 + _travel * 20.0
 		draw_texture_rect(_halo, Rect2(spark - Vector2.ONE * glow, Vector2.ONE * glow * 2.0), false)
 		draw_circle(spark, 3.0, Color("ffdda3"), true, -1, true)
 	if not _carry:
 		return
-	var point := wick_position(_actor.frame)
+	var point := wick_position()
 	var near := 1.0 - smoothstep(150.0, 650.0, absf(point.x - ASH.x))
 	var radius := 44.0 + near * 26.0 + sin(_clock * 6.0) * 3.0
 	draw_texture_rect(_halo, Rect2(point - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false)

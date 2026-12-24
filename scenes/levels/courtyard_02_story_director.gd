@@ -9,7 +9,7 @@ extends StoryDirector
 ##
 ## 药圃这一段的顺序（2026-12-23 用户定）：
 ##   1. 调查药圃（`Props/FlowerSpot`，这时石像还不能调查）；
-##   2. 调查的字一关，三尊石像换成睁眼的（`Background/StatuesEyesOpen` 盖在中景上）；
+##   2. 调查的字和丽娘接的那段都说完，三尊石像换成睁眼的（`Background/StatuesEyesOpen` 盖在中景上）；
 ##   3. 丽娘走开 `notice_walk_distance` 远，自动说一句 STATUES_THOUGHT；
 ##   4. 说完中间那尊轻轻亮起（`Background/StatueGlow`），这时才能调查；
 ##   5. 回去按 E 看石像 → 读到药圃笔记，微光收掉，丽娘接一段自语（HERB_NOTE_THOUGHT_*，只在第一次读完说）。
@@ -33,20 +33,20 @@ const FLAG_HERB_NOTE_FOUND := &"courtyard_02.herb_note_found"
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_02.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 const SPEAKER_LINIANG := "丽娘"
-## 调查完药圃、走出几步之后的自语（2026-12-23 用户定稿）。
-const STATUES_THOUGHT := "刚刚这些石像就是睁着眼睛的吗？"
-## 第一次读完药圃笔记之后的自语（2026-12-23 用户定稿）。“又是”接 c01 香炉纸条的落款；
+## 调查完药圃、走出几步之后的自语（2026-12-24 文本整理）。
+const STATUES_THOUGHT := "嗯？刚刚这些石像就是睁着眼睛的吗？"
+## 第一次读完药圃笔记之后的自语（2026-12-24 文本整理）。“又是”接 c01 香炉纸条的落款；
 ## 纸条可以不看，没看过的就换成不带“又是”的第一句。
-const HERB_NOTE_THOUGHT_AGAIN := "云游……又是云游，难道这是她的院子？"
-const HERB_NOTE_THOUGHT_FIRST := "云游……难道这是她的院子？"
-const HERB_NOTE_THOUGHT_END := "但我怎么没听说过府里曾有过叫云游的人。"
+const HERB_NOTE_THOUGHT_AGAIN := "云游……又是云游，难道这是云游的院子？"
+const HERB_NOTE_THOUGHT_FIRST := "云游……难道这是云游的院子？"
+const HERB_NOTE_THOUGHT_END := "怀瑾是阿爹的字，此人与阿爹是什么关系，竟如此亲昵地称呼。\n我从未听闻府中曾有过这样一位…云游，会是阿爹的旧友吗。"
 ## c01 香炉灰里的纸条拿出来看过（只看了香炉、没拿纸条不算）。
 const FLAG_C01_INCENSE_NOTE_READ := &"courtyard_01.incense_note_read"
 ## 离石像这么近才说那句自语：保证说的时候石像还在画面里（视口半宽 736）。
 const STATUES_IN_VIEW_DISTANCE := 620.0
-const FRAGMENT_TEXT := "脚下踢到一块木板。
+const FRAGMENT_TEXT := "脚被绊了一下，翻开杂草看到一块木板。
 铜包角，和前院墙下那块是同一只箱子上的。"
-const FRAGMENT_THOUGHT := "又是一块……收起来吧。"
+const FRAGMENT_THOUGHT := "竟真的还有其余碎片，一同收起来吧。"
 ## 药圃笔记每一页从对白第几句（从 0 数）开始显示，和 `_paper_pages` 一一对应。
 ## 笔记原文在 `Props/StatueCompartment` 的 display_text 上，改句数时同步这里。
 const HERB_NOTE_PAGE_START_LINES: Array[int] = [0, 2]
@@ -54,7 +54,7 @@ const HERB_NOTE_PAGE_START_LINES: Array[int] = [0, 2]
 ## 位置错开，后面那页会从前一页边上露出来，不另外挪位置。
 const PAPER_BACK_PAGE_TINT := Color(0.6, 0.58, 0.56, 1.0)
 ## 没捡碎片就想去下一处庭院时的念头（占位）。
-const FRAGMENT_REMINDER := "路边那块木板……还是带上吧。"
+const FRAGMENT_REMINDER := "草丛中那块木板……还是带上吧。"
 ## 没读药圃笔记就想去下一处庭院时的念头（占位）：药圃还没看过 / 石像已经亮了。
 const HERB_GARDEN_REMINDER := "方才那丛花……怎么还开着？回去看看吧。"
 const STATUE_REMINDER := "中间那尊石像……还是回去看看吧。"
@@ -134,14 +134,13 @@ func _on_screen_examined(_player: Node) -> void:
 	GalleryManager.unlock_cg(&"cg_placeholder_02")
 
 
-## 药圃的字由它自己的 `text_requested` 送进对白框（先于本信号）；字关掉时石像才睁眼。
+## 药圃的字由它自己的 `text_requested` 送进对白框（先于本信号），关卡再接丽娘那段；都说完石像才睁眼。
 func _on_herb_garden_examined(_player: Node) -> void:
 	if StoryFlagManager.has_flag(FLAG_STATUES_AWAKE) or StoryFlagManager.has_flag(FLAG_HERB_NOTE_FOUND):
 		return
-	if _dialogue == null or not bool(_dialogue.call("is_showing")):
-		_wake_statues()
-	elif not _dialogue.is_connected(&"closed", _wake_statues):
-		_dialogue.connect(&"closed", _wake_statues, CONNECT_ONE_SHOT)
+	while _dialogue != null and bool(_dialogue.call("is_showing")):
+		await Signal(_dialogue, &"closed")
+	_wake_statues()
 
 
 func _wake_statues() -> void:

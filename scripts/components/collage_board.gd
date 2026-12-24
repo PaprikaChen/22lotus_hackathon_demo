@@ -46,6 +46,10 @@ signal ready_changed(ready: bool)
 ## 关（默认）：最后一块落稳就自动收尾。
 @export var require_confirm: bool = false
 
+## 素材栏底板盖住的范围（素材栏坐标）。栏没收起时，这里面只拿得到栏里的零件，
+## 不会误抓到被它挡在后面、已经摆上台的。空 = 不挡。
+var tray_cover: Rect2 = Rect2()
+
 var _tray: Node2D = null
 var _pieces: Array[CollagePiece] = []
 var _slots: Array[CollageSlot] = []
@@ -196,8 +200,8 @@ func drag_to(point: Vector2) -> void:
 		_dragging.global_position = point + _drag_offset
 
 
-## 松手：附近有能接的空落点就吸附；自由零件落在 `free_area` 内就原地放下；
-## 否则回素材栏。返回吸附到的落点（自由放下 / 回栏都返回 null）。
+## 松手：附近有能接的空落点就吸附；自由零件靠近自己的 `home_spot` 就对齐过去，
+## 落在 `free_area` 内就原地放下；否则回素材栏。返回吸附到的落点（自由放下 / 回栏都返回 null）。
 func release() -> CollageSlot:
 	if _dragging == null:
 		return null
@@ -206,6 +210,10 @@ func release() -> CollageSlot:
 	var target: CollageSlot = _find_slot(piece)
 	if target != null:
 		_attach(piece, target, true)
+	elif piece.is_near_home_spot():
+		piece.free_placed = true
+		piece.z_index = piece.stage_z
+		_glide_to(piece, piece.home_spot)
 	elif piece.free_place and free_area.has_point(piece.position):
 		piece.free_placed = true
 		piece.z_index = piece.stage_z
@@ -271,7 +279,11 @@ func _all_placed() -> bool:
 
 func _piece_at(point: Vector2) -> CollagePiece:
 	var best: CollagePiece = null
+	var covered: bool = _tray != null and not _tray_closed \
+		and tray_cover.has_point(_tray.to_local(point))
 	for piece: CollagePiece in _pieces:
+		if covered and piece.get_parent() != _tray:
+			continue
 		if not piece.is_visible_in_tree() or not piece.contains_global_point(point):
 			continue
 		# 同 z 时后收集的（场景树更靠后、画在上面的）优先。
@@ -316,6 +328,17 @@ func _attach(piece: CollagePiece, slot: CollageSlot, animate: bool) -> void:
 	tween.tween_property(piece, "position", target, snap_duration) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(piece, "scale", Vector2.ONE, snap_duration)
+	_piece_tweens[piece] = tween
+
+
+func _glide_to(piece: CollagePiece, target: Vector2) -> void:
+	_kill_piece_tween(piece)
+	if snap_duration <= 0.0:
+		piece.position = target
+		return
+	var tween: Tween = create_tween()
+	tween.tween_property(piece, "position", target, snap_duration) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_piece_tweens[piece] = tween
 
 

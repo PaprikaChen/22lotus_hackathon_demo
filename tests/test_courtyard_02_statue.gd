@@ -2,7 +2,7 @@ extends Node2D
 ## courtyard_02 药圃 → 石像睁眼 → 石像暗格 → 药圃笔记的冒烟测试（`[TEST:c02_statue]` 行）。
 ##
 ## 覆盖：
-##   · 新开局石像闭眼、不能调查；调查药圃，字关掉的那一刻石像睁眼
+##   · 新开局石像闭眼、不能调查；调查药圃，字和丽娘接的那段都说完，石像睁眼
 ##   · 没走开之前不说话；走开几步（真的按键走）自动说自语，说完中间那尊亮起、能调查；
 ##     往左走也一样，人已经站在石像范围里时提示照样出得来
 ##   · 按 E 看石像 → 画中画弹出、锁输入；暗格没开时点纸卷无效
@@ -25,8 +25,12 @@ const FLAG_NOTICED := &"courtyard_02.statues_noticed"
 const FLAG_GARDEN_INSPECTED := &"courtyard_02.inspected.flower_spot"
 const FLAG_C01_INCENSE := &"courtyard_01.incense_note_read"
 const FLAG_FRAGMENT := &"courtyard_02.box_fragment_taken"
-const STATUES_THOUGHT := "刚刚这些石像就是睁着眼睛的吗？"
-const NOTE_FIRST_LINE := "捡到了某人的笔记。"
+const STATUES_THOUGHT := "嗯？刚刚这些石像就是睁着眼睛的吗？"
+const NOTE_FIRST_LINE := "找到了被藏起来的笔记。"
+const NOTE_THOUGHT_END: Array[String] = [
+	"怀瑾是阿爹的字，此人与阿爹是什么关系，竟如此亲昵地称呼。",
+	"我从未听闻府中曾有过这样一位…云游，会是阿爹的旧友吗。",
+]
 const INPUT_LOCK := &"statue_compartment_inset"
 ## 下巴机关在画中画 Frame 里的原始 y（PSD 像素，见 statue_compartment_view.tscn）。
 const CHIN_HOME_Y := 586.0
@@ -95,6 +99,11 @@ func _test_full_flow() -> void:
 	garden.interact(p)
 	await _wait_frames(2)
 	_check(dialogue.is_showing() and not eyes_open.visible, "药圃的字还在放时石像仍闭眼")
+	while not dialogue.get_node("Root/Portrait").visible and dialogue.is_showing():
+		dialogue.advance()
+		await _wait_frames(2)
+	_check(dialogue.get_current_text().begins_with("这园里别的草木") and not eyes_open.visible,
+		"丽娘接着说那丛花，石像还闭着眼")
 	await _close_dialogue(dialogue)
 	_check(eyes_open.visible, "药圃的字一关，石像睁眼")
 	_check(StoryFlagManager.has_flag(FLAG_AWAKE), "写入 courtyard_02.statues_awake")
@@ -193,11 +202,12 @@ func _test_full_flow() -> void:
 	dialogue.advance()
 	await _wait_frames(2)
 	_check(not overlay.visible, "笔记读完，纸张图收起")
-	_check(dialogue.is_showing() and dialogue.get_current_text() == "云游……又是云游，难道这是她的院子？"
+	_check(dialogue.is_showing() and dialogue.get_current_text() == "云游……又是云游，难道这是云游的院子？"
 		and (dialogue.get_node("Root/Portrait") as CanvasItem).visible, "接着是丽娘的对白（带立绘）")
-	dialogue.advance()
-	await _wait_frames(2)
-	_check(dialogue.get_current_text() == "但我怎么没听说过府里曾有过叫云游的人。", "丽娘对白第二句")
+	for line in NOTE_THOUGHT_END:
+		dialogue.advance()
+		await _wait_frames(2)
+		_check(dialogue.get_current_text() == line, "丽娘接着说：%s" % line)
 	dialogue.advance()
 	await _wait_frames(2)
 	_check(not dialogue.is_showing() and not p.is_input_locked(), "丽娘说完，还输入")
@@ -290,9 +300,9 @@ func _test_exit_gate() -> void:
 	statue.note_found.emit(p)
 	dialogue.show_text(NOTE_FIRST_LINE)
 	dialogue.advance()
-	_check(dialogue.get_current_text() == "云游……难道这是她的院子？", "没看过 c01 香炉纸条：丽娘不说“又是”")
+	_check(dialogue.get_current_text() == "云游……难道这是云游的院子？", "没看过 c01 香炉纸条：丽娘不说“又是”")
 	dialogue.advance()
-	_check(dialogue.get_current_text() == "但我怎么没听说过府里曾有过叫云游的人。", "没看过香炉：第二句不变")
+	_check(dialogue.get_current_text() == NOTE_THOUGHT_END[0], "没看过香炉：后面几句不变")
 	await _close_dialogue(dialogue)
 	await _wait_physics(3)
 	await _touch_exit(p)

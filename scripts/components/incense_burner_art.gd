@@ -1,5 +1,5 @@
 extends Node2D
-## 一只会凭空出现、会被点燃的香炉（借 c01 香炉的三态素材：未点燃 / 点燃 / 烟雾横条）。
+## 一只会凭空出现、会被点燃的香炉（未点燃 / 点燃 / 烟雾横条，默认借 c01 香炉的素材）。
 ## 纯表现：不接输入、不写剧情状态；什么时候出现、什么时候点燃由 StoryDirector 调。
 ##
 ##     art.set_state(shown, lit)   # 读档恢复：静默摆到终态
@@ -13,6 +13,9 @@ extends Node2D
 ## `prop_grade.gdshader` 去色、压对比、乘纸色（Grade 组），只把点燃那根香头的
 ## 红火星原样留着（`ember_keep_rect`），再在香头挂一盏会微微跳动的小暖光（Ember Tip 组）。
 ## 烟本来就是灰白的，不调。
+##
+## 换成本来就是黑白的香炉（interior_01 用的「妈妈房内」PSD 里那只）：关掉 grade_enabled，两张图可以
+## 填同一张（点燃时炉身不换图），画里没有红火星就用 `tip_dot_radius` 在香头补一粒。
 ## 不挂全局类名：新 class_name 对 headless 运行不可见（见 AGENTS.md）。
 
 const STRIP_ANIMATION := preload("res://scripts/components/strip_animation.gd")
@@ -53,6 +56,8 @@ const GRADE_SHADER := preload("res://assets/shaders/prop_grade.gdshader")
 @export_range(0.0, 8.0, 0.05) var tip_energy: float = 2.2
 ## 小光圈半径（世界像素）：只照亮香头一圈，像火星自己在发光。
 @export_range(2.0, 80.0, 0.5, "suffix:px") var tip_radius: float = 9.0
+## 在香头画一粒火星，半径用 PSD 像素。0 = 不画（点燃图里已经画了红点的不用）。
+@export_range(0.0, 20.0, 0.5) var tip_dot_radius: float = 0.0
 ## 火星明暗跳动的幅度（0 = 不跳）和快慢。炉口那盏大光跟着跳一半。
 @export_range(0.0, 1.0, 0.01) var flicker_amount: float = 0.35
 @export_range(0.1, 10.0, 0.1) var flicker_speed: float = 2.4
@@ -73,6 +78,7 @@ var _lit: Sprite2D = null
 var _smoke: Sprite2D = null
 var _ember: PointLight2D = null
 var _tip: PointLight2D = null
+var _tip_dot: Sprite2D = null
 var _shown: bool = false
 var _is_lit: bool = false
 ## 点燃程度 0..1：点燃时由 Tween 推上去，两盏光的亮度 = 这个 × 跳动。
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 	var wave := 0.6 * sin(_flicker_time * 2.3) + 0.4 * sin(_flicker_time * 5.1 + 1.7)
 	var flicker := 1.0 + flicker_amount * wave
 	_tip.energy = tip_energy * _glow * flicker
+	_set_tip_dot(_glow * minf(flicker, 1.0))
 	_ember.energy = ember_energy * _glow * (1.0 + 0.5 * flicker_amount * wave)
 
 
@@ -118,13 +125,14 @@ func set_state(shown: bool, lit: bool) -> void:
 	_is_lit = lit and shown
 	visible = shown
 	modulate.a = 1.0
-	_unlit.modulate.a = 0.0 if _is_lit else 1.0
+	_unlit.modulate.a = 0.0 if _is_lit and not _is_same_body() else 1.0
 	_lit.modulate.a = 1.0 if _is_lit else 0.0
 	_glow = 1.0 if _is_lit else 0.0
 	_ember.energy = ember_energy if _is_lit else 0.0
 	_ember.enabled = _is_lit
 	_tip.energy = tip_energy if _is_lit else 0.0
 	_tip.enabled = _is_lit
+	_set_tip_dot(_glow)
 	if _is_lit:
 		_smoke.call(&"restart")
 		# 跳过升起段，直接进循环。
@@ -166,13 +174,24 @@ func light() -> void:
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(_lit, ^"modulate:a", 1.0, maxf(light_seconds, 0.01))
-	tween.tween_property(_unlit, ^"modulate:a", 0.0, maxf(light_seconds, 0.01))
+	# 两张图是同一张时炉身不淡出：交叉淡化到一半会透出后面的墙。
+	if not _is_same_body():
+		tween.tween_property(_unlit, ^"modulate:a", 0.0, maxf(light_seconds, 0.01))
 	tween.tween_property(self, ^"_glow", 1.0, maxf(light_seconds, 0.01))
 	if rise_seconds > 0.0:
 		await get_tree().create_timer(rise_seconds).timeout
 
 
 # --- 内部 ----------------------------------------------------------------------
+
+func _is_same_body() -> bool:
+	return unlit_texture == lit_texture
+
+
+func _set_tip_dot(alpha: float) -> void:
+	if _tip_dot != null:
+		_tip_dot.modulate.a = alpha
+
 
 func _build() -> void:
 	_unlit = _make_sprite("Unlit", unlit_texture)
@@ -216,6 +235,18 @@ func _build() -> void:
 	_tip.texture = _ember.texture
 	_tip.texture_scale = tip_radius * 2.0 / 128.0 / maxf(absf(global_scale.x), 0.001)
 	add_child(_tip)
+	if tip_dot_radius > 0.0:
+		_tip_dot = Sprite2D.new()
+		_tip_dot.name = "TipDot"
+		_tip_dot.position = tip_offset
+		_tip_dot.texture = _ember.texture
+		_tip_dot.scale = Vector2.ONE * (tip_dot_radius * 2.0 / 128.0)
+		_tip_dot.self_modulate = tip_color
+		# 火星自己发光：不受屋里 CanvasModulate 压暗。
+		var glow := CanvasItemMaterial.new()
+		glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_tip_dot.material = glow
+		add_child(_tip_dot)
 
 
 func _make_sprite(node_name: String, texture: Texture2D) -> Sprite2D:

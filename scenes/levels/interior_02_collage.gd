@@ -9,7 +9,8 @@ extends Interior02Level
 ## 各幕摆什么（2026-11-11 与用户确认的第一版）：
 ##   1 鱼（自由摆，靠近会跳）+ 船（吸附到妈妈脚下，摆好后船照常载着她走）
 ##   2 云、左右两块山石（自由摆）
-##   3 树、石头、桥、爸爸……全部自由摆
+##   3 树、石头、桥、爸爸……全部自由摆；块数最多，台上映着每块原位的投影作提示，
+##     靠近投影松手会对齐（`placement_hints.gd`，2026-12-24 用户要求）
 ##   4 只摆月洞门（吸附回原位）
 ##   5 只摆灰衣（拖到妈妈身上 → 换 mom2；怀孕版素材待美术）；从这一幕起不能往左，
 ##     爸爸走到妈妈右前方带着她
@@ -48,18 +49,19 @@ const OPEN_CUTOFF_HZ: float = 20500.0
 ## 第一幕操作教学：在字幕（30）之上、幕后层之下。
 const LESSON_LAYER: int = 32
 const FirstActLesson := preload("res://scripts/ui/shadow_play/first_act_lesson.gd")
+const PlacementHints := preload("res://scripts/ui/shadow_play/placement_hints.gd")
 ## 从第几幕（0 起）开始台前有折角可以翻到幕后（第一幕没有）。
 const PEEK_FROM: int = 1
 
 enum Backstage { FRONT, FLIPPING, BACK, CUTSCENE }
 
 ## 每幕（0 起）：free = 自由摆放的零件；boat / gate / dress 各一块吸附零件；
-## window = 清单里本幕的 frame（门框）当"窗"。
+## window = 清单里本幕的 frame（门框）当"窗"；hints = 自由零件的原位上映出投影。
 const ACT_PIECES: Dictionary = {
 	0: {"free": [&"a1_fish_1", &"a1_fish_2"], "boat": &"a1_boat"},
 	1: {"free": [&"a2_cloud", &"a2_rock_left", &"a2_rock_right"]},
 	2: {"free": [&"a3_tree", &"a3_rock_small", &"a3_bridge_far", &"a3_dad", &"a3_rock_tall",
-		&"a3_bridge_near", &"a3_rocks_left", &"a3_arch", &"a3_rocks_right"]},
+		&"a3_bridge_near", &"a3_rocks_left", &"a3_arch", &"a3_rocks_right"], "hints": true},
 	3: {"gate": &"a4_gate"},
 	4: {"dress": &"a5_dress"},
 	5: {"window": true},
@@ -73,6 +75,9 @@ const ACT_PIECES: Dictionary = {
 ## 进皮影戏、戏台亮起后多久才出教学提示（秒）。
 @export_range(0.0, 10.0, 0.1, "suffix:s") var first_act_lesson_delay: float = 2.0
 @export_range(0.0, 2.0, 0.05) var board_timing_scale: float = 1.0
+## 落点投影平时有多浓（拿起对应皮影时会自己亮起来）；离投影多近松手会对齐（画布像素）。
+@export_range(0.0, 0.6, 0.01) var place_hint_alpha: float = 0.2
+@export_range(0.0, 300.0, 5.0) var place_hint_snap_radius: float = 110.0
 ## 妈妈离鱼多近（世界像素）鱼开始跳。
 @export var fish_wake_distance: float = 230.0
 @export var fish_hop_height: float = 90.0
@@ -114,6 +119,8 @@ var _book_pieces: Array[CollagePiece] = []
 var _start_seal: StartSeal = null
 var _book_tween: Tween = null
 var _board: CollageBoard = null
+## 本幕的落点投影；没有提示的幕为 null。
+var _hints: PlacementHints = null
 var _hint_shown: bool = false
 ## 第六至九幕摆窗前垫着的上一幕门框。
 var _previous_frame: Sprite2D = null
@@ -182,6 +189,10 @@ func get_board() -> CollageBoard:
 	return _board
 
 
+func get_placement_hints() -> PlacementHints:
+	return _hints
+
+
 func is_playing() -> bool:
 	return _playing
 
@@ -236,6 +247,7 @@ func _clear_stage_visuals() -> void:
 	_fixed_fish = null
 	_book_pieces.clear()
 	_start_seal = null
+	_hints = null
 	_stop_all_fish()
 	if _board != null:
 		_board.queue_free()
@@ -324,6 +336,9 @@ func _build_board(index: int) -> CollageBoard:
 		var piece: CollagePiece = _make_piece(piece_id)
 		if piece != null:
 			piece.free_place = true
+			if bool(spec.get("hints", false)):
+				piece.home_spot = piece.position
+				piece.home_spot_radius = place_hint_snap_radius
 			tray_pieces.append(piece)
 	if spec.has("boat"):
 		tray_pieces.append(_make_snap_piece(board, spec["boat"], _boat_slot_position(), 260.0))
@@ -347,9 +362,16 @@ func _build_board(index: int) -> CollageBoard:
 	for piece: CollagePiece in tray_pieces:
 		if piece != null:
 			present.append(piece)
+	if bool(spec.get("hints", false)):
+		_hints = PlacementHints.new()
+		_hints.name = "PlacementHints"
+		_hints.idle_alpha = place_hint_alpha
+		board.add_child(_hints)
+		_hints.setup(board, tray, present)
 	_book = book
 	_book_pieces = present
 	book.setup(canvas.x, present.size())
+	board.tray_cover = book.get_cover_rect()
 	var slots: Array[Vector2] = book.get_slot_positions()
 	var slot_size: Vector2 = book.get_slot_size()
 	for i: int in present.size():

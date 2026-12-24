@@ -6,8 +6,9 @@ extends CanvasLayer
 ## While the box is open the player is held with the source-based input lock
 ## ("dialogue_box", via begin_interaction so the state shows INTERACT) — so
 ## Space advances text instead of jumping, and world interaction pauses.
-## Any named speaker uses the illustrated dialogue frame. Only Liniang gets a
-## right-side portrait for now; narration keeps the compact subtitle layout.
+## Any named speaker uses the illustrated dialogue frame. Liniang and the maid
+## Chunxiang get a right-side portrait, the jiading only when the caller passes one;
+## narration keeps the compact subtitle layout.
 ## Runs while the tree is paused so future paused dialogue flows keep working.
 ## `advance_on_click`（默认关）让鼠标左键也能翻页，个别“点击继续”的演出临时打开。
 
@@ -43,8 +44,10 @@ const TREMBLE_EFFECT := preload("res://scripts/ui/text_tremble_effect.gd")
 
 ## Player to lock while the box is open (optional).
 @export var player_path: NodePath
-## 目前唯一接入的说话角色立绘；场景资源负责指定图片，脚本不依赖素材路径。
+## 说话角色的立绘；场景资源负责指定图片，脚本不依赖素材路径。
 @export var liniang_portrait: Texture2D
+## 只给“丫鬟春香”用；“幼年春香”是另一个年纪，不显示这张。
+@export var chunxiang_portrait: Texture2D
 ## 特殊演出可保留“丽娘”说话人样式但关闭立绘（例如幼年记忆关卡）。
 @export var liniang_portrait_enabled: bool = true
 ## 半透明黑幕压暗世界。它的用途是**给压在画面上的展示物让出注意力**——
@@ -200,11 +203,8 @@ func show_text(text: String, portrait_override: Texture2D = null, speaker: Strin
 	_line_index = 0
 	_set_dialogue_visible(true)
 	_apply_presentation(not speaker.is_empty())
-	var portrait := portrait_override if portrait_override != null else liniang_portrait
-	var show_liniang_portrait: bool = (
-		speaker == "丽娘" and liniang_portrait_enabled and portrait != null)
-	_portrait.texture = portrait if show_liniang_portrait else null
-	_portrait.visible = show_liniang_portrait
+	_portrait.texture = _get_portrait(speaker, portrait_override)
+	_portrait.visible = _portrait.texture != null
 	_speaker_label.text = speaker
 	_speaker_label.visible = not speaker.is_empty()
 	_speaker_label.add_theme_color_override(&"font_color", _get_speaker_color(speaker))
@@ -480,11 +480,29 @@ func _fit_boss_frame() -> void:
 	_boss_frame.size = BOSS_SDF.get_size() * BOSS_SDF_SCALE * fit
 
 
+## 这个说话人该显示哪张立绘；没有立绘的人（幼年角色、旁白）返回 null。
+## 家丁平时也没有，只有调用方自己递一张（c01 偷听的剪影）才显示。
+func _get_portrait(speaker: String, override: Texture2D) -> Texture2D:
+	var portrait: Texture2D = null
+	match speaker:
+		"丽娘":
+			if not liniang_portrait_enabled:
+				return null
+			portrait = liniang_portrait
+		"丫鬟春香":
+			portrait = chunxiang_portrait
+		"家丁":
+			pass
+		_:
+			return null
+	return override if override != null else portrait
+
+
 func _get_speaker_color(speaker: String) -> Color:
 	match speaker:
 		"丽娘", "幼年丽娘":
 			return SPEAKER_COLOR_LINIANG
-		"家丁":
+		"家丁", "家丁甲", "家丁乙":
 			return SPEAKER_COLOR_SERVANT
 		"丫鬟春香", "幼年春香":
 			return SPEAKER_COLOR_CHUNXIANG

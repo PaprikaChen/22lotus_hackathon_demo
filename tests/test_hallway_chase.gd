@@ -10,6 +10,7 @@ extends Node2D
 
 const LEVEL_SCENE := "res://scenes/levels/hallway_chase.tscn"
 const FLAG_GHOST_DEFEATED := &"hallway_chase.ghost_defeated"
+const FLAG_ENTER_FADE := &"hallway_chase.enter_fade_pending"
 const TEST_LOCK := &"test_hallway_chase"
 
 var _level = null
@@ -24,15 +25,55 @@ func _ready() -> void:
 	StoryFlagManager.clear_flag(&"hallway_chase.precepts_seen")
 	StoryFlagManager.clear_flag(&"hallway_chase.window_encounter_seen")
 	StoryFlagManager.clear_flag(&"hallway_chase.dream_fragment_taken")
+	StoryFlagManager.clear_flag(FLAG_ENTER_FADE)
+	var headless := DisplayServer.get_name() == "headless"
+	if headless:
+		await _test_enter_from_black()
 	var packed := load(LEVEL_SCENE) as PackedScene
 	_level = packed.instantiate()
 	add_child(_level)
-	if DisplayServer.get_name() == "headless":
+	if headless:
 		_run_self_test.call_deferred()
+
+
+## 从 c03 墙下昏倒进来（带交接 Flag）：第一帧就黑、锁着输入、黑满约 2 秒 → 慢慢亮起 → 亮完丽娘才开口。
+func _test_enter_from_black() -> void:
+	await get_tree().process_frame  # 根节点还在挂子节点，等一帧再加关卡
+	StoryFlagManager.set_flag(FLAG_ENTER_FADE)
+	var level = (load(LEVEL_SCENE) as PackedScene).instantiate()
+	# 和 c03 一样，切关之前先记下黑的起点：关卡初始化花的时间也算在 2 秒里。
+	level.get_node("StoryDirector").mark_black_start()
+	var entered_at := Time.get_ticks_msec()
+	add_child(level)
+	var fade: ScreenFade = level.get_node("ScreenFade")
+	var dialogue = level.get_node("DialogueBox")
+	var player = level.get_node("Player")
+	_check(fade.is_opaque(), "昏倒进来：第一帧就是黑的")
+	await _wait_frames(3)
+	_check(player.is_input_locked() and not dialogue.is_showing(), "黑着的时候锁输入、丽娘还没开口")
+	while fade.is_opaque() and Time.get_ticks_msec() - entered_at < 5000:
+		await get_tree().process_frame
+	var black_ms := Time.get_ticks_msec() - entered_at
+	_check(black_ms > 1950 and black_ms < 2200, "黑约 2 秒才开始亮（%d 毫秒）" % black_ms)
+	var talked_early := false
+	while fade.is_fading():
+		talked_early = talked_early or dialogue.is_showing()
+		await get_tree().process_frame
+	var fade_ms := Time.get_ticks_msec() - entered_at - black_ms
+	_check(fade_ms > 1800 and fade_ms < 2400 and not talked_early, "再用约 2 秒慢慢亮起，亮完之前不开口（%d 毫秒）" % fade_ms)
+	await _wait_frames(2)
+	_check(dialogue.is_showing() and dialogue.get_current_text().contains("在哪") and player.is_input_locked(),
+		"亮完丽娘才说第一句")
+	_check(not StoryFlagManager.has_flag(FLAG_ENTER_FADE), "亮完清掉交接 Flag")
+	level.queue_free()
+	await _wait_frames(3)
 
 
 func _run_self_test() -> void:
 	await _wait_frames(3)
+	_check(not _level.get_node("ScreenFade").is_opaque(), "没有交接 Flag：进关不黑屏")
+	_check(_level.control_hint_text.contains("空格 跳跃") and _level.control_hint_text.contains("按住 Shift 神之力"),
+		"左上角操作提示写了跳跃和神之力的按键")
 	_body = _level.get_node("Player")
 	var ghost = _level.get_node("Ghost")
 	var trap_a = _level.get_node("TrapA")
@@ -634,7 +675,7 @@ func _run_self_test() -> void:
 	_check(ghost.get_hp() == 1, "同一陷阱第二次命中被去重")
 	_check(not get_tree().paused and not _body.is_input_locked() and ghost.get_node("Visual").is_hurt(),
 		"首击受伤不中断操作")
-	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().begins_with("河能困它一时"),
+	_check(dialogue.is_subtitle_active() and dialogue.get_current_text().begins_with("河只能困它一时"),
 		"河里首击显示引向匾额的短句")
 	dialogue.advance()
 	await _wait_frames(18)
@@ -733,7 +774,7 @@ func _run_self_test() -> void:
 	Input.action_release(&"move_left")
 	_check(not _level._is_resetting and _body.global_position.x < 600.0, "从右往左能直接走过裂缝，不误判")
 
-	# --- 8. 收尾：走回匾额下捡碎片 → 金光照出母亲的影子 → 黑屏切去 courtyard_04 ---
+	# --- 8. 收尾：走回匾额下捡碎片 → 金光 → 画中画确认收进梦奁 → 黑屏切去 courtyard_04 ---
 	var dream_exit = _level.get_node("Background/DreamExit")
 	var armed: bool = await _until(dream_exit.is_armed, 180)
 	_check(armed and dream_exit.is_fragment_visible(), "匾额下浮现发光的碎片")
@@ -743,25 +784,40 @@ func _run_self_test() -> void:
 		and frag_x > _level._a_left - 80.0 and frag_x < _level._a_right + 80.0,
 		"发光碎片是匾身上的一块，就在匾额落地的地方")
 	_check(plaque.is_down() and not plaque.is_glow_piece_taken(), "匾额落在地上，发光那块还在")
+	_check(plaque.z_index == _body.z_index and trap_a.get_index() < _body.get_index(),
+		"捡碎片时匾额画在丽娘后面")
 	var fade = _level.get_node("ScreenFade")
 	var light_frames: Array[int] = [0]
 	var shadow = _level.get_node("Background/Art/Mid/MotherWallShadow")
 	_place(frag_x - 200.0)
 	await _wait_frames(3)
-	_check(not StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), "没走到碎片前不触发")
+	_check(not plaque.is_glow_piece_taken(), "没走到碎片前不触发")
 	_place(frag_x)
-	var taken: bool = await _until(func() -> bool:
-		return StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN), 60)
-	_check(taken, "走到碎片处即捡起")
-	_check(plaque.is_glow_piece_taken(), "捡起后那块碎片从匾上缺掉")
-	_check(MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3, "梦奁【箱子碎片】到阶段 3")
+	var taken: bool = await _until(plaque.is_glow_piece_taken, 60)
+	_check(taken, "走到碎片处即捡起，那块碎片从匾上缺掉")
 	_check(_body.get_input_lock_sources().has(_level.LOCK_SOURCE), "捡起后锁输入")
-	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "碎片演出前还没交接醒来")
-	var exited: bool = await _until(func() -> bool:
+	var view = _level.get_node("LastFragmentView")
+	var opened: bool = await _until(func() -> bool:
 		if dream_exit.is_light_showing():
 			light_frames[0] += 1
-		return left.size() == 1, 400)
+		return view.is_open(), 200)
 	_check(light_frames[0] > 0, "拾取碎片照亮空墙")
+	_check(opened and view.is_shard_showing(), "金光淡去后弹出画中画：箱盖和缺的那一角")
+	_check(dialogue.get_current_text() == _level.FRAGMENT_TEXT, "字幕说明是箱子上的最后一块碎片")
+	await _wait_frames(90)
+	_check(view.is_open() and dialogue.is_subtitle_active() and left.is_empty(), "不按就一直停在画中画")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN)
+		and MemoryManager.get_current_stage(&"travel_trunk_fragment") != 3, "没确认前还没收进梦奁")
+	Input.action_press(&"interact")
+	await _wait_frames(3)
+	Input.action_release(&"interact")
+	_check(StoryFlagManager.has_flag(_level.FLAG_DREAM_FRAGMENT_TAKEN)
+		and MemoryManager.get_current_stage(&"travel_trunk_fragment") == 3,
+		"按 E 收下：梦奁【箱子碎片】到阶段 3")
+	_check(dialogue.get_current_text() == _level.FRAGMENT_TAKEN_TEXT, "字幕说收进了梦奁")
+	_check(not StoryFlagManager.has_flag(_level.FLAG_WAKE_PENDING), "碎片演出时还没交接醒来")
+	var exited: bool = await _until(func() -> bool: return left.size() == 1, 400)
+	_check(not view.is_open() and not dialogue.is_subtitle_active(), "离场前画中画和字幕都收掉")
 	_check(not shadow.visible and shadow._gone, "碎片不起第二道母亲影子")
 	_check(exited and left[0].ends_with("courtyard_04.tscn"), "黑屏后切去 courtyard_04")
 	_check(fade.is_opaque(), "切场景时屏幕是黑的")
@@ -864,10 +920,10 @@ func _check_window_encounter(ghost, dialogue, camera: Camera2D) -> void:
 	dialogue.advance()
 	_check(not encounter._mask.visible and dialogue.get_current_text() == "这一回……小的再不敢放您走了。", "马赛克只在首句，第二句显出畏惧")
 	dialogue.advance()
-	_check(dialogue.get_current_text().contains("打死"), "家丁说出畏惧主君")
+	_check(dialogue.get_current_text().contains("打死"), "家丁说出畏惧老爷")
 	await _wait_frames(88)
 	_check(normal.material.get_shader_parameter(&"seep") > .7
-		and flesh.material.get_shader_parameter(&"agitation") > 1.4, "主君二字引出领口溢墨、黑框鼓胀")
+		and flesh.material.get_shader_parameter(&"agitation") > 1.4, "末句引出领口溢墨、黑框鼓胀")
 	_check(dialogue.is_line_trembling() and text_label.self_modulate.a == 0.0
 		and dialogue.offset.is_zero_approx(), "家丁末句逐字颤动，对话框本身不动")
 	dialogue.advance()
@@ -1174,6 +1230,7 @@ func _check_plaque_kill(ghost, trap_a) -> void:
 		await get_tree().process_frame
 	_check(is_equal_approx(peak, 1.0), "击毙：匾额从最高处落下（%.2f）" % peak)
 	_check(noticed_plaque, "击毙：家丁先抬脸看见悬挂的匾额")
+	_check(plaque.z_index > _body.z_index, "击毙演出里匾额仍画在人物之前，盖住家丁")
 	_check(crushed_before_hit, "击毙：匾额往下压的同时家丁被压扁")
 	var body_center_x: float = ghost.global_position.x + _level.HURT_CAMERA_FOCUS.x * ghost.get_facing()
 	_check(absf(body_center_x - trap_a.global_position.x) < 1.0, "击毙：家丁被挪到匾额正下方")

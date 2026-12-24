@@ -194,6 +194,9 @@ func _test_c03_escape() -> void:
 	level.level_left.connect(func(target: String) -> void: left_to[0] = target)
 	box_spot.interact(p)
 	await _wait_frames(4)
+	_check(dialogue.get_current_text() == director.BOX_READY_THOUGHT and not memory.is_playing(), "站上去之前先说一句")
+	await _pump_dialogue(dialogue)
+	await _wait_frames(4)
 	_check(memory.is_playing(), "站上箱子进入母亲坐墙头的记忆")
 	_check(absf(p.global_position.y - director.BOX_TOP_Y) < 4.0, "人站在箱顶上")
 	var back_pose: Sprite2D = visual.get_node_or_null("BackPose")
@@ -289,6 +292,7 @@ func _test_c03_escape() -> void:
 	_check(is_zero_approx(visual.rotation) and visual.position.is_zero_approx(), "黑下来后丽娘的画面复原")
 	_check(not director.is_back_pose_shown() and visual.get_node("Sprite").visible, "黑下来后背影收掉、换回原来的 Sprite")
 	_check(StoryFlagManager.has_flag(director.FLAG_WALL_ATTEMPT_FINISHED), "写下回程墙下完成 Flag")
+	_check(StoryFlagManager.has_flag(&"hallway_chase.enter_fade_pending"), "写下交接 Flag：游廊进关接着黑、再慢慢亮起")
 	_check(level.get_node("Props/WestWall/BoxAssembled").visible
 		and not level.get_node("Props/WestWall/BoxCollapsed").visible, "箱子完好，没有塌")
 	await _wait_frames(2)

@@ -489,7 +489,7 @@ func _answer_right() -> void:
 	fall.tween_property(piece, "scale", Vector2.ONE * PIECE_SHOW_WIDTH / piece.size.x, 0.9)
 	fall.tween_property(piece, "rotation", 0.0, 0.9)
 	await fall.finished
-	_show_caption("得到一块照片碎片", DETAIL_SIDE_X)
+	_show_caption("得到一块画像碎片", DETAIL_SIDE_X)
 	_set_hint(HINT_CONTINUE, DETAIL_SIDE_X)
 	_mode = Mode.PIECE
 	while _mode == Mode.PIECE:
@@ -521,7 +521,7 @@ func _show_photo() -> void:
 	join.tween_property(_photo, "rotation", 0.0, 0.8)
 	join.tween_property(_stage, "modulate:a", 0.12, 0.8)
 	await join.finished
-	_show_caption("碎片拼成了一张照片", CENTER_X)
+	_show_caption("碎片拼成了一张画像", CENTER_X)
 	_set_hint(HINT_CONTINUE)
 	_mode = Mode.PHOTO
 	while _mode == Mode.PHOTO:

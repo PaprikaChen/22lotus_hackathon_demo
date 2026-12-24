@@ -1,7 +1,7 @@
 extends Node
 ## 主屋坠墙真相前面的独白：全黑，白字居中，娘的第一人称，空格一句句推进；中间有一段墙外的街市声。
 ## 说到箱子来历的那句，上面配一张拼好的箱子（c03 拼箱子那套模型拍的，tools/render_travel_box.gd）。
-## 从坐上墙头那句到“日已西斜”，黑底换成夕阳里她坐在墙头的那张画（就是定格动画的第 1 帧），字用墨色写在画的下半。
+## 从攀上墙头那句到“不过一墙之隔”，黑底换成夕阳里她坐在墙头的那张画（就是定格动画的第 1 帧），字用墨色写在画的下半。
 ## 只管画面和声音，不读写 Flag、不锁玩家；什么时候开始、之后接什么由 StoryDirector 决定。
 ##
 ## 用法：
@@ -29,29 +29,25 @@ const SILENCE := &"silence" ## 这句出来之前：确保街声已经全静，�
 const ON_WALL := &"wall" ## 她坐在墙头的那张，铺满画面，字用墨色写在墙下面
 const BOX := &"box" ## 拼好的箱子，浮在黑里，白字在它下面
 
-## 口吻照娘那封信和药圃笔记（浅近文言，自称“吾”，拜神时自称“信女”），2026-12-23 用户定稿。
-## 每行 = 一屏：[文字, 街声时机, 配哪张画]。文字里的单个换行就是屏上的换行。
+## 口吻是浅近的白话（自称“我”，拜神时自称“信女”），按 2026-12-24 的《游戏文本整理》。
+## 每行 = 一屏：[文字, 街声时机, 配哪张画]。文字里的单个换行就是屏上的换行；
+## 文字留空 = 这一屏没有字，只停 `wordless_seconds` 听声音。
 const LINES: Array[Array] = [
-	["是日，晴。", NONE],
-	["周身已无一处不痛。\n犹想出门，看一眼。", NONE],
-	["仆役开库，晒旧物于庭中。\n其中一箱，吾一眼便认得。", NONE],
-	["昔年往来江州，随身便是此箱。", NONE, BOX],
-	["拖至墙下，踏箱而上。", NONE],
-	["一翻身，人已坐在墙头。", NONE, ON_WALL],
-	["竟如此容易。\n从前百计求出，皆不得。", NONE, ON_WALL],
-	["不想出路，竟在这只旧箱上。\n它曾随吾行千里，\n入杜门后，便锁在库中，再未取出。", NONE, ON_WALL],
-	["只是吾病已深，时日无多。", NONE, ON_WALL],
-	["侧耳，墙外有市声。", STREET_FAR, ON_WALL],
-	["有卖花者，有卖炊饼者，\n货郎摇鼓而过。", NONE, ON_WALL],
-	["酒旗相接，担者让车。\n小儿举风车疾走，险些撞翻茶摊。", STREET_OPEN, ON_WALL],
-	["这般热闹，\n与吾不过一墙之隔。", STREET_LEAVE, ON_WALL],
-	["日已西斜。", NONE, ON_WALL],
+	["如今周身已无一处不痛，今日不知怎的，又回想起了从前", NONE],
+	["仆役开库在庭中晒旧物\n其中有个箱子，是我从前往来江州时所带", NONE, BOX],
+	["今日疼痛稍轻，我偷偷将箱子拖至墙下", NONE],
+	["踏箱费力攀上墙头", NONE, ON_WALL],
+	["从前百般相求出府皆不行。\n谁曾想竟如此容易。", NONE, ON_WALL],
+	["我如今已油尽灯枯", NONE, ON_WALL],
+	["生命最后一刻，还能见得这人间烟火，真好", STREET_FAR, ON_WALL],
+	["", STREET_OPEN, ON_WALL],
+	["这般热闹，\n与我不过一墙之隔。", STREET_LEAVE, ON_WALL],
 	["也罢，也罢。", NONE],
 	["神明在上。\n信女云岫，此生已矣。", SILENCE],
-	["但求神明，佑我女丽娘。\n莫教她这一生，亦如我这般。", NONE],
+	["但求神明，佑我女丽娘。\n莫叫她这一生，如我这般。", NONE],
 	["若许我再贪一念，", NONE],
 	["愿于梦中，再见她几回。", NONE],
-	["吾家丽娘，长成之后，该是何等模样。", NONE],
+	["我家丽娘…长成之后…该是…何等模样啊……", NONE],
 ]
 
 ## 画面层：低于坠墙真相（58），那段演出直接从这块黑里亮起来。
@@ -64,8 +60,10 @@ const LINES: Array[Array] = [
 @export_range(0.0, 3.0, 0.05, "suffix:s") var line_fade_seconds: float = 0.5
 ## 沉黑之后、第一句之前。
 @export_range(0.0, 5.0, 0.05, "suffix:s") var before_first_seconds: float = 0.8
-## 「墙外有市声」那句关掉之后，只有街声的那几秒。
+## 「这人间烟火」那句关掉之后，只有闷着的街声的那几秒。
 @export_range(0.0, 10.0, 0.1, "suffix:s") var listen_seconds: float = 3.0
+## 没有字的那一屏（街声变清楚，叫卖、货郎鼓都在里面）停多久。
+@export_range(0.0, 20.0, 0.1, "suffix:s") var wordless_seconds: float = 6.0
 ## 许愿之前街声全静的那一拍（音乐不归这里管，由 Director 放）。
 @export_range(0.0, 5.0, 0.05, "suffix:s") var silence_seconds: float = 1.2
 ## 最后一句淡掉之后，接定格动画之前。
@@ -75,7 +73,7 @@ const LINES: Array[Array] = [
 @export_range(0.0, 10.0, 0.1, "suffix:s") var picture_in_seconds: float = 2.0
 ## 画亮起来以后、出字之前，先让人看一会儿画。
 @export_range(0.0, 10.0, 0.1, "suffix:s") var picture_alone_seconds: float = 1.2
-## 「日已西斜」之后，画慢慢暗下去，「也罢，也罢」和许愿都在全黑里。
+## 「不过一墙之隔」之后，画慢慢暗下去，「也罢，也罢」和许愿都在全黑里。
 @export_range(0.0, 10.0, 0.1, "suffix:s") var picture_out_seconds: float = 2.6
 @export var picture_size: Vector2 = Vector2(1472.0, 648.0)
 @export var picture_text_color: Color = Color(0.17, 0.07, 0.05, 1.0)
@@ -154,7 +152,10 @@ func play() -> void:
 			SILENCE:
 				await _silence_street()
 		line_started.emit(i)
-		await _overlay.show_line(LINES[i][0])
+		if (LINES[i][0] as String).is_empty():
+			await _hold(wordless_seconds)
+		else:
+			await _overlay.show_line(LINES[i][0])
 		if cue == STREET_FAR and _start_street():
 			await _hold(listen_seconds)
 	await _hold(after_last_seconds)

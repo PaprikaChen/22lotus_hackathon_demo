@@ -8,6 +8,8 @@ extends Node2D
 const SCENE := "res://scenes/levels/interior_01.tscn"
 const BOX := "res://scenes/ui/memory_box_ui.tscn"
 const TOAST := "res://scenes/ui/memory_toast.tscn"
+const LAST_FRAGMENT: Texture2D = preload(
+	"res://assets/art/sprites/interactables/hallway_chase/last_fragment_inset.png")
 const TRUNK := &"travel_trunk_fragment"
 const HAIRPIN := &"mountain_bird_hairpin"
 const SHELF_DONE: Array[StringName] = [&"interior_01.mirror_memory_seen", &"interior_01.shelf_puzzle_solved"]
@@ -59,7 +61,7 @@ func _run() -> void:
 	_check(captions == [_director.LETTER_INTRO, _director.LETTER_CLOSING, _director.LETTER_HIDDEN_NOTE],
 		"信读完：没写完 → 纸保存得很好、放了很久，然后收掉")
 	_check(await _until(func() -> bool: return _dialogue.is_showing(), 60)
-		and _dialogue.get_current_text() == _director.LETTER_THOUGHT, "丽娘接一句：为什么没有交给父亲")
+		and _dialogue.get_current_text() == _director.LETTER_THOUGHT, "丽娘接一句：为什么没有写完")
 	await _shot("01_letter_thought")
 	# 下一句会紧接着出来，所以只按到这一句没了为止。
 	for i in 200:
@@ -87,11 +89,11 @@ func _run() -> void:
 	await _close_dialogue()
 	portrait.call("show_detail", _director.PORTRAIT_INSCRIPTION)
 	for i in 60:
-		if _dialogue.get_current_text() == "“江州初遇……怀瑾画的，是云岫。”":
+		if _dialogue.get_current_text() == _director.PORTRAIT_LINES:
 			break
 		_dialogue.advance()
 		await get_tree().process_frame
-	_check(_dialogue.get_current_text() == "“江州初遇……怀瑾画的，是云岫。”", "看到题字，当场认出是娘")
+	_check(_dialogue.get_current_text() == _director.PORTRAIT_LINES, "看到题字，当场认出是娘")
 	await _close_dialogue()
 	portrait.call("request_leave")
 	await _frames(30)
@@ -99,7 +101,7 @@ func _run() -> void:
 
 	# --- 3. 最后一样看完 → 木头醒 ---
 	_check(await _until(func() -> bool: return _dialogue.is_showing(), 240)
-		and _dialogue.get_current_text() == "梦奁里，有什么轻轻响了一声。", "木头响，提示看梦奁")
+		and _dialogue.get_current_text() == "刚刚捡起的碎片好像有了新的动静。", "木头响，提示看梦奁")
 	_check(MemoryManager.get_current_stage(TRUNK) == 4
 		and MemoryManager.get_unread_state(TRUNK) == MemoryManager.UNREAD_UPDATED, "木头进入阶段 4、标成有新页")
 	_check(_glow.is_active() and _glow.get_knock_count() == 1, "人身上发光、响了一声")
@@ -123,6 +125,11 @@ func _run() -> void:
 	_check(not _box.is_entry_action_visible(), "别的信物没有动作按钮")
 	_box.call("_on_slot_pressed", TRUNK)
 	_check(_box.is_entry_action_visible(), "木头那页有「拿出来看」")
+	var icon: TextureRect = _box.get_node("Root/DetailPanel/Icon")
+	_check(icon.visible and icon.texture == LAST_FRAGMENT, "那页配的是游廊捡到碎片时的那张图")
+	var trunk_data := MemoryManager.get_memory_data(TRUNK)
+	_check(trunk_data.get_stage_icon(2) == trunk_data.icon and trunk_data.get_stage_icon(3) == LAST_FRAGMENT,
+		"前三块还是原来的木板图，游廊那块起换图")
 	await _wait(0.3)
 	await _shot("05_box")
 	_box.close()
@@ -137,13 +144,19 @@ func _run() -> void:
 	var bgm: LevelBgm = _level.get_node("TruthBgm")
 	_check(bgm.playing, "一点「拿出来看」回忆的音乐就起")
 	_check(await _until(func() -> bool: return _dialogue.is_showing(), 120)
-		and _dialogue.get_current_text() == _director.LID_GAP_LINE, "箱盖缺口：原来缺的是这一块")
+		and _dialogue.get_current_text() == _director.LID_GAP_LINE, "箱盖缺口：原来是这里缺的那块箱角")
+	_check(_level.get_node("LidGapView").frames[0] == LAST_FRAGMENT, "拿出来看也是同一张图")
 	await _wait(1.2)
 	await _shot("06_lid")
 	await _close_dialogue()
 
 	# --- 5. 娘的独白 → 真相 → 灵堂 → 回屋 ---
 	await _run_monologue()
+	_check(await _until(func() -> bool: return _dialogue.is_showing(), 60)
+		and _dialogue.get_current_text() == _director.MONOLOGUE_AFTER_LINE and not _truth().is_playing(),
+		"独白放完还黑着，丽娘叫一声阿娘")
+	await _shot("06c_after_monologue")
+	await _close_dialogue()
 	_check(await _until(func() -> bool: return _truth().is_playing(), 120), "独白之后接坠墙真相")
 	_check(bgm.playing and _truth().is_music_playing() and not (_level.get_node("Bgm") as LevelBgm).playing,
 		"音乐一路放进坠墙真相，屋里的音乐没混进来")
@@ -209,7 +222,7 @@ func _run() -> void:
 	await _spawn()
 	_check(await _until(func() -> bool: return _flag("fragment_awake"), 240), "读档：该醒没来得及醒 → 补上")
 	await _until(func() -> bool: return _dialogue.is_showing(), 120)
-	_check(_dialogue.get_current_text() == "梦奁里，有什么轻轻响了一声。", "提示的第一句刚出来")
+	_check(_dialogue.get_current_text() == "刚刚捡起的碎片好像有了新的动静。", "提示的第一句刚出来")
 	await _press_tab()
 	_check(_box.is_open() and not _dialogue.is_showing(), "不用按空格：直接按 Tab 就收掉字幕、打开梦奁")
 	_check(_body.get_input_lock_sources() == [_box.LOCK_SOURCE], "提示自己的锁已放开，只剩梦奁的")
@@ -237,36 +250,43 @@ func _run_monologue() -> void:
 	var street: Array[float] = []
 	var pictured: Array[StringName] = []
 	var music := true
+	var started: Array[int] = [-1]
+	var wordless_heard := false
+	_mono().line_started.connect(func(index: int) -> void: started[0] = index)
 	_check(await _until(func() -> bool: return _mono().is_playing(), 120), "沉黑，开始独白")
 	_check(not _truth().is_playing(), "独白没完之前不放真相")
 	for i in 6000:
 		if not _mono().is_playing():
 			break
 		var text: String = _mono().get_overlay().get_current_text()
+		if started[0] >= 0 and lines[started[0]][0] == "" and _mono().get_street_level() > 0.0:
+			wordless_heard = true
 		if not text.is_empty() and (shown.is_empty() or shown[-1] != text):
 			await _wait(0.15)
 			music = music and (_level.get_node("TruthBgm") as LevelBgm).playing
 			shown.append(text)
 			street.append(_mono().get_street_level())
 			pictured.append(_mono().get_picture_id())
-			if shown.size() in [1, 4, 5, 6, 12, 14, 15, 20]:
+			if shown.size() in [1, 2, 3, 4, 7, 8, 9, 14]:
 				await _shot("06b_line%02d" % shown.size())
 		_mono().get_overlay().advance()
 		await get_tree().process_frame
-	_check(shown == lines.map(func(line: Array) -> String: return line[0]), "二十句按顺序都放到")
+	_check(shown == lines.map(func(line: Array) -> String: return line[0]).filter(
+		func(line: String) -> bool: return not line.is_empty()), "每句按顺序都放到")
+	_check(wordless_heard, "没有字的那一屏只听得见街声")
 	var first: int = _index_of_cue(&"street_far") + 1
-	var wish: int = _index_of_cue(&"silence")
+	var wish: int = _index_of_text(shown, "神明在上")
 	_check(street.slice(0, first).max() == 0.0, "听见之前没有街声")
-	var climbed: int = _index_of_text(shown, "坐在墙头")
-	var dusk: int = _index_of_text(shown, "日已西斜")
-	var box_line: int = _index_of_text(shown, "随身便是此箱")
-	_check(climbed >= 0 and climbed < dusk and dusk < wish and box_line >= 0, "墙头、日已西斜、许愿、箱子那几句都在，先后没乱")
+	var climbed: int = _index_of_text(shown, "攀上墙头")
+	var last_seen: int = _index_of_text(shown, "一墙之隔")
+	var box_line: int = _index_of_text(shown, "往来江州时所带")
+	_check(climbed >= 0 and climbed < last_seen and last_seen < wish and box_line >= 0, "墙头、一墙之隔、许愿、箱子那几句都在，先后没乱")
 	_check(range(shown.size()).all(func(i: int) -> bool:
 		if i == box_line:
 			return pictured[i] == _mono().BOX
-		return pictured[i] == (_mono().ON_WALL if i >= climbed and i <= dusk else &"")),
-		"说到箱子来历配箱子的图，坐上墙头到日已西斜是她坐在墙头的画，其余（含“也罢”和许愿）全黑")
-	_check(street.slice(first, dusk + 1).min() > 0.0, "从听见到日已西斜一直有街声")
+		return pictured[i] == (_mono().ON_WALL if i >= climbed and i <= last_seen else &"")),
+		"说到箱子来历配箱子的图，攀上墙头到一墙之隔是她坐在墙头的画，其余（含“也罢”和许愿）全黑")
+	_check(street.slice(first, last_seen + 1).min() > 0.0, "从听见到一墙之隔一直有街声")
 	_check(street.slice(wish).max() == 0.0, "许愿时街声全静")
 	_check(music, "整段独白音乐没断过")
 
@@ -311,7 +331,7 @@ func _spawn() -> void:
 	_director.set(&"truth_black_hold", 0.2)
 	_director.set(&"truth_back_duration", 0.4)
 	_truth().playback_speed = 8.0
-	for property: StringName in [&"to_black_seconds", &"before_first_seconds", &"listen_seconds",
+	for property: StringName in [&"to_black_seconds", &"before_first_seconds", &"listen_seconds", &"wordless_seconds",
 			&"silence_seconds", &"after_last_seconds", &"street_in_seconds", &"street_open_seconds",
 			&"picture_in_seconds", &"picture_alone_seconds", &"picture_out_seconds",
 			&"box_in_seconds", &"box_alone_seconds", &"box_out_seconds"]:

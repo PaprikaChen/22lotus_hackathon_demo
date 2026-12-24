@@ -1,0 +1,750 @@
+{
+ "source": "妈妈房内（合并版.psd",
+ "canvas": [
+  9741,
+  1080
+ ],
+ "pieces": [
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_ground.png",
+   "psd_layer": "中景-墙+地面",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    9741,
+    1080
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/letter.png",
+   "psd_layer": "互动物-和离书",
+   "canvas_pos": [
+    8131,
+    563
+   ],
+   "size": [
+    166,
+    44
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/window_01.png",
+   "psd_layer": "背景-窗户",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    214,
+    349
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/window_02.png",
+   "psd_layer": "背景-窗户",
+   "canvas_pos": [
+    1851,
+    0
+   ],
+   "size": [
+    866,
+    434
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/window_03.png",
+   "psd_layer": "背景-窗户",
+   "canvas_pos": [
+    4378,
+    0
+   ],
+   "size": [
+    757,
+    347
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_scroll_01.png",
+   "psd_layer": "背景-画卷",
+   "canvas_pos": [
+    1631,
+    9
+   ],
+   "size": [
+    255,
+    528
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_scroll_02.png",
+   "psd_layer": "背景-画卷",
+   "canvas_pos": [
+    2723,
+    16
+   ],
+   "size": [
+    255,
+    528
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_scroll_03.png",
+   "psd_layer": "背景-画卷",
+   "canvas_pos": [
+    6795,
+    0
+   ],
+   "size": [
+    726,
+    342
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_scroll_04.png",
+   "psd_layer": "背景-画卷",
+   "canvas_pos": [
+    7573,
+    4
+   ],
+   "size": [
+    255,
+    580
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/wall_scroll_05.png",
+   "psd_layer": "背景-画卷",
+   "canvas_pos": [
+    8710,
+    0
+   ],
+   "size": [
+    252,
+    555
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/medicine_screen.png",
+   "psd_layer": "中景-煮药区/屏风",
+   "canvas_pos": [
+    157,
+    0
+   ],
+   "size": [
+    1473,
+    893
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/medicine_vase.png",
+   "psd_layer": "中景-煮药区/花瓶",
+   "canvas_pos": [
+    149,
+    88
+   ],
+   "size": [
+    351,
+    801
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/medicine_stove.png",
+   "psd_layer": "中景-煮药区/探索物-药炉",
+   "canvas_pos": [
+    245,
+    523
+   ],
+   "size": [
+    381,
+    426
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/medicine_chair.png",
+   "psd_layer": "中景-煮药区/椅子",
+   "canvas_pos": [
+    1029,
+    437
+   ],
+   "size": [
+    334,
+    479
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/medicine_bowl_table.png",
+   "psd_layer": "中景-煮药区/探索物-药碗",
+   "canvas_pos": [
+    632,
+    543
+   ],
+   "size": [
+    401,
+    355
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/partition.png",
+   "psd_layer": "隔断",
+   "canvas_pos": [
+    1488,
+    0
+   ],
+   "size": [
+    140,
+    906
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/bookshelf.png",
+   "psd_layer": "书架/书架",
+   "canvas_pos": [
+    3582,
+    0
+   ],
+   "size": [
+    889,
+    894
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/bookshelf_books.png",
+   "psd_layer": "书架/探索物-山河志",
+   "canvas_pos": [
+    3470,
+    0
+   ],
+   "size": [
+    799,
+    527
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/clothes_rack.png",
+   "psd_layer": "中景-衣架/衣架",
+   "canvas_pos": [
+    3037,
+    74
+   ],
+   "size": [
+    513,
+    867
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/straw_cape.png",
+   "psd_layer": "中景-衣架/探索物-蓑衣",
+   "canvas_pos": [
+    2931,
+    5
+   ],
+   "size": [
+    416,
+    796
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/horsewhip.png",
+   "psd_layer": "中景-衣架/探索物-马鞭",
+   "canvas_pos": [
+    3345,
+    62
+   ],
+   "size": [
+    147,
+    876
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/stones.png",
+   "psd_layer": "探索物-四方石",
+   "canvas_pos": [
+    4477,
+    182
+   ],
+   "size": [
+    420,
+    158
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/portrait_screen.png",
+   "psd_layer": "中景-妈妈画卷/屏风",
+   "canvas_pos": [
+    4622,
+    8
+   ],
+   "size": [
+    1698,
+    938
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/portrait_unrolled.png",
+   "psd_layer": "中景-妈妈画卷/互动物-妈妈画卷/探索后",
+   "canvas_pos": [
+    5696,
+    203
+   ],
+   "size": [
+    255,
+    474
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/portrait_rolled.png",
+   "psd_layer": "中景-妈妈画卷/互动物-妈妈画卷/未探索",
+   "canvas_pos": [
+    5678,
+    203
+   ],
+   "size": [
+    273,
+    192
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/portrait_glow.png",
+   "psd_layer": "中景-妈妈画卷/氛围光",
+   "canvas_pos": [
+    4961,
+    0
+   ],
+   "size": [
+    1706,
+    1080
+   ],
+   "opacity": 155
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/portrait_sparkles.png",
+   "psd_layer": "中景-妈妈画卷/氛围点",
+   "canvas_pos": [
+    4040,
+    0
+   ],
+   "size": [
+    2927,
+    1080
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/censer.png",
+   "psd_layer": "中景-妈妈画卷/香炉",
+   "canvas_pos": [
+    6343,
+    688
+   ],
+   "size": [
+    215,
+    228
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/censer_smoke.png",
+   "psd_layer": "中景-妈妈画卷/香炉烟雾",
+   "canvas_pos": [
+    5944,
+    0
+   ],
+   "size": [
+    1102,
+    681
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/portrait_branches.png",
+   "psd_layer": "中景-妈妈画卷/树枝",
+   "canvas_pos": [
+    4788,
+    0
+   ],
+   "size": [
+    1984,
+    917
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/desk_painting_branch.png",
+   "psd_layer": "中景-书桌/画中枝",
+   "canvas_pos": [
+    6870,
+    76
+   ],
+   "size": [
+    611,
+    343
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/writing_desk.png",
+   "psd_layer": "中景-书桌/书桌-探索物",
+   "canvas_pos": [
+    6627,
+    310
+   ],
+   "size": [
+    989,
+    659
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/desk_chair.png",
+   "psd_layer": "中景-书桌/椅子",
+   "canvas_pos": [
+    6879,
+    459
+   ],
+   "size": [
+    439,
+    523
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_shelf.png",
+   "psd_layer": "中景-博古架/博古架",
+   "canvas_pos": [
+    7826,
+    222
+   ],
+   "size": [
+    603,
+    659
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_mirror.png",
+   "psd_layer": "中景-博古架/博古架",
+   "canvas_pos": [
+    7826,
+    278
+   ],
+   "size": [
+    199,
+    260
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_table_screen.png",
+   "psd_layer": "中景-博古架/博古架",
+   "canvas_pos": [
+    8048,
+    179
+   ],
+   "size": [
+    172,
+    208
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_item_2.png",
+   "psd_layer": "中景-博古架/机关/图层 95",
+   "canvas_pos": [
+    8214,
+    578
+   ],
+   "size": [
+    216,
+    112
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_item_5.png",
+   "psd_layer": "中景-博古架/机关/图层 96",
+   "canvas_pos": [
+    8024,
+    393
+   ],
+   "size": [
+    143,
+    262
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_item_3.png",
+   "psd_layer": "中景-博古架/机关/图层 97",
+   "canvas_pos": [
+    8103,
+    546
+   ],
+   "size": [
+    151,
+    211
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_item_4.png",
+   "psd_layer": "中景-博古架/机关/图层 98",
+   "canvas_pos": [
+    8212,
+    230
+   ],
+   "size": [
+    224,
+    174
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/curio_item_1.png",
+   "psd_layer": "中景-博古架/机关/图层 99",
+   "canvas_pos": [
+    8232,
+    394
+   ],
+   "size": [
+    204,
+    184
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/tall_vase.png",
+   "psd_layer": "中景",
+   "canvas_pos": [
+    7610,
+    82
+   ],
+   "size": [
+    156,
+    804
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/sprites/interactables/interior_01/room/bedside_book_stool.png",
+   "psd_layer": "中景-床/探索",
+   "canvas_pos": [
+    8650,
+    652
+   ],
+   "size": [
+    222,
+    295
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/bed.png",
+   "psd_layer": "中景-床/床",
+   "canvas_pos": [
+    8861,
+    0
+   ],
+   "size": [
+    880,
+    1080
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_partition.png",
+   "psd_layer": "中前景",
+   "canvas_pos": [
+    1385,
+    0
+   ],
+   "size": [
+    239,
+    1080
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_vase_01.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    0,
+    668
+   ],
+   "size": [
+    381,
+    412
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_branch_01.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    401,
+    776
+   ],
+   "size": [
+    814,
+    304
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_vase_02.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    1491,
+    755
+   ],
+   "size": [
+    269,
+    325
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_branch_02.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    2314,
+    708
+   ],
+   "size": [
+    2024,
+    372
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_stand_01.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    4214,
+    749
+   ],
+   "size": [
+    639,
+    331
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_vase_03.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    4862,
+    68
+   ],
+   "size": [
+    653,
+    1012
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_boots_chest.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    5046,
+    742
+   ],
+   "size": [
+    838,
+    338
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_tea_table.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    7411,
+    760
+   ],
+   "size": [
+    808,
+    320
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_bonsai.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    8385,
+    652
+   ],
+   "size": [
+    378,
+    428
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_branch_03.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    7574,
+    0
+   ],
+   "size": [
+    2167,
+    665
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/front_vase_04.png",
+   "psd_layer": "前景",
+   "canvas_pos": [
+    9515,
+    234
+   ],
+   "size": [
+    226,
+    846
+   ],
+   "opacity": 255
+  },
+  {
+   "file": "assets/art/backgrounds/interior_01/darken_overlay.png",
+   "psd_layer": "黑暗覆盖",
+   "canvas_pos": [
+    0,
+    0
+   ],
+   "size": [
+    8,
+    1080
+   ],
+   "opacity": 255
+  }
+ ]
+}

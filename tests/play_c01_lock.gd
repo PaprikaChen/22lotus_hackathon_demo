@@ -12,6 +12,7 @@ func _ready() -> void:
 	StoryFlagManager.clear_flag(InnerGateLockConfig.FLAG_DOOR_UNLOCKED)
 	StoryFlagManager.set_flag(&"courtyard_01.cat_encountered")
 	StoryFlagManager.set_flag(&"courtyard_01.wall_attempt_finished")
+	StoryFlagManager.set_flag(&"courtyard_01.scare.statue_willow")
 	StoryFlagManager.set_flag(&"courtyard_01.window_encountered")
 	MemoryManager.reset()
 	MemoryManager.unlock_memory(&"travel_trunk_fragment")

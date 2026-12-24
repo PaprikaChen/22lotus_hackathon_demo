@@ -52,7 +52,7 @@ func _run() -> void:
 	_check(usage.y - usage.x >= 3, "信纸左边留有空白列（没写完）")
 	_check(view.get_layout_font_size() >= 20, "字号没有被压得太小（%d）" % view.get_layout_font_size())
 
-	var intro: String = "架子挪开的地方，压着一封未曾寄出的信。\n信上的墨迹有深有浅，看上去像是很多个日子慢慢写的。"
+	var intro: String = "架子挪开后出现了一个暗格，里面放着一封信。\n信上的墨迹有深有浅，看上去像是很多个日子慢慢写的。"
 	var steps: Array[int] = [0]
 	var flow: Callable = func() -> void:
 		await view.open()

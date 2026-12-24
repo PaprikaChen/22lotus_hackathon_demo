@@ -43,6 +43,7 @@ func _ready() -> void:
 		StoryFlagManager.set_flag(&"courtyard_01.cat_encountered")
 		StoryFlagManager.set_flag(&"courtyard_01.wall_examined")
 		StoryFlagManager.set_flag(&"courtyard_01.wall_attempt_finished")
+		StoryFlagManager.set_flag(&"courtyard_01.scare.statue_willow")
 	else:
 		MemoryManager.unlock_memory(&"travel_trunk_fragment")
 	var level: Node = (load(cfg.scene) as PackedScene).instantiate()

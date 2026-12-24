@@ -68,8 +68,14 @@ func _run() -> void:
 func _test_no_fire() -> void:
 	await _use("IncenseMemoryTrigger", 4435.0)
 	_dialogue.advance()
-	_check("没有火" in _dialogue_text(), "没借到火：香炉提示点不燃")
+	_check("该如何点燃" in _dialogue_text(), "没借到火：香炉提示点不燃（没看过 c01 字条就不提它）")
 	await _close_dialogue()
+	StoryFlagManager.set_flag(&"courtyard_01.incense_note_read")
+	await _use("IncenseMemoryTrigger", 4435.0)
+	_dialogue.advance()
+	_check("引魂入梦" in _dialogue_text(), "看过 c01 字条：想起“引魂入梦”")
+	await _close_dialogue()
+	StoryFlagManager.clear_flag(&"courtyard_01.incense_note_read")
 	_check(not _player.call(&"is_input_locked"), "关掉提示后能走")
 
 
@@ -170,6 +176,14 @@ func _test_tomb() -> void:
 	await _until(func() -> bool: return StoryFlagManager.has_flag(FLAGS[4]), 3.0)
 	await _wait(0.2)
 	_check(_actor.sprite_frames == CANDLE and _actor.is_playing(), "借到火：换成持烛造型")
+	_check(_actor.animation == &"idle" and CANDLE.get_frame_count(&"idle") == 4
+		and _idle_sheet().ends_with("liniang_Candle_idle.png"), "站着用持烛待机图，不是步行帧")
+	var seen := {}
+	var blinked := func() -> bool:
+		seen[_actor.frame] = true
+		return seen.size() == 4
+	await _until(blinked, 3.0)
+	_check(blinked.call(), "持烛待机四帧都播到（会眨眼）")
 	_check(not _player.call(&"is_input_locked"), "借完能走")
 	await _shot("11_carrying")
 	Input.action_press(&"move_left")
@@ -178,7 +192,7 @@ func _test_tomb() -> void:
 	Input.action_release(&"move_left")
 	await _use("IncenseMemoryTrigger", 4435.0)
 	_dialogue.advance()
-	_check("哪一件" in _dialogue_text(), "有火没照片：不知道该点哪件")
+	_check("哪一盏" in _dialogue_text(), "有火没照片：不知道该点哪件")
 	await _close_dialogue()
 
 
@@ -229,6 +243,10 @@ func _solve_current(index: int, shoot: bool) -> void:
 		await _shot("7_piece")
 	_puzzle.continue_reveal()
 	await _wait(1.3)
+
+
+func _idle_sheet() -> String:
+	return (CANDLE.get_frame_texture(&"idle", 0) as AtlasTexture).atlas.resource_path
 
 
 func _blood(stage: StringName) -> float:

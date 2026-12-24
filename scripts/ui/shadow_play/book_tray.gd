@@ -64,6 +64,11 @@ func setup(tray_width: float, count: int) -> void:
 	_overlay_groups.clear()
 
 
+## 整本书盖住的范围（素材栏坐标）。
+func get_cover_rect() -> Rect2:
+	return Rect2(_origin, BOOK_REGION.size * art_scale)
+
+
 func get_slot_positions() -> Array[Vector2]:
 	return _slots
 

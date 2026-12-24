@@ -86,6 +86,25 @@ func _run_self_test() -> void:
 	body = level.get_node("Player")
 	_check(not level.get_node("MemoryFade").is_opaque(), "没有交接 Flag 不黑屏")
 	_check(body.get_input_lock_sources().is_empty(), "没有交接 Flag 不锁输入")
+
+	# --- 5. 最右侧的床挡住人：走不进去、退得回来，旧存档站在床里也会被挤回左边 ---
+	var bed_left: float = level.get_node("Background/Room/Bed/Frame").global_position.x
+	body.global_position = Vector2(bed_left - 200.0, 560.0)
+	Input.action_press(&"move_right")
+	await _wait_frames(90)
+	Input.action_release(&"move_right")
+	var stop_x: float = body.global_position.x
+	_check(stop_x > bed_left - 60.0 and stop_x < bed_left, "往右走到床边停住（%.0f）" % stop_x)
+	Input.action_press(&"move_left")
+	await _wait_frames(30)
+	Input.action_release(&"move_left")
+	_check(body.global_position.x < stop_x - 60.0, "从床边能往回走")
+	for inside: float in [100.0, 300.0, 480.0]:
+		body.velocity = Vector2.ZERO
+		body.global_position = Vector2(bed_left + inside, 560.0)
+		await _wait_frames(30)
+		_check(body.global_position.x < bed_left and body.is_on_floor(),
+			"旧存档站在床里 %.0f px 处：挤回床左边（%.0f）" % [inside, body.global_position.x])
 	level.queue_free()
 	await _wait_frames(2)
 

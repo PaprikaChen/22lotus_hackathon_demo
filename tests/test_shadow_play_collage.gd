@@ -296,6 +296,7 @@ func _test_peek_backstage() -> void:
 func _test_act2_3() -> void:
 	await _next_act()
 	_check(_level.get_current_stage_number() == 2 and _tray_count() == 3, "第二幕：云 + 两块山石待摆")
+	_check(_level.get_placement_hints() == null, "第二幕没有落点投影")
 	var paths: PackedStringArray = _level.get_loaded_stage_texture_paths()
 	_check(paths.has("res://assets/art/backgrounds/drama/acts/act02/bridge_path.png"), "第二幕固定布景是桥和山路")
 	_check(_player.is_input_locked(), "第二幕摆放期间锁玩家")
@@ -311,6 +312,7 @@ func _test_act2_3() -> void:
 	await _next_act()
 	_check(_level.get_current_stage_number() == 3 and _tray_count() == 9, "第三幕：9 块（含爸爸、桥分远近两块）全部自由摆")
 	_check(_level.get_board().get_piece(&"a3_dad") != null, "第三幕爸爸是可摆零件")
+	await _test_act3_hints()
 	var x: float = 150.0
 	for piece: CollagePiece in _level.get_board().get_pieces():
 		_drag(piece.piece_id, Vector2(x, 400))
@@ -319,6 +321,40 @@ func _test_act2_3() -> void:
 	_level.press_start_seal()
 	await _frames(1)
 	_check(_level.is_playing(), "第三幕点开演后开演")
+	var left: int = 0
+	for piece: CollagePiece in _level.get_board().get_pieces():
+		left += int(_level.get_placement_hints().is_hinting(piece))
+	_check(left == 0, "开演后没有投影留在台上")
+
+
+## 第三幕的落点投影：每块一片、拿起时自己亮、靠近就对齐（含书后面的位置）、放别处也算。
+func _test_act3_hints() -> void:
+	var board: CollageBoard = _level.get_board()
+	var hints: Node2D = _level.get_placement_hints()
+	var matched: int = 0
+	for piece: CollagePiece in board.get_pieces():
+		var hint: Sprite2D = hints.get_hint(piece)
+		matched += int(hint != null and hints.is_hinting(piece) and hint.position == piece.home_spot)
+	_check(matched == 9, "第三幕九块皮影各有一片投影，落在原画的位置")
+
+	var arch: CollagePiece = board.get_piece(&"a3_arch")
+	var dad: CollagePiece = board.get_piece(&"a3_dad")
+	_check(not board.free_area.has_point(arch.home_spot), "石拱的原位在书后面、自由区之外")
+	var grab: Vector2 = _grab_point(arch)
+	board.pick_at(grab)
+	var offset: Vector2 = arch.global_position - grab
+	_check(hints.is_highlighted(arch) and not hints.is_highlighted(dad), "拿起石拱时只有它的投影亮起来")
+	await _process_frames(40)
+	_check((board.get_node(^"Tray") as Node2D).modulate.a < 0.99, "拖动时书变半透明，露出后面的落点")
+	board.drag_to(board.to_global(arch.home_spot + Vector2(50, -40)) - offset)
+	board.release()
+	_check(arch.is_placed() and arch.position == arch.home_spot, "石拱在投影附近松手会对齐过去")
+	_check(not hints.is_hinting(arch), "摆好的皮影投影收走")
+	_check(board._piece_at(arch.to_global(Vector2(0, 40))) != arch, "书挡着的地方抓不到后面的石拱")
+
+	_drag(&"a3_dad", Vector2(700, 300))
+	_check(dad.is_placed() and dad.position.distance_to(Vector2(700, 300)) < 1.0, "离投影远的地方照样能自由摆")
+	_check(not hints.is_hinting(dad), "摆在别处的皮影投影也收走")
 
 
 func _test_act4_gate() -> void:
@@ -439,12 +475,22 @@ func _test_dad_walks_over() -> void:
 
 
 func _test_windows_and_final() -> void:
+	var last_pavilion: Rect2 = Rect2()
 	for act: int in range(6, 10):
 		await _next_act()
 		var previous_frame: String = String(_level._get_act_art(act - 2)["frame"]["path"])
 		var paths: PackedStringArray = _level.get_loaded_stage_texture_paths()
 		_check(paths.has(previous_frame) and paths.has(OUTER_GATE), "第%d幕开场垫着上一幕的门框、外层门在" % act)
 		_check(_tray_count() == 1, "第%d幕只摆一扇窗" % act)
+		if act <= 7:
+			var art: Sprite2D = _level.get_node(^"StageVisual/Front/pavilion") as Sprite2D
+			var pavilion: Rect2 = Rect2(art.position, art.texture.get_size() * art.scale)
+			if act == 7:
+				_check(absf(pavilion.size.x - last_pavilion.size.x) < 12.0
+					and absf(pavilion.position.x - last_pavilion.position.x) < 12.0
+					and absf(pavilion.end.y - last_pavilion.end.y) < 12.0,
+					"第七幕的亭子和第六幕一样大、台基在同一处（人穿过去不顶梁）")
+			last_pavilion = pavilion
 		_drag(&"window", Vector2(1000, 520))
 		await _frames(1)
 		var window: CollagePiece = _level.get_board().get_piece(&"window")

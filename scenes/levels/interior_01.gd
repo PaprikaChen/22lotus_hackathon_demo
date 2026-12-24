@@ -15,6 +15,8 @@ func _ready() -> void:
 	_dialogue = get_node_or_null(dialogue_box_path) as CanvasLayer
 	for prop in _collect_props_with_signal(self, &"text_requested"):
 		prop.text_requested.connect(_show_text)
+	for prop in _collect_props_with_signal(self, &"thought_requested"):
+		prop.thought_requested.connect(_show_thought)
 	for prop in _collect_props_with_signal(self, &"choice_requested"):
 		prop.choice_requested.connect(_ask_choice)
 	for prop in _collect_props_with_signal(self, &"text_dismiss_requested"):
@@ -48,6 +50,15 @@ func go_to_next_level(target_scene: String) -> void:
 func _show_text(text: String) -> void:
 	if _dialogue != null:
 		_dialogue.show_text(text)
+
+
+## 调查说明关掉之后，丽娘接一句。
+func _show_thought(text: String) -> void:
+	if _dialogue == null:
+		return
+	if _dialogue.is_showing():
+		await _dialogue.closed
+	_dialogue.show_text(text, null, "丽娘")
 
 
 ## 道具请关卡收掉对话框（提示已经过期，不该等玩家再按一次空格）。

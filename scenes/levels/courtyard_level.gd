@@ -29,6 +29,8 @@ func _ready() -> void:
 	_dialogue = get_node_or_null(dialogue_box_path) as CanvasLayer
 	for prop in _collect_props_with_signal(self, &"text_requested"):
 		prop.text_requested.connect(_show_text)
+	for prop in _collect_props_with_signal(self, &"thought_requested"):
+		prop.thought_requested.connect(_show_thought)
 	for prop in _collect_props_with_signal(self, &"choice_requested"):
 		prop.choice_requested.connect(_ask_choice)
 	var exit_node := get_node_or_null(level_exit_path) as LevelExit
@@ -42,6 +44,15 @@ func _show_text(text: String) -> void:
 	# 所有调查 / 对话文字统一走底部对话框，禁止各处自画浮动文字。
 	if _dialogue != null:
 		_dialogue.show_text(text)
+
+
+## 调查说明关掉之后，丽娘接一句。
+func _show_thought(text: String) -> void:
+	if _dialogue == null:
+		return
+	if _dialogue.is_showing():
+		await _dialogue.closed
+	_dialogue.show_text(text, null, "丽娘")
 
 
 ## 道具请关卡问一句「是 / 否」。**所有**选择也只走这一个对话框，

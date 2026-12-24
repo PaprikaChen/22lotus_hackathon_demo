@@ -147,6 +147,23 @@
         6150.0,
         486.0
       ]
+    },
+    {
+      "file": "res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_box_assembled.png",
+      "source": "拼好的箱子整图（同画布 7769x1080 的 PNG，2026-12-24 用户给）",
+      "canvas_pos": [
+        6002,
+        699
+      ],
+      "size": [
+        238,
+        209
+      ],
+      "center": [
+        6121.0,
+        803.5
+      ],
+      "note": "完整拼好的箱子，按非透明像素裁切，未缩放。原图左下角 (5981,909) 起约 40x5 的一条淡灰是擦旧底座剩的残边，没有带进来。"
     }
   ]
 }

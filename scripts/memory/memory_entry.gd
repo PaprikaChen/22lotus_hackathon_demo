@@ -29,6 +29,12 @@ func get_stage(stage_index: int) -> MemoryStage:
 	return stages[clampi(stage_index, 0, stages.size() - 1)]
 
 
+## 这一阶段的插图；阶段没有自己的就用信物的 `icon`。
+func get_stage_icon(stage_index: int) -> Texture2D:
+	var stage := get_stage(stage_index)
+	return stage.icon if stage != null and stage.icon != null else icon
+
+
 func get_stage_description(stage_index: int) -> String:
 	var stage := get_stage(stage_index)
 	return stage.description if stage != null else ""

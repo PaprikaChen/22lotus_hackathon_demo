@@ -1,8 +1,9 @@
 extends "res://scripts/ui/keyframe_inset_view.gd"
 ## 箱盖画中画 + 缺口里的一点金光：第四块木头正好是盖子缺的那一角。
-## 画还是「画中画 3」（盖子）那张，金光叠在缺口上；没有画第四块放回去的样子（占位，等美术）。
+## 画是游廊捡到它时的那张画中画（箱盖缺角 + 悬着的金色碎片，`tools/render_last_fragment_inset.gd`
+## 导出，用户 2026-12-24 要求两处同一张）；金光叠在缺口和碎片上，没有画放回去的样子（占位，等美术）。
 
-## 缺口中心，贴图像素（inset_03.png，830×652）。
+## 缺口中心，贴图像素（830×652，和 inset_03.png 同尺寸）。
 @export var gap_point: Vector2 = Vector2(584.0, 214.0)
 ## 光圈半径，贴图像素。
 @export var gap_radius: float = 150.0

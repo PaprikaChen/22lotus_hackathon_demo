@@ -316,7 +316,11 @@ func _add_scenery(entry: Dictionary) -> Sprite2D:
 	sprite.name = String(entry["path"]).get_file().get_basename()
 	sprite.centered = false
 	sprite.texture = texture
-	sprite.position = entry_rect(entry).position
+	var rect: Rect2 = entry_rect(entry)
+	var grow: float = float((ShadowPlayConfig.get_stage(_current_stage).get("scenery_scale", {})
+			as Dictionary).get(String(sprite.name), 1.0))
+	sprite.scale = Vector2.ONE * grow
+	sprite.position = rect.position + Vector2(0.0, rect.size.y * (1.0 - grow))
 	sprite.z_index = int(entry.get("order", 0))
 	layer.add_child(sprite)
 	layer.visible = true

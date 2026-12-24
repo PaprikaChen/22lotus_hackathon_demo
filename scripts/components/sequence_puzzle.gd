@@ -28,8 +28,10 @@ signal solved
 ## 解谜期间淡出的玩家（留空 = 不管玩家）。丽娘站在架子前会挡住要点的物件，
 ## 所以解谜一开始把她淡出、结束再淡回来。
 @export var player_path: NodePath
-## 解谜激活时显示在右下角的辅助按钮。留空则不提供跳过入口。
+## 右下角的「跳过谜题」按钮，点错 `skip_after_mistakes` 次之后才出现。留空则不提供跳过入口。
 @export var skip_button_path: NodePath
+## 累计点错几次之后「跳过谜题」才出现，出现后一直留到解开；0 = 一开始就在。
+@export_range(0, 10) var skip_after_mistakes: int = 3
 ## 解开之后落的 Flag，用于读档恢复。留空则不持久化。
 @export var flag_to_set: StringName = &""
 
@@ -49,6 +51,8 @@ signal solved
 @export_range(0.0, 1.0, 0.01) var solved_final_alpha: float = 0.0
 ## 玩家淡出 / 淡回的时长。
 @export_range(0.0, 3.0, 0.05, "suffix:s") var player_fade_duration: float = 0.5
+## 「跳过谜题」淡入的时长（一出现就能点）。
+@export_range(0.0, 3.0, 0.05, "suffix:s") var skip_fade_duration: float = 0.6
 
 const PLAYER_LOCK := &"sequence_puzzle"
 
@@ -58,9 +62,12 @@ var _player: Node2D = null
 var _player_tween: Tween = null
 var _sound: AudioStreamPlayer = null
 var _skip_button: BaseButton = null
+var _skip_tween: Tween = null
 var _items: Array[SequencePuzzleItem] = []
 ## 已经按对的个数 = 下一个该点的下标。
 var _progress: int = 0
+## 这次解谜累计点错几次。
+var _mistakes: int = 0
 var _is_armed: bool = false
 var _is_solved: bool = false
 var _group_base_position: Vector2 = Vector2.ZERO
@@ -109,11 +116,16 @@ func get_progress() -> int:
 	return _progress
 
 
+func get_mistakes() -> int:
+	return _mistakes
+
+
 ## 静默设终态，不播表现、不发信号。读档恢复和调试摆位用。
 func set_solved(value: bool) -> void:
 	_is_solved = value
 	_is_armed = false
 	_progress = 0
+	_mistakes = 0
 	_kill_tween()
 	for item in _items:
 		item.set_armed(false)
@@ -132,6 +144,7 @@ func _on_trigger_interacted(_player: Node) -> void:
 		return
 	_is_armed = true
 	_progress = 0
+	_mistakes = 0
 	for item in _items:
 		item.set_armed(true)
 		item.set_highlight(true)
@@ -139,7 +152,7 @@ func _on_trigger_interacted(_player: Node) -> void:
 	# 解开之后它也不会回来（_complete 不再启用它）。
 	_set_trigger_enabled(false)
 	_set_player_hidden(true)
-	_set_skip_button_visible(true)
+	_set_skip_button_visible(_mistakes >= skip_after_mistakes)
 	armed.emit()
 	text_requested.emit(arm_text)
 
@@ -160,11 +173,13 @@ func _on_item_selected(item: SequencePuzzleItem) -> void:
 
 func _fail() -> void:
 	_progress = 0
+	_mistakes += 1
 	wrong_order.emit()
 	# 集体颤动 = reset 的可读信号：架子和物品一起抖，玩家知道整串清零了。
 	_shake_group()
 	for item in _items:
 		item.reset_selection()
+	_set_skip_button_visible(_mistakes >= skip_after_mistakes)
 	text_requested.emit(wrong_text)
 
 
@@ -276,9 +291,20 @@ func _play_select_sound() -> void:
 
 
 func _set_skip_button_visible(value: bool) -> void:
-	if _skip_button != null:
-		_skip_button.visible = value and _is_armed and not _is_solved
-		_skip_button.disabled = not _skip_button.visible
+	if _skip_button == null:
+		return
+	var shown := value and _is_armed and not _is_solved
+	if shown and _skip_button.visible:
+		return  # 已经在了：后面再点错不重新淡入
+	if _skip_tween != null and _skip_tween.is_valid():
+		_skip_tween.kill()
+	_skip_button.visible = shown
+	_skip_button.disabled = not shown
+	_skip_button.modulate.a = 1.0
+	if shown and skip_fade_duration > 0.0:
+		_skip_button.modulate.a = 0.0
+		_skip_tween = create_tween()
+		_skip_tween.tween_property(_skip_button, ^"modulate:a", 1.0, skip_fade_duration).set_trans(Tween.TRANS_SINE)
 
 
 func _kill_tween() -> void:
@@ -291,3 +317,5 @@ func _exit_tree() -> void:
 	_kill_tween()
 	if _player_tween != null and _player_tween.is_valid():
 		_player_tween.kill()
+	if _skip_tween != null and _skip_tween.is_valid():
+		_skip_tween.kill()

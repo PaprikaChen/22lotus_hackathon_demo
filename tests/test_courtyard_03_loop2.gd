@@ -8,7 +8,7 @@ extends Node2D
 ##     眼珠压在镂空石像下面
 ##   · 红布条 4 帧在动
 ##   · 突脸：走过触发线才闪现、播完消失、写持久 Flag；假山花窗家丁左窗一个 → 右窗两个 → 五个停两帧；柳树妈妈带演出
-##     （停住 + 收黑边 + 全屏闪黑四下，妈妈只在第三、四下之间露面 + 放黑边解锁）；
+##     （停住 + 收黑边 + 妈妈自己快闪两下、现身后两秒淡出，屏幕不闪 + 放黑边解锁）；
 ##     回程那两处（墓碑妈妈、灯笼区花窗家丁）香炉回忆做完之前不触发；重进本关不再播
 ##   · 走过主门：草丛那句限时字幕，不锁玩家，只出一次
 ##   · 墓碑调查：丽娘的对白，中间碑文那句是字幕
@@ -156,7 +156,7 @@ func _test_first_pass() -> void:
 	_check(not caption.is_showing(), "还在主门调查点前：草丛那句没出来")
 	p.global_position = Vector2(1180.0, GROUND_Y)
 	await _wait_seconds(0.1)
-	_check(caption.is_subtitle_active() and caption.get_current_text() == "这里的草好像更茂盛了。",
+	_check(caption.is_subtitle_active() and caption.get_current_text() == "这里的草好像更茂盛了。\n是我的错觉吗……",
 		"走过主门：出草丛那句字幕（当前「%s」）" % caption.get_current_text())
 	_check(not p.call(&"is_input_locked"), "草丛那句不停住玩家")
 	await _wait_seconds(2.8)
@@ -183,9 +183,15 @@ func _test_first_pass() -> void:
 	_check(windows_art.visible and _visible_servants(windows_art).size() == 5, "第 4 帧：还是五个")
 	await windows.scare_finished
 	_check(not windows_art.visible and windows.has_played(), "花窗家丁播完消失")
+	_check(caption.get_current_text() == "……" and p.call(&"is_input_locked"), "突脸完丽娘定一定神")
+	caption.advance()
+	_check(caption.get_current_text() == "还是小心点吧，别被发现了。", "丽娘第二句")
+	caption.advance()
+	await _wait_frames(2)
+	_check(not caption.is_showing() and not p.call(&"is_input_locked"), "说完还输入")
 
-	# 柳树妈妈：按住右键走过去 → 停住站着（不在原地迈腿）+ 收上下黑边 → 整个屏幕闪黑四下
-	# （妈妈趁第三下黑出现、趁第四下黑消失）→ 放黑边、解锁
+	# 柳树妈妈：按住右键走过去 → 停住站着（不在原地迈腿）+ 收上下黑边 → 妈妈自己快闪两下
+	# → 现身、两秒淡出（屏幕不闪）→ 放黑边、解锁
 	var bars: Node = level.get_node("FrameBars")
 	var willow_art: Sprite2D = willow.get_node("Art")
 	var sprite: AnimatedSprite2D = level.get_node("Player/PlayerVisual/Sprite")
@@ -200,7 +206,7 @@ func _test_first_pass() -> void:
 	_check(p.call(&"is_input_locked"), "走过 x3600：玩家当场停住（输入锁住）")
 	_check(not willow_art.visible, "黑边收好之前妈妈还没出来")
 	var stop_x := p.global_position.x
-	while willow.get_node_or_null("ScreenBlackout") == null and willow.is_playing():
+	while not willow_art.visible and willow.is_playing():
 		await get_tree().process_frame
 	_check(is_equal_approx(float(bars.get(&"gameplay_height")), 590.0), "上下黑边收到 590（同追逐战击杀演出）")
 	_check(absf(p.global_position.x - stop_x) < 1.0 and sprite.animation == &"idle"
@@ -208,15 +214,12 @@ func _test_first_pass() -> void:
 		"演出中一直按着右键也不走：站着播待机（当前 %s）" % sprite.animation)
 	# 眼珠：玩家在右边 → 往右偏
 	_check(left_statue.position.x > left_base.x + 1.0, "玩家在右，眼珠往右偏")
-	var willow_log := await _watch_blackouts(willow)
-	_check(int(willow_log["blackouts"]) == 4 and willow_log["covers_screen"] and willow_log["opaque"]
-		and not willow.has_node("ScreenBlackout"),
-		"整个屏幕闪纯黑四下、播完拆掉黑幕（黑了 %d 下）" % willow_log["blackouts"])
-	_check(int(willow_log["shows"]) == 1 and int(willow_log["appear_on"]) == 3
-		and willow_log["shown_in_black"] and willow_log["hidden_in_black"],
-		"妈妈趁第三下黑出现、趁第四下黑消失（第 %d 下出现）" % willow_log["appear_on"])
-	_check(int(willow_log["seen_ms"]) > 330 and int(willow_log["seen_ms"]) < 550,
-		"妈妈只露面约 0.4 秒（%d 毫秒）" % willow_log["seen_ms"])
+	var willow_log := await _watch_flashes(willow)
+	_check(not willow_log["screen_flashed"], "柳树妈妈：整个屏幕不闪")
+	_check(int(willow_log["shows"]) == 3 and willow_log["flashes_opaque"],
+		"妈妈自己快闪两下再现身（亮起 %d 次，应为 3）" % willow_log["shows"])
+	_check(willow_log["fades_smoothly"] and int(willow_log["fade_ms"]) > 1900
+		and int(willow_log["fade_ms"]) < 2250, "现身后约两秒逐渐淡出（%d 毫秒）" % willow_log["fade_ms"])
 	_check(not willow_art.visible, "柳树妈妈播完消失")
 	_check(is_equal_approx(float(bars.get(&"gameplay_height")), normal_height)
 		and not p.call(&"is_input_locked"), "播完放开黑边、玩家能走了")
@@ -241,7 +244,7 @@ func _test_first_pass() -> void:
 		"刚刚这里好像没有墓碑，什么时候出现的？",
 		"蜡烛也都自己点燃了……",
 		"墓碑上的字不知为何已经看不清了，只能模糊辨认出“云游”二字。",
-		"云游她，已经死了吗……",
+		"云游，竟然已经死了吗……",
 	]
 	for line: String in expected:
 		if line != expected[0]:
@@ -357,6 +360,33 @@ func _check_window_mask(opening: Sprite2D) -> void:
 		"窗洞里的假山不挡家丁")
 	_check(alpha_at.call(Vector2i(3474, 620)) < 0.01 and alpha_at.call(Vector2i(3864, 620)) < 0.01
 		and alpha_at.call(Vector2i(3700, 620)) < 0.01, "窗棂和墙挡住家丁")
+
+
+## 从 `Art` 第一次亮起盯到播完：亮起几次、快闪时是不是全亮、最后一次亮起到消失多久、
+## 透明度是不是一路往下走（中途没有突然消失）、屏幕有没有跟着闪。
+func _watch_flashes(scare: Node) -> Dictionary:
+	var art: CanvasItem = scare.get_node("Art")
+	var log := {"shows": 0, "flashes_opaque": true, "fade_ms": 0, "fades_smoothly": true,
+		"screen_flashed": false}
+	var was_visible := false
+	var shown_at := 0
+	var last_alpha := 1.0
+	while scare.is_playing():
+		log["screen_flashed"] = log["screen_flashed"] or scare.has_node("ScreenBlackout")
+		if art.visible and not was_visible:
+			log["shows"] += 1
+			log["flashes_opaque"] = log["flashes_opaque"] and art.modulate.a > 0.9
+			shown_at = Time.get_ticks_msec()
+			last_alpha = art.modulate.a
+		elif art.visible:
+			log["fades_smoothly"] = log["fades_smoothly"] and art.modulate.a <= last_alpha
+			last_alpha = art.modulate.a
+		elif was_visible:
+			log["fade_ms"] = Time.get_ticks_msec() - shown_at
+		was_visible = art.visible
+		await get_tree().process_frame
+	log["fades_smoothly"] = log["fades_smoothly"] and last_alpha < 0.1
+	return log
 
 
 ## 从现在盯到播完：黑了几下、`Art` 出现几次、在第几下黑时出现、露面多久、出现和消失是不是都藏在黑里。

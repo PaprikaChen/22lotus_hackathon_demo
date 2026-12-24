@@ -7,6 +7,9 @@ extends Node2D
 ## 开场先把上下黑边收进来（参数默认同追逐战击杀演出：590 高、0.22 秒收、0.2 秒放），
 ## 播完放开黑边、解锁玩家。
 ##
+## 「自己快闪」组可选：`flash_count` > 0 时 `Art` 先在第一个位置快闪几下，再现身、停留、淡出
+## （屏幕不闪）。填了 `blackout_seconds` 时不用这组。
+##
 ## 「全屏闪黑」组可选：填了 `blackout_seconds` 就改走闪黑版——整个屏幕硬切纯黑几下，
 ## `Art` 趁其中一下黑的时候出现、趁最后一下黑的时候消失（只用 `positions` 第一个位置，
 ## 不用 `hold_seconds` 和淡出）。
@@ -48,6 +51,12 @@ signal scare_finished
 @export var frame_height: float = 590.0
 @export_range(0.0, 2.0, 0.01, "suffix:s") var frame_close_seconds: float = 0.22
 @export_range(0.0, 2.0, 0.01, "suffix:s") var frame_open_seconds: float = 0.2
+
+@export_group("自己快闪")
+## 现身之前 `Art` 自己快闪几下（亮 → 灭算一下）；0 = 不闪，直接现身。
+@export_range(0, 10) var flash_count: int = 0
+@export_range(0.01, 1.0, 0.01, "suffix:s") var flash_on_seconds: float = 0.07
+@export_range(0.01, 1.0, 0.01, "suffix:s") var flash_off_seconds: float = 0.12
 
 @export_group("逐帧换人")
 ## 每一帧亮 `Art` 的第几个子节点（从 1 数，一帧可以写好几个，空着 = 这一帧没人）；
@@ -145,9 +154,18 @@ func play() -> void:
 	scare_finished.emit()
 
 
-## 普通版：依次停在各个位置（或换过每一帧）上，再淡出。
+## 普通版：（可选）自己快闪几下，依次停在各个位置（或换过每一帧）上，再淡出。
 func _show_and_fade() -> void:
 	_reveal_art()
+	for i in flash_count:
+		await get_tree().create_timer(flash_on_seconds, false).timeout
+		if not is_inside_tree():
+			return
+		_art.visible = false
+		await get_tree().create_timer(flash_off_seconds, false).timeout
+		if not is_inside_tree():
+			return
+		_art.visible = true
 	var count: int = positions.size() if step_children.is_empty() else step_children.size()
 	for i in maxi(count, 1):
 		_show_step(i)

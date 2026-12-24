@@ -11,14 +11,14 @@ extends StoryDirector
 ##   · 旁白放在离开回忆的白幕上（NarrationOverlay，接在渐白后面，白接白）。
 ##   · 第一扇回来、丽娘转回正面时，成年丽娘对话框：“这声音……是我？”
 ##   · 再看已经看过的窗：只看画，不放对白和旁白。
-## 台词沿用原关卡；和录音对不上的三句按录音改了字幕（死人 / 她量我有多高 / 我不知道）。
-## 文案终稿归用户。
+## 台词按 2026-12-24 的《游戏文本整理》，和早先的童声录音已经对不上：真人录音取消，只放字幕
+## （音频文件留着没删，也没接）。文案终稿归用户。
 ##
 ## 箱子碎片和离场（已接）：三扇窗都看过 → 鱼群在最后那扇（岁安绦）窗下绕一会儿，再领她
 ## 回最左边的木马窗下打转 → 丽娘走近，鱼群受惊散开，木板从水下浮上来（`fish_fragment_reveal.gd`，
 ## 浮稳时下黑边一句心声）→ 按 E / 点木板弹出盖子的画中画 → 再按一下收下 → 下黑边
-## “她把它收进了梦奁。”→ 白幕淡出，回主庭院（写完成 / 回程 Flag，和原关卡一样；回程
-## 那句“原来……竟也有人这样盼过我。”由 courtyard_03 接）。已经收过这块时，三扇看完
+## “把它收进了梦奁。”→ 白幕淡出，回主庭院（写完成 / 回程 Flag，和原关卡一样；回程
+## 那句“原来……竟也有人这般，盼我平安…”由 courtyard_03 接）。已经收过这块时，三扇看完
 ## 直接淡出离场。
 ##
 ## 一段回忆的流程：
@@ -38,8 +38,8 @@ const FLAG_MEMORY_FINISHED := &"courtyard_03.incense_memory_finished"
 const FLAG_RETURN_PENDING := &"courtyard_03.incense_memory_return_pending"
 const FLAG_BOX_FRAGMENT_TAKEN := &"courtyard_03.box_fragment_taken"
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
-## 收下木板后下黑边的一句（沿用原关卡）。
-const FRAGMENT_TAKEN_TEXT := "她把它收进了梦奁。"
+## 收下木板后下黑边的一句。
+const FRAGMENT_TAKEN_TEXT := "把它收进了梦奁。"
 ## 木板浮稳时下黑边的心声。占位文案，终稿归用户。
 const FRAGMENT_FOUND_TEXT := "水里……浮上来一块木板。"
 
@@ -52,9 +52,9 @@ const ADULT_ECHO_TEXT := "这声音……是我？"
 const WINDOW_COUNT := 3
 ## 离开回忆时白幕上的旁白，按故事顺序。空一行 = 翻一页。
 const NARRATIONS: Array[String] = [
-	"从三岁到五岁，这炉香总在丽娘生辰燃起。\n\n那段记忆里，总有一个模糊而亲切的面孔。",
-	"三道刻痕，记下丽娘三岁、四岁、五岁的身高。\n\n有人陪她长大，也把未走完的山河讲给她听。",
-	"最后一次生辰，那人没有留下姓名，也没有再许下来年。\n\n褪色的布条在风中轻轻摇曳，上面写着：\n\n“愿丽娘岁岁平安。”",
+	"从两岁到四岁，这炉香总在丽娘生辰燃起。\n\n那段记忆里，总有一个模糊而亲切的面孔。",
+	"三道刻痕，记下丽娘两岁、三岁、四岁的身高。\n\n有人陪她玩耍，也把未走完的山河讲给她听。",
+	"那年生辰，那人没有留下姓名，也没有再许下来年。\n\n褪色的布条在风中轻轻摇曳，上面写着：\n\n“愿丽娘岁岁平安。”",
 ]
 
 @export var player_path: NodePath
@@ -81,7 +81,7 @@ const NARRATIONS: Array[String] = [
 @export var bgm_path: NodePath
 ## 配乐渐入用多久（秒）。
 @export_range(0.0, 15.0, 0.1, "suffix:s") var bgm_fade_in_seconds: float = 5.0
-## 香炉回忆留空，仅放字幕。可选配音顺序为 01、03、05、07、08、10、12。
+## 配音已取消，留空 = 仅放字幕。
 @export var young_liniang_voices: Array[AudioStream] = []
 
 @export_group("Windows")
@@ -354,31 +354,31 @@ func is_bgm_started() -> bool:
 	return _bgm != null and _bgm.playing
 
 
-## 三段回忆的对白（沿用原关卡，见文件头）。配音序号对应 young_liniang_voices。
+## 三段回忆的对白（见文件头）。配音序号对应 young_liniang_voices。
 func _lines_for(step: int) -> Array:
 	match step:
 		0:
 			return [
-				_line(CHILD_LINIANG, "春香，死人还会回来吗？", 0),
-				_line(CHILD_CHUNXIANG, "不会呀。"),
-				_line(CHILD_LINIANG, "可香一点，她就来了。\n\n香灭了，就又不见了。", 1),
+				_line(CHILD_LINIANG, "春香，你说人死了还会回来吗？", 0),
+				_line(CHILD_CHUNXIANG, "我娘说人死了会化成星星，星星好远，应当是不会回来了。"),
+				_line(CHILD_LINIANG, "可这香一点，她就来了。\n\n香灭了，就又不见了。", 1),
 			]
 		1:
 			return [
-				_line(CHILD_CHUNXIANG, "她陪你做什么？"),
-				_line(CHILD_LINIANG, "她量我有多高，陪我骑马。\n\n还讲江州的雨，岷山的雪。", 2, &"ride"),
-				_line(CHILD_CHUNXIANG, "她是谁呀？", -1, &"still"),
+				_line(CHILD_CHUNXIANG, "她都陪你做了些什么？"),
+				_line(CHILD_LINIANG, "她量我有多高，陪我骑小马。\n\n还同我讲江州的雨，岷山的雪。", 2, &"ride"),
+				_line(CHILD_CHUNXIANG, "你知道她是谁吗？", -1, &"still"),
 				_line("", "幼年丽娘想了很久。"),
 				_line(CHILD_LINIANG, "我不知道。", 3),
 				_line(CHILD_LINIANG, "可她认得我。", 4, &"soft", 0.7),
 			]
 		2:
 			return [
-				_line(CHILD_CHUNXIANG, "明年，她还来吗？"),
+				_line(CHILD_CHUNXIANG, "明年她还会来吗？"),
 				_line(CHILD_LINIANG, "不来了。", 5, &"gust"),
-				_line(CHILD_CHUNXIANG, "为什么？"),
+				_line(CHILD_CHUNXIANG, "怎得不来了？"),
 				_line(CHILD_LINIANG,
-					"她说，不能老在梦里待着。\n\n还说，看得见也好，看不见也好……\n\n我好好的，她就放心了。", 6),
+					"她说，小孩子不能老在梦里待着。\n\n她还说，无论是否能相见\n\n我好好的，她就放心了。", 6),
 			]
 	return []
 

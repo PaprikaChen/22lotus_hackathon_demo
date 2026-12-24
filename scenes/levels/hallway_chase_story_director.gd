@@ -1,7 +1,14 @@
 extends StoryDirector
 ## 游廊初入幻境、试跳、匾额与廊中文字的独白。教学暂停及机关相位由关卡负责。
 
+signal enter_finished ## 从 c03 昏倒进来：黑幕退完（测试钩子）
+
 const STORY_LOCK := &"hallway_intro"
+## 从 c03 墙下昏倒进来（黑着屏切过来）的交接 Flag：进关先黑着停住，再慢慢亮起，亮完才开口。
+const FLAG_ENTER_FADE_PENDING := &"hallway_chase.enter_fade_pending"
+## 一共黑多久（用户 2026-12-24 定）：从 c03 黑下来算起，切关加载的时间包含在内。
+const ENTER_BLACK_SECONDS: float = 2.0
+const ENTER_FADE_IN_SECONDS: float = 2.0
 const WINDOW_SEEN := &"hallway_chase.window_encounter_seen"
 @onready var _encounter: Cutscene = $"../WindowEncounter"
 const TEXT_SEEN := &"hallway_chase.precepts_seen"
@@ -17,6 +24,15 @@ const SCARED := preload("res://assets/art/sprites/liniang/liniang_portrait_scare
 @onready var _text_trigger: Area2D = $"../PreceptsTrigger"
 @onready var _player: Player = $"../Player"
 @onready var _dialogue: CanvasLayer = $"../DialogueBox"
+@onready var _fade: ScreenFade = $"../ScreenFade"
+
+## 上一关黑下来的时刻（毫秒）；-1 = 不知道（读档进来），从进关算起。
+static var _black_since_msec: int = -1
+
+
+## c03 黑着屏切过来之前调：记下从这一刻开始黑，本关据此补足剩下的黑。
+static func mark_black_start() -> void:
+	_black_since_msec = Time.get_ticks_msec()
 
 
 func _connect_actors() -> void:
@@ -27,11 +43,14 @@ func _connect_actors() -> void:
 
 
 func _on_ghost_trapped_in_river() -> void:
-	_dialogue.show_subtitle("河能困它一时……引去匾额下，或许能拦住！", 5.0)
+	_dialogue.show_subtitle("河只能困它一时……引去匾额下，或许能拦住它！", 5.0)
 
 
 func _restore_story_state() -> void:
 	_apply_precepts()
+	# 第一帧就要是黑的，不然切过来会先闪一下游廊。
+	if StoryFlagManager.has_flag(FLAG_ENTER_FADE_PENDING):
+		_fade.set_opaque(true)
 
 
 func _apply_precepts() -> void:
@@ -57,12 +76,37 @@ func _on_precepts_entered(body: Node2D) -> void:
 
 
 func _on_story_ready() -> void:
-	if StoryFlagManager.has_flag(_level.FLAG_GHOST_DEFEATED) or not _level.jump_tutorial_enabled:
+	if StoryFlagManager.has_flag(_level.FLAG_GHOST_DEFEATED):
 		return
 	# 中途读档不把丽娘拉回开场，也不在危险地形上试跳。
-	if not _player.global_position.is_equal_approx(_level.get_default_spawn_position()):
+	var plays_opening: bool = _level.jump_tutorial_enabled \
+		and _player.global_position.is_equal_approx(_level.get_default_spawn_position())
+	var enters_from_black := StoryFlagManager.has_flag(FLAG_ENTER_FADE_PENDING)
+	if not plays_opening and not enters_from_black:
 		return
 	_player.begin_interaction(STORY_LOCK)
+	if enters_from_black:
+		await _enter_from_black()
+	if plays_opening:
+		await _play_opening()
+	_player.end_interaction(STORY_LOCK)
+
+
+## 黑着停住 → 慢慢亮起。这里不另外存档：离开 c03 时那一档带着交接 Flag，
+## 读回来照样从黑幕和开场演起。
+func _enter_from_black() -> void:
+	# 按真实时间等：加载那一下卡顿也算在黑里，计时器数不准。
+	var since := _black_since_msec if _black_since_msec >= 0 else Time.get_ticks_msec()
+	_black_since_msec = -1
+	var until := since + int(ENTER_BLACK_SECONDS * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	await _fade.fade_in(ENTER_FADE_IN_SECONDS)
+	StoryFlagManager.clear_flag(FLAG_ENTER_FADE_PENDING)
+	enter_finished.emit()
+
+
+func _play_opening() -> void:
 	# 前两句受惊脸，"罢了"那句转回平静（默认立绘）。翻完一句立刻开下一句，同一帧里不闪框。
 	_dialogue.show_text("我这是在哪？", _scared_portrait(), "丽娘")
 	await _dialogue.closed
@@ -76,7 +120,6 @@ func _on_story_ready() -> void:
 	await _dialogue.closed
 	_dialogue.show_text("罢了，且往前头寻条出路罢。", null, "丽娘")
 	await _dialogue.closed
-	_player.end_interaction(STORY_LOCK)
 
 
 func _on_plaque_approached() -> void:
@@ -84,7 +127,7 @@ func _on_plaque_approached() -> void:
 	_player.velocity.x = 0.0
 	await _level.plaque_landed
 	await get_tree().create_timer(0.18, false).timeout
-	_dialogue.show_text("这匾额每落一回，便叫人吓得魂飞魄散……\n待它升起，若能借神之力定住片刻，兴许便过得去。",
+	_dialogue.show_text("这匾额每落一回，便叫人吓得魂飞魄散……\n待它升起，若能借神之力定住片刻，兴许能过去。",
 			_scared_portrait(), "丽娘")
 	await _dialogue.closed
 	_player.end_interaction(STORY_LOCK)

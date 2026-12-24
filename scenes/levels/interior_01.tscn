@@ -1,4 +1,4 @@
-[gd_scene load_steps=68 format=3 uid="uid://b0bgx1fq0mdtw"]
+[gd_scene load_steps=121 format=3 uid="uid://b0bgx1fq0mdtw"]
 
 [ext_resource type="Script" uid="uid://bm6616met14v0" path="res://scenes/levels/interior_01.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -6,11 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://c6xp5gugdegtg" path="res://scenes/ui/dialogue_box.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/frame_bars.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="6"]
-[ext_resource type="Texture2D" uid="uid://d3d781vnomf0o" path="res://assets/art/sprites/interactables/interior_01/medicine_desk.png" id="6_medicine"]
-[ext_resource type="Texture2D" uid="uid://b6k0gb8w0rfup" path="res://assets/art/sprites/interactables/interior_01/stone1.png" id="6_stone1"]
-[ext_resource type="Texture2D" uid="uid://bit2j6x7x4ux3" path="res://assets/art/sprites/interactables/interior_01/stone2.png" id="6_stone2"]
-[ext_resource type="Texture2D" uid="uid://tv7qq213bpn8" path="res://assets/art/backgrounds/middle/interior_01_middle.png" id="7"]
-[ext_resource type="Texture2D" uid="uid://beio0ji3kuskc" path="res://assets/art/backgrounds/front/interior_01_front.png" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/ui/stones_inspect_view.tscn" id="stones_view"]
 [ext_resource type="Script" uid="uid://dxv77udp8tdx3" path="res://scripts/components/backdrop.gd" id="9"]
 [ext_resource type="Script" uid="uid://bswade5nnn6pd" path="res://scripts/components/text_interactable.gd" id="10"]
 [ext_resource type="Script" uid="uid://g4w4it7l1y44" path="res://scenes/levels/interior_01_story_director.gd" id="11"]
@@ -26,12 +22,6 @@
 [ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="21"]
 [ext_resource type="Script" uid="uid://c51o7nugve5oc" path="res://scripts/components/sequence_puzzle_item.gd" id="22"]
 [ext_resource type="Script" uid="uid://dktndkllmswfv" path="res://scripts/components/sequence_puzzle.gd" id="23"]
-[ext_resource type="Texture2D" uid="uid://cwh3vk7po3j61" path="res://assets/art/sprites/interactables/interior_01/shelf_ornaments_swapped.png" id="24"]
-[ext_resource type="Texture2D" uid="uid://8j402xn2w3a1" path="res://assets/art/sprites/interactables/interior_01/1.png" id="25"]
-[ext_resource type="Texture2D" uid="uid://bs0dc3stohar4" path="res://assets/art/sprites/interactables/interior_01/2.png" id="26"]
-[ext_resource type="Texture2D" uid="uid://lkmnny8omfff" path="res://assets/art/sprites/interactables/interior_01/3.png" id="27"]
-[ext_resource type="Texture2D" uid="uid://b5ltd7h74qda1" path="res://assets/art/sprites/interactables/interior_01/4.png" id="28"]
-[ext_resource type="Texture2D" uid="uid://ciqm6ikdm6v47" path="res://assets/art/sprites/interactables/interior_01/5.png" id="29"]
 [ext_resource type="SpriteFrames" uid="uid://djv7pvsg4r20v" path="res://resources/sprite_frames/liniang_candle.tres" id="31"]
 [ext_resource type="AudioStream" uid="uid://dnypsudfy436b" path="res://assets/audio/music/06定格动画.mp3" id="bgm_memory"]
 [ext_resource type="AudioStream" uid="uid://bpiw7x5ixxoa2" path="res://assets/audio/music/02memory.mp3" id="bgm_truth"]
@@ -42,7 +32,10 @@
 [ext_resource type="Texture2D" uid="uid://c8jcfdd2t2ehi" path="res://assets/art/sprites/interactables/interior_01/mirror_inset/mirror_inset_1.png" id="mirror_f1"]
 [ext_resource type="Texture2D" uid="uid://b7325ysxw8866" path="res://assets/art/sprites/interactables/interior_01/mirror_inset/mirror_inset_2.png" id="mirror_f2"]
 [ext_resource type="Script" path="res://scripts/components/incense_burner_art.gd" id="incense_art"]
+[ext_resource type="PackedScene" path="res://scenes/ui/desk_inspect_view.tscn" id="desk_view"]
 [ext_resource type="PackedScene" path="res://scenes/ui/bowl_inspect_view.tscn" id="bowl_view"]
+[ext_resource type="PackedScene" path="res://scenes/ui/packets_inspect_view.tscn" id="packets_view"]
+[ext_resource type="PackedScene" path="res://scenes/ui/sealed_packet_view.tscn" id="sealed_view"]
 [ext_resource type="PackedScene" path="res://scenes/ui/portrait_inspect_view.tscn" id="portrait_view"]
 [ext_resource type="Script" path="res://scripts/narrative/mother_wall_truth_cutscene.gd" id="wall_truth"]
 [ext_resource type="Script" path="res://scripts/narrative/mother_monologue.gd" id="mother_monologue"]
@@ -50,7 +43,64 @@
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/street/street_market_open.ogg" id="street_open"]
 [ext_resource type="Script" path="res://scripts/components/keepsake_glow.gd" id="keepsake_glow"]
 [ext_resource type="Script" path="res://scripts/ui/lid_gap_view.gd" id="lid_gap"]
-[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_03.png" id="lid_inset"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/hallway_chase/last_fragment_inset.png" id="lid_inset"]
+[ext_resource type="Texture2D" uid="uid://u5wqghaegxll" path="res://assets/art/backgrounds/interior_01/wall_ground.png" id="room_wall_ground"]
+[ext_resource type="Texture2D" uid="uid://cpw3h57p1uhfn" path="res://assets/art/sprites/interactables/interior_01/room/letter.png" id="room_letter"]
+[ext_resource type="Texture2D" uid="uid://drkso46js5up4" path="res://assets/art/backgrounds/interior_01/window_01.png" id="room_window_01"]
+[ext_resource type="Texture2D" uid="uid://wd5fabfj4gg1" path="res://assets/art/backgrounds/interior_01/window_02.png" id="room_window_02"]
+[ext_resource type="Texture2D" uid="uid://cx8dm3vr3rp3n" path="res://assets/art/backgrounds/interior_01/window_03.png" id="room_window_03"]
+[ext_resource type="Texture2D" uid="uid://bqbrfib2ny80y" path="res://assets/art/backgrounds/interior_01/wall_scroll_01.png" id="room_wall_scroll_01"]
+[ext_resource type="Texture2D" uid="uid://deoenpbjd4718" path="res://assets/art/backgrounds/interior_01/wall_scroll_02.png" id="room_wall_scroll_02"]
+[ext_resource type="Texture2D" uid="uid://bcwnglaedhorm" path="res://assets/art/backgrounds/interior_01/wall_scroll_03.png" id="room_wall_scroll_03"]
+[ext_resource type="Texture2D" uid="uid://b54l0n2t4iqnu" path="res://assets/art/backgrounds/interior_01/wall_scroll_04.png" id="room_wall_scroll_04"]
+[ext_resource type="Texture2D" uid="uid://dmemjggx2vdk6" path="res://assets/art/backgrounds/interior_01/wall_scroll_05.png" id="room_wall_scroll_05"]
+[ext_resource type="Texture2D" uid="uid://3k6n8vw6o85p" path="res://assets/art/backgrounds/interior_01/medicine_screen.png" id="room_medicine_screen"]
+[ext_resource type="Texture2D" uid="uid://v0yj2aq4kjly" path="res://assets/art/backgrounds/interior_01/medicine_vase.png" id="room_medicine_vase"]
+[ext_resource type="Texture2D" uid="uid://bbqm0nwxpisy1" path="res://assets/art/sprites/interactables/interior_01/room/medicine_stove.png" id="room_medicine_stove"]
+[ext_resource type="Texture2D" uid="uid://dpp5lag6pdhcf" path="res://assets/art/backgrounds/interior_01/medicine_chair.png" id="room_medicine_chair"]
+[ext_resource type="Texture2D" uid="uid://c20lrumsygjp" path="res://assets/art/sprites/interactables/interior_01/room/medicine_bowl_table.png" id="room_medicine_bowl_table"]
+[ext_resource type="Texture2D" uid="uid://ck6yh2exqobgu" path="res://assets/art/backgrounds/interior_01/partition.png" id="room_partition"]
+[ext_resource type="Texture2D" uid="uid://bjth6apv2xopk" path="res://assets/art/backgrounds/interior_01/bookshelf.png" id="room_bookshelf"]
+[ext_resource type="Texture2D" uid="uid://yuoiw0r5445r" path="res://assets/art/sprites/interactables/interior_01/room/bookshelf_books.png" id="room_bookshelf_books"]
+[ext_resource type="Texture2D" uid="uid://xdq3pbcviykc" path="res://assets/art/backgrounds/interior_01/clothes_rack.png" id="room_clothes_rack"]
+[ext_resource type="Texture2D" uid="uid://b0n4inyojglv5" path="res://assets/art/sprites/interactables/interior_01/room/straw_cape.png" id="room_straw_cape"]
+[ext_resource type="Texture2D" uid="uid://bp5j46n8hlglu" path="res://assets/art/sprites/interactables/interior_01/room/horsewhip.png" id="room_horsewhip"]
+[ext_resource type="Texture2D" uid="uid://5biu2fjvq3id" path="res://assets/art/sprites/interactables/interior_01/room/stones.png" id="room_stones"]
+[ext_resource type="Texture2D" uid="uid://p6hambfngnhn" path="res://assets/art/backgrounds/interior_01/portrait_screen.png" id="room_portrait_screen"]
+[ext_resource type="Texture2D" uid="uid://bo1pv03j6nl80" path="res://assets/art/sprites/interactables/interior_01/room/portrait_unrolled.png" id="room_portrait_unrolled"]
+[ext_resource type="Texture2D" uid="uid://dn26wpnwkfqeu" path="res://assets/art/sprites/interactables/interior_01/room/portrait_rolled.png" id="room_portrait_rolled"]
+[ext_resource type="Texture2D" uid="uid://cgsanbsen36xa" path="res://assets/art/backgrounds/interior_01/portrait_glow.png" id="room_portrait_glow"]
+[ext_resource type="Texture2D" uid="uid://detghqedw88pp" path="res://assets/art/backgrounds/interior_01/portrait_sparkles.png" id="room_portrait_sparkles"]
+[ext_resource type="Texture2D" uid="uid://cgj3fnu2oul7y" path="res://assets/art/sprites/interactables/interior_01/room/censer.png" id="room_censer"]
+[ext_resource type="Texture2D" uid="uid://c8kvgoq3i7xbk" path="res://assets/art/backgrounds/interior_01/censer_smoke.png" id="room_censer_smoke"]
+[ext_resource type="Texture2D" uid="uid://6l712sbubthb" path="res://assets/art/backgrounds/interior_01/portrait_branches.png" id="room_portrait_branches"]
+[ext_resource type="Texture2D" uid="uid://t4keejkw415t" path="res://assets/art/backgrounds/interior_01/desk_painting_branch.png" id="room_desk_painting_branch"]
+[ext_resource type="Texture2D" uid="uid://cs74otcm7cbrn" path="res://assets/art/sprites/interactables/interior_01/room/writing_desk.png" id="room_writing_desk"]
+[ext_resource type="Texture2D" uid="uid://dn7tke4fl1uj1" path="res://assets/art/backgrounds/interior_01/desk_chair.png" id="room_desk_chair"]
+[ext_resource type="Texture2D" uid="uid://d2top0cfiyynt" path="res://assets/art/sprites/interactables/interior_01/room/curio_shelf.png" id="room_curio_shelf"]
+[ext_resource type="Texture2D" uid="uid://sjmd8cwayycy" path="res://assets/art/sprites/interactables/interior_01/room/curio_mirror.png" id="room_curio_mirror"]
+[ext_resource type="Texture2D" uid="uid://y5j5ub3tosg7" path="res://assets/art/sprites/interactables/interior_01/room/curio_table_screen.png" id="room_curio_table_screen"]
+[ext_resource type="Texture2D" uid="uid://citp021lerv45" path="res://assets/art/sprites/interactables/interior_01/room/curio_item_2.png" id="room_curio_item_2"]
+[ext_resource type="Texture2D" uid="uid://cc4a48lq2k0yo" path="res://assets/art/sprites/interactables/interior_01/room/curio_item_5.png" id="room_curio_item_5"]
+[ext_resource type="Texture2D" uid="uid://cjhew042c5pta" path="res://assets/art/sprites/interactables/interior_01/room/curio_item_3.png" id="room_curio_item_3"]
+[ext_resource type="Texture2D" uid="uid://45nka0h1sfv1" path="res://assets/art/sprites/interactables/interior_01/room/curio_item_4.png" id="room_curio_item_4"]
+[ext_resource type="Texture2D" uid="uid://ruquubhi7j1v" path="res://assets/art/sprites/interactables/interior_01/room/curio_item_1.png" id="room_curio_item_1"]
+[ext_resource type="Texture2D" uid="uid://c1f0yo33hh8ol" path="res://assets/art/backgrounds/interior_01/tall_vase.png" id="room_tall_vase"]
+[ext_resource type="Texture2D" uid="uid://m8kkfdndh6oq" path="res://assets/art/sprites/interactables/interior_01/room/bedside_book_stool.png" id="room_bedside_book_stool"]
+[ext_resource type="Texture2D" uid="uid://fp3jt48wgryp" path="res://assets/art/backgrounds/interior_01/bed.png" id="room_bed"]
+[ext_resource type="Texture2D" uid="uid://dpes3rkbc8op0" path="res://assets/art/backgrounds/interior_01/front_partition.png" id="room_front_partition"]
+[ext_resource type="Texture2D" uid="uid://bby3wq4njkqtp" path="res://assets/art/backgrounds/interior_01/front_vase_01.png" id="room_front_vase_01"]
+[ext_resource type="Texture2D" uid="uid://c6ha4kg38a1sy" path="res://assets/art/backgrounds/interior_01/front_branch_01.png" id="room_front_branch_01"]
+[ext_resource type="Texture2D" uid="uid://b5443fjce3o7v" path="res://assets/art/backgrounds/interior_01/front_vase_02.png" id="room_front_vase_02"]
+[ext_resource type="Texture2D" uid="uid://cyflbr1alqn7m" path="res://assets/art/backgrounds/interior_01/front_branch_02.png" id="room_front_branch_02"]
+[ext_resource type="Texture2D" uid="uid://rxqi7a7d0rtk" path="res://assets/art/backgrounds/interior_01/front_stand_01.png" id="room_front_stand_01"]
+[ext_resource type="Texture2D" uid="uid://cuf2blxiy1rox" path="res://assets/art/backgrounds/interior_01/front_vase_03.png" id="room_front_vase_03"]
+[ext_resource type="Texture2D" uid="uid://dxs1380t187ur" path="res://assets/art/backgrounds/interior_01/front_boots_chest.png" id="room_front_boots_chest"]
+[ext_resource type="Texture2D" uid="uid://bq2svx2relo16" path="res://assets/art/backgrounds/interior_01/front_tea_table.png" id="room_front_tea_table"]
+[ext_resource type="Texture2D" uid="uid://cu05mp2gwsyvr" path="res://assets/art/backgrounds/interior_01/front_bonsai.png" id="room_front_bonsai"]
+[ext_resource type="Texture2D" uid="uid://c0ecuh16sw7un" path="res://assets/art/backgrounds/interior_01/front_branch_03.png" id="room_front_branch_03"]
+[ext_resource type="Texture2D" uid="uid://bab7gfpf732mr" path="res://assets/art/backgrounds/interior_01/front_vase_04.png" id="room_front_vase_04"]
+[ext_resource type="Texture2D" uid="uid://dyrfotdrvymn1" path="res://assets/art/backgrounds/interior_01/darken_overlay.png" id="room_darken_overlay"]
 
 [sub_resource type="RectangleShape2D" id="GroundShape"]
 size = Vector2(5845, 200)
@@ -58,8 +108,14 @@ size = Vector2(5845, 200)
 [sub_resource type="RectangleShape2D" id="EdgeWallShape"]
 size = Vector2(64, 800)
 
+[sub_resource type="RectangleShape2D" id="BedBlockShape"]
+size = Vector2(1200, 800)
+
 [sub_resource type="CircleShape2D" id="InvestigationShape"]
 radius = 78.0
+
+[sub_resource type="RectangleShape2D" id="MedicineDeskShape"]
+size = Vector2(400, 156)
 
 [sub_resource type="RectangleShape2D" id="LetterPointShape"]
 size = Vector2(200, 300)
@@ -149,19 +205,273 @@ color = Color(0.2, 0.2, 0.2, 1)
 
 [node name="Background" type="Node2D" parent="."]
 
-[node name="Middle" type="Sprite2D" parent="Background"]
+[node name="WallGround" type="Sprite2D" parent="Background"]
 z_index = -1
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("7")
+texture = ExtResource("room_wall_ground")
 centered = false
 script = ExtResource("9")
 
-[node name="Front" type="Sprite2D" parent="Background"]
+[node name="Room" type="Node2D" parent="Background"]
+z_index = -1
+scale = Vector2(0.6, 0.6)
+
+[node name="Letter" type="Sprite2D" parent="Background/Room"]
+position = Vector2(8131, 563)
+texture = ExtResource("room_letter")
+centered = false
+
+[node name="Window01" type="Sprite2D" parent="Background/Room"]
+texture = ExtResource("room_window_01")
+centered = false
+
+[node name="Window02" type="Sprite2D" parent="Background/Room"]
+position = Vector2(1851, 0)
+texture = ExtResource("room_window_02")
+centered = false
+
+[node name="Window03" type="Sprite2D" parent="Background/Room"]
+position = Vector2(4378, 0)
+texture = ExtResource("room_window_03")
+centered = false
+
+[node name="WallScroll01" type="Sprite2D" parent="Background/Room"]
+position = Vector2(1631, 9)
+texture = ExtResource("room_wall_scroll_01")
+centered = false
+
+[node name="WallScroll02" type="Sprite2D" parent="Background/Room"]
+position = Vector2(2723, 16)
+texture = ExtResource("room_wall_scroll_02")
+centered = false
+
+[node name="WallScroll03" type="Sprite2D" parent="Background/Room"]
+position = Vector2(6795, 0)
+texture = ExtResource("room_wall_scroll_03")
+centered = false
+
+[node name="WallScroll04" type="Sprite2D" parent="Background/Room"]
+position = Vector2(7573, 4)
+texture = ExtResource("room_wall_scroll_04")
+centered = false
+
+[node name="WallScroll05" type="Sprite2D" parent="Background/Room"]
+position = Vector2(8710, 0)
+texture = ExtResource("room_wall_scroll_05")
+centered = false
+
+[node name="MedicineCorner" type="Node2D" parent="Background/Room"]
+
+[node name="Screen" type="Sprite2D" parent="Background/Room/MedicineCorner"]
+position = Vector2(157, 0)
+texture = ExtResource("room_medicine_screen")
+centered = false
+
+[node name="Vase" type="Sprite2D" parent="Background/Room/MedicineCorner"]
+position = Vector2(149, 88)
+texture = ExtResource("room_medicine_vase")
+centered = false
+
+[node name="Stove" type="Sprite2D" parent="Background/Room/MedicineCorner"]
+position = Vector2(245, 523)
+texture = ExtResource("room_medicine_stove")
+centered = false
+
+[node name="Chair" type="Sprite2D" parent="Background/Room/MedicineCorner"]
+position = Vector2(1029, 437)
+texture = ExtResource("room_medicine_chair")
+centered = false
+
+[node name="BowlTable" type="Sprite2D" parent="Background/Room/MedicineCorner"]
+position = Vector2(632, 543)
+texture = ExtResource("room_medicine_bowl_table")
+centered = false
+
+[node name="Partition" type="Sprite2D" parent="Background/Room"]
+position = Vector2(1488, 0)
+texture = ExtResource("room_partition")
+centered = false
+
+[node name="Bookcase" type="Node2D" parent="Background/Room"]
+
+[node name="Shelf" type="Sprite2D" parent="Background/Room/Bookcase"]
+position = Vector2(3582, 0)
+texture = ExtResource("room_bookshelf")
+centered = false
+
+[node name="Books" type="Sprite2D" parent="Background/Room/Bookcase"]
+position = Vector2(3470, 0)
+texture = ExtResource("room_bookshelf_books")
+centered = false
+
+[node name="ClothesRack" type="Node2D" parent="Background/Room"]
+
+[node name="Rack" type="Sprite2D" parent="Background/Room/ClothesRack"]
+position = Vector2(3037, 74)
+texture = ExtResource("room_clothes_rack")
+centered = false
+
+[node name="StrawCape" type="Sprite2D" parent="Background/Room/ClothesRack"]
+position = Vector2(2931, 5)
+texture = ExtResource("room_straw_cape")
+centered = false
+
+[node name="Horsewhip" type="Sprite2D" parent="Background/Room/ClothesRack"]
+position = Vector2(3345, 62)
+texture = ExtResource("room_horsewhip")
+centered = false
+
+[node name="Stones" type="Sprite2D" parent="Background/Room"]
+position = Vector2(4477, 182)
+texture = ExtResource("room_stones")
+centered = false
+
+[node name="PortraitScreen" type="Node2D" parent="Background/Room"]
+
+[node name="Screen" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(4622, 8)
+texture = ExtResource("room_portrait_screen")
+centered = false
+
+[node name="PortraitUnrolled" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+visible = false
+position = Vector2(5696, 203)
+texture = ExtResource("room_portrait_unrolled")
+centered = false
+
+[node name="PortraitRolled" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(5678, 203)
+texture = ExtResource("room_portrait_rolled")
+centered = false
+
+[node name="Glow" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+modulate = Color(1, 1, 1, 0.6078)
+position = Vector2(4961, 0)
+texture = ExtResource("room_portrait_glow")
+centered = false
+
+[node name="Sparkles" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(4040, 0)
+texture = ExtResource("room_portrait_sparkles")
+centered = false
+
+[node name="Censer" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(6343, 688)
+texture = ExtResource("room_censer")
+centered = false
+
+[node name="CenserSmoke" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(5944, 0)
+texture = ExtResource("room_censer_smoke")
+centered = false
+
+[node name="Branches" type="Sprite2D" parent="Background/Room/PortraitScreen"]
+position = Vector2(4788, 0)
+texture = ExtResource("room_portrait_branches")
+centered = false
+
+[node name="Desk" type="Node2D" parent="Background/Room"]
+
+[node name="PaintingBranch" type="Sprite2D" parent="Background/Room/Desk"]
+position = Vector2(6870, 76)
+texture = ExtResource("room_desk_painting_branch")
+centered = false
+
+[node name="WritingDesk" type="Sprite2D" parent="Background/Room/Desk"]
+position = Vector2(6627, 310)
+texture = ExtResource("room_writing_desk")
+centered = false
+
+[node name="Chair" type="Sprite2D" parent="Background/Room/Desk"]
+position = Vector2(6879, 459)
+texture = ExtResource("room_desk_chair")
+centered = false
+
+[node name="TallVase" type="Sprite2D" parent="Background/Room"]
+position = Vector2(7610, 82)
+texture = ExtResource("room_tall_vase")
+centered = false
+
+[node name="Bed" type="Node2D" parent="Background/Room"]
+
+[node name="BookStool" type="Sprite2D" parent="Background/Room/Bed"]
+position = Vector2(8650, 652)
+texture = ExtResource("room_bedside_book_stool")
+centered = false
+
+[node name="Frame" type="Sprite2D" parent="Background/Room/Bed"]
+position = Vector2(8861, 0)
+texture = ExtResource("room_bed")
+centered = false
+
+[node name="Front" type="Node2D" parent="Background"]
 z_index = 2
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("8")
+
+[node name="FrontPartition" type="Sprite2D" parent="Background/Front"]
+position = Vector2(1385, 0)
+texture = ExtResource("room_front_partition")
 centered = false
-script = ExtResource("9")
+
+[node name="Vase01" type="Sprite2D" parent="Background/Front"]
+position = Vector2(0, 668)
+texture = ExtResource("room_front_vase_01")
+centered = false
+
+[node name="Branch01" type="Sprite2D" parent="Background/Front"]
+position = Vector2(401, 776)
+texture = ExtResource("room_front_branch_01")
+centered = false
+
+[node name="Vase02" type="Sprite2D" parent="Background/Front"]
+position = Vector2(1491, 755)
+texture = ExtResource("room_front_vase_02")
+centered = false
+
+[node name="Branch02" type="Sprite2D" parent="Background/Front"]
+position = Vector2(2314, 708)
+texture = ExtResource("room_front_branch_02")
+centered = false
+
+[node name="Stand01" type="Sprite2D" parent="Background/Front"]
+position = Vector2(4214, 749)
+texture = ExtResource("room_front_stand_01")
+centered = false
+
+[node name="Vase03" type="Sprite2D" parent="Background/Front"]
+position = Vector2(4862, 68)
+texture = ExtResource("room_front_vase_03")
+centered = false
+
+[node name="BootsChest" type="Sprite2D" parent="Background/Front"]
+position = Vector2(5046, 742)
+texture = ExtResource("room_front_boots_chest")
+centered = false
+
+[node name="TeaTable" type="Sprite2D" parent="Background/Front"]
+position = Vector2(7411, 760)
+texture = ExtResource("room_front_tea_table")
+centered = false
+
+[node name="Bonsai" type="Sprite2D" parent="Background/Front"]
+position = Vector2(8385, 652)
+texture = ExtResource("room_front_bonsai")
+centered = false
+
+[node name="Branch03" type="Sprite2D" parent="Background/Front"]
+position = Vector2(7574, 0)
+texture = ExtResource("room_front_branch_03")
+centered = false
+
+[node name="Vase04" type="Sprite2D" parent="Background/Front"]
+position = Vector2(9515, 234)
+texture = ExtResource("room_front_vase_04")
+centered = false
+
+[node name="Darkness" type="Sprite2D" parent="Background/Front"]
+scale = Vector2(1217.625, 1)
+texture = ExtResource("room_darken_overlay")
+centered = false
 
 [node name="Terrain" type="Node2D" parent="."]
 
@@ -183,6 +493,13 @@ position = Vector2(5877, 360)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Terrain/WallRight"]
 shape = SubResource("EdgeWallShape")
 
+[node name="BedBlock" type="StaticBody2D" parent="Terrain"]
+editor_description = "床的碰撞：左缘 x 5337 对着左床柱。故意往右伸出屋外：旧存档站在床里时，物理会把人往左挤回屋里，而不是挤到右墙那边卡住。"
+position = Vector2(5937, 360)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Terrain/BedBlock"]
+shape = SubResource("BedBlockShape")
+
 [node name="SpawnPoint" type="Marker2D" parent="."]
 position = Vector2(1300, 560)
 
@@ -192,7 +509,7 @@ position = Vector2(1300, 560)
 position = Vector2(262, 423)
 script = ExtResource("10")
 display_text = "陈旧的药炉、药碗、暖手铜炉和厚重毛毯。
-像是有人后来已经无法再出门，只能一直留在这里。"
+像是云游已经无法出门，只能一直留在这里。"
 prompt_text = "调查矮桌"
 inspected_flag = &"interior_01.inspected.investigation_point_01"
 
@@ -207,7 +524,9 @@ shape = SubResource("InvestigationShape")
 position = Vector2(1908, 419)
 script = ExtResource("10")
 display_text = "靠墙立着一根旧马鞭。
+鞭柄很光滑，像是经常使用
 木架上挂着残破斗笠。"
+thought_text = "看来云游并非普通的闺阁女子"
 prompt_text = "查看破窗"
 inspected_flag = &"interior_01.inspected.investigation_point_02"
 
@@ -221,7 +540,10 @@ shape = SubResource("InvestigationShape")
 [node name="stones" type="Area2D" parent="Props"]
 position = Vector2(2802, 496)
 script = ExtResource("10")
-display_text = "窗边摆着数块石头。最小的一块石头下压着一张纸。"
+display_text = "窗边摆着数块石头。
+有的圆润，有的锋利。
+每块石头底下都刻着取得它的地点。
+最小的一块石头下还压着一张纸。"
 prompt_text = "调查旧柜"
 inspected_flag = &"interior_01.inspected.stones"
 
@@ -238,6 +560,8 @@ script = ExtResource("10")
 display_text = "一双适合远行的旧短靴。
 鞋底沾着不同颜色的泥土。
 红土、白沙，还有已经看不出颜色的干泥。"
+thought_text = "被放在这里应当是经常使用的，可她为什么后来会再也出不了房门了
+是生病了吗"
 prompt_text = "查看镜屏"
 inspected_flag = &"interior_01.inspected.shoes"
 
@@ -249,19 +573,17 @@ position = Vector2(0, -55)
 shape = SubResource("InvestigationShape")
 
 [node name="medicine" type="Area2D" parent="Props"]
-position = Vector2(4350, 560)
-script = ExtResource("10")
-display_text = "浮游花药渣
-被重新贴上了“安神花”的药签。"
+position = Vector2(4370, 560)
+script = ExtResource("21")
 prompt_text = "调查书案"
 inspected_flag = &"interior_01.inspected.medicine"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/medicine"]
-position = Vector2(112, -273)
+position = Vector2(-85, -362)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/medicine"]
-position = Vector2(128, -65)
-shape = SubResource("InvestigationShape")
+position = Vector2(0, -65)
+shape = SubResource("MedicineDeskShape")
 
 [node name="LetterPoint" type="Area2D" parent="Props"]
 position = Vector2(4937, 347)
@@ -275,28 +597,12 @@ position = Vector2(1, 3)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/LetterPoint"]
 shape = SubResource("LetterPointShape")
 
-[node name="MedicineBowl" type="Area2D" parent="Props"]
-position = Vector2(542, 562)
-script = ExtResource("10")
-display_text = "药汁早已干涸，只剩一层暗褐色的药渣。
-药渣间混着细长的花茎与卷曲的叶片，与窗外的浮游花一模一样。
-碗底残留的气味，初闻甘甜，余味却苦。"
-prompt_text = "查看药碗"
-inspected_flag = &"interior_01.inspected.medicine_bowl"
-
-[node name="EyeAnchor" type="Marker2D" parent="Props/MedicineBowl"]
-position = Vector2(-12, -212)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/MedicineBowl"]
-position = Vector2(0, -55)
-shape = SubResource("InvestigationShape")
-
 [node name="Books" type="Area2D" parent="Props"]
 position = Vector2(2323, 304)
 script = ExtResource("13")
 display_text = "书架上堆满卷轴与书册，要拿一本看看吗？"
 options = PackedStringArray("拿一个卷轴", "拿一本书册")
-option_texts = PackedStringArray("摊开卷轴，册名是《云州酒最烈的客栈前50》。", "翻开书册，书名是《野外鞋底掉了应急手册》。")
+option_texts = PackedStringArray("摊开卷轴，册名是《云州最受欢迎饭店排行榜》", "翻开书册，书名是《野外求生应急指南》")
 prompt_text = "查看书架"
 
 [node name="EyeAnchor" type="Marker2D" parent="Props/Books"]
@@ -333,12 +639,19 @@ shape = SubResource("MirrorPointShape")
 
 [node name="IncenseBurner" type="Node2D" parent="Props"]
 z_index = -1
-position = Vector2(4888, 436)
-scale = Vector2(0.6, 0.6)
+position = Vector2(4877.2, 433.3)
+scale = Vector2(0.51, 0.51)
 script = ExtResource("incense_art")
+unlit_texture = ExtResource("room_censer")
+lit_texture = ExtResource("room_censer")
+smoke_offset = Vector2(-6, -360.5)
+ember_offset = Vector2(107, 98)
+grade_enabled = false
+tip_offset = Vector2(107, 3.5)
+tip_dot_radius = 5.0
 
 [node name="IncenseBurnerPoint" type="Area2D" parent="Props"]
-position = Vector2(4932, 494)
+position = Vector2(4932, 514)
 script = ExtResource("21")
 prompt_text = "调查香炉"
 inspected_flag = &"interior_01.inspected.incense_burner"
@@ -346,7 +659,7 @@ inspected_flag = &"interior_01.inspected.incense_burner"
 [node name="EyeAnchor" type="Marker2D" parent="Props/IncenseBurnerPoint"]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Props/IncenseBurnerPoint"]
-position = Vector2(0, -64)
+position = Vector2(0, -84)
 shape = SubResource("IncenseBurnerShape")
 
 [node name="MirrorGlint" type="Node2D" parent="Props"]
@@ -357,12 +670,26 @@ seen_flag = &"interior_01.mirror_glint_seen"
 
 [node name="ShelfPuzzle" type="Node2D" parent="."]
 
+[node name="MirrorArt" type="Sprite2D" parent="ShelfPuzzle"]
+z_index = -1
+position = Vector2(4695.6, 166.8)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("room_curio_mirror")
+centered = false
+
+[node name="TableScreenArt" type="Sprite2D" parent="ShelfPuzzle"]
+z_index = -1
+position = Vector2(4828.8, 107.4)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("room_curio_table_screen")
+centered = false
+
 [node name="ShelfArt" type="Sprite2D" parent="ShelfPuzzle"]
 z_index = -1
+position = Vector2(4695.6, 133.2)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("24")
+texture = ExtResource("room_curio_shelf")
 centered = false
-script = ExtResource("9")
 
 [node name="ShelfTrigger" type="Area2D" parent="ShelfPuzzle"]
 position = Vector2(4876, 420)
@@ -386,11 +713,10 @@ shape = SubResource("Item1Shape")
 [node name="Pivot" type="Node2D" parent="ShelfPuzzle/Item1"]
 
 [node name="Art" type="Sprite2D" parent="ShelfPuzzle/Item1/Pivot"]
-position = Vector2(-5000, -289)
+position = Vector2(-60.8, -52.6)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("25")
+texture = ExtResource("room_curio_item_1")
 centered = false
-script = ExtResource("9")
 
 [node name="Item2" type="Area2D" parent="ShelfPuzzle"]
 position = Vector2(4993, 380)
@@ -403,11 +729,10 @@ shape = SubResource("Item2Shape")
 [node name="Pivot" type="Node2D" parent="ShelfPuzzle/Item2"]
 
 [node name="Art" type="Sprite2D" parent="ShelfPuzzle/Item2/Pivot"]
-position = Vector2(-4993, -380)
+position = Vector2(-64.6, -33.2)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("26")
+texture = ExtResource("room_curio_item_2")
 centered = false
-script = ExtResource("9")
 
 [node name="Item3" type="Area2D" parent="ShelfPuzzle"]
 position = Vector2(4908, 390)
@@ -420,11 +745,10 @@ shape = SubResource("Item3Shape")
 [node name="Pivot" type="Node2D" parent="ShelfPuzzle/Item3"]
 
 [node name="Art" type="Sprite2D" parent="ShelfPuzzle/Item3/Pivot"]
-position = Vector2(-4908, -390)
+position = Vector2(-46.2, -62.4)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("27")
+texture = ExtResource("room_curio_item_3")
 centered = false
-script = ExtResource("9")
 
 [node name="Item4" type="Area2D" parent="ShelfPuzzle"]
 position = Vector2(4994, 190)
@@ -437,11 +761,10 @@ shape = SubResource("Item4Shape")
 [node name="Pivot" type="Node2D" parent="ShelfPuzzle/Item4"]
 
 [node name="Art" type="Sprite2D" parent="ShelfPuzzle/Item4/Pivot"]
-position = Vector2(-4994, -190)
+position = Vector2(-66.8, -52)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("28")
+texture = ExtResource("room_curio_item_4")
 centered = false
-script = ExtResource("9")
 
 [node name="Item5" type="Area2D" parent="ShelfPuzzle"]
 position = Vector2(4857, 314)
@@ -454,11 +777,10 @@ shape = SubResource("Item5Shape")
 [node name="Pivot" type="Node2D" parent="ShelfPuzzle/Item5"]
 
 [node name="Art" type="Sprite2D" parent="ShelfPuzzle/Item5/Pivot"]
-position = Vector2(-4857, -314)
+position = Vector2(-42.6, -78.2)
 scale = Vector2(0.6, 0.6)
-texture = ExtResource("29")
+texture = ExtResource("room_curio_item_5")
 centered = false
-script = ExtResource("9")
 
 [node name="SelectSound" type="AudioStreamPlayer" parent="ShelfPuzzle"]
 
@@ -528,99 +850,22 @@ script = ExtResource("keepsake_glow")
 [node name="FollowCamera2D" type="Camera2D" parent="."]
 script = ExtResource("3")
 target_path = NodePath("../Player")
-bounds_source_path = NodePath("../Background/Middle")
+bounds_source_path = NodePath("../Background/WallGround")
 
 [node name="FrameBars" parent="." instance=ExtResource("5")]
 
 [node name="DialogueBox" parent="." instance=ExtResource("4")]
 player_path = NodePath("../Player")
 
-[node name="StoneOverlay" type="CanvasLayer" parent="."]
-layer = 56
+[node name="StonesInspectView" parent="." instance=ExtResource("stones_view")]
 
-[node name="Root" type="Control" parent="StoneOverlay"]
-visible = false
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Dimmer" type="ColorRect" parent="StoneOverlay/Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0, 0, 0, 0.5)
-
-[node name="Overview" type="TextureRect" parent="StoneOverlay/Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("6_stone1")
-expand_mode = 1
-stretch_mode = 3
-
-[node name="Detail" type="TextureRect" parent="StoneOverlay/Root"]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("6_stone2")
-expand_mode = 1
-stretch_mode = 3
-
-[node name="MedicineOverlay" type="CanvasLayer" parent="."]
-layer = 56
-
-[node name="Root" type="Control" parent="MedicineOverlay"]
-visible = false
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Dimmer" type="ColorRect" parent="MedicineOverlay/Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0, 0, 0, 0.5)
-
-[node name="MedicineImage" type="TextureRect" parent="MedicineOverlay/Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 90.0
-offset_bottom = -90.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("6_medicine")
-expand_mode = 1
-stretch_mode = 5
+[node name="DeskInspectView" parent="." instance=ExtResource("desk_view")]
 
 [node name="BowlInspectView" parent="." instance=ExtResource("bowl_view")]
+
+[node name="PacketsInspectView" parent="." instance=ExtResource("packets_view")]
+
+[node name="SealedPacketView" parent="." instance=ExtResource("sealed_view")]
 
 [node name="PortraitInspectView" parent="." instance=ExtResource("portrait_view")]
 

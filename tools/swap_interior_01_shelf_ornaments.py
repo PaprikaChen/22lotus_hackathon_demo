@@ -89,8 +89,12 @@ def paste_behind(canvas: Image.Image, patch: np.ndarray, left: int, bottom: int)
     return Image.alpha_composite(layer, canvas)
 
 
-def main() -> None:
-    rgba = np.array(Image.open(SRC).convert("RGBA"))
+def take_apart(rgba: np.ndarray):
+    """Split the shelf into (bare shelf, mirror patch, screen patch).
+
+    Also used by split_interior_01_room_psd.py, which keeps the three as
+    separate sprites. Patches carry FOOT_EXTEND extra rows at the bottom.
+    """
     alpha = rgba[:, :, 3]
 
     mirror_mask = component_mask(alpha, MIRROR_BOX, drop_mirror_noise)
@@ -111,6 +115,12 @@ def main() -> None:
     for i, x in enumerate(foot_cols):
         src_x = CLEAN_BOARD_X + (i % 60)
         erased[r0:r1, x] = rgba[r0:r1, src_x]
+    return erased, mirror, screen
+
+
+def main() -> None:
+    rgba = np.array(Image.open(SRC).convert("RGBA"))
+    erased, mirror, screen = take_apart(rgba)
 
     out = Image.fromarray(erased, "RGBA")
     mirror_w = mirror.shape[1]

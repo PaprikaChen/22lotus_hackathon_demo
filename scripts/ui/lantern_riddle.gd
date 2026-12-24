@@ -18,7 +18,7 @@ const CORNER := Vector2(260, 148)
 const BOWL := Rect2(7439, 793, 146, 148)
 # 照画面由前往后命中。鼠标单独指向每只瓶子，键盘和剧情仍是三组。
 const VESSEL_BY_OUTLINE := [Vessel.POT, Vessel.BURNER, Vessel.VASES, Vessel.VASES]
-const VESSEL_HINT := "点击器物送火　　　←  →  选择　　E  送火　　Esc  离开"
+const VESSEL_HINT := "点击香炉送火　　　←  →  选择　　E  送火　　Esc  离开"
 
 @export_group("香炉素材 · 留空时暂借第一庭院")
 @export var unlit_texture: Texture2D

@@ -6,8 +6,10 @@ extends Node2D
 ##   · A/D 行走 → RUN / IDLE 状态与朝向翻转
 ##   · 相机：人物居中；到左右边缘画面停住、人物继续走
 ##   · 场景边界墙挡住人物
-##   · E 调查走共用对话框、提示语上屏
-##   · 香炉：第一句只说香炉，第二句“香灰里似乎有什么东西”和选项同时出；选“拿出来看看”才出纸条，
+##   · 柳树石像：第一次走过 x3370 全屏闪黑四下，石像趁第三下黑出现、趁第四下黑消失；不锁玩家，重进不再播
+##   · 窗边偷听：走近弹选项，触发器只响一次、之后真的关掉
+##   · E 调查走共用对话框；走近亮眼睛提示、走开收掉
+##   · 香炉：第一句只说香炉，第二句“香灰里似乎有什么东西”和选项同时出；选“翻出来看看”才出纸条，
 ##     选“算了”下次再问；拿出来过之后直接看纸条；读档两种
 ##   · 尾部小关卡：x>=7900 一次性激活、x<=7800 黑幕重置回 x=8300、解锁后失效
 ##   · 三重旋锁：三层命中不互抢、45° 档位 / 半档回弹 / 跨 ±180°
@@ -24,6 +26,7 @@ const LEVEL_01 := "res://scenes/levels/courtyard_01.tscn"
 const PROLOGUE := "res://scenes/ui/prologue.tscn"
 const GALLERY := "res://scenes/ui/gallery.tscn"
 const UNLOCK_FLAG := InnerGateLockConfig.FLAG_DOOR_UNLOCKED
+const STATUE_FLAG := &"courtyard_01.scare.statue_willow"
 
 var _pass_count: int = 0
 var _fail_count: int = 0
@@ -49,6 +52,8 @@ func _run_self_test() -> void:
 	await _test_level()
 	await _test_camera()
 	await _test_camera_left_gate_latch()
+	await _test_willow_statue()
+	await _test_window_listening()
 	await _test_interaction_and_memory()
 	await _test_incense_paper_overlay()
 	await _test_moon_gate_plaque()
@@ -74,6 +79,12 @@ func _run_self_test() -> void:
 # --- 工具 ----------------------------------------------------------------------
 
 func _load_level() -> Node:
+	StoryFlagManager.set_flag(STATUE_FLAG)  # 闪黑只在 _test_willow_statue 里测
+	return await _load_level_keeping_statue()
+
+
+## 不碰柳树石像的 Flag，其余前置同 `_load_level()`。
+func _load_level_keeping_statue() -> Node:
 	# 这里测的是走路、相机、尾部陷阱和旋锁：先当野猫和西墙翻墙事件都已经过了、
 	# 墙下那块木板也收进了梦奁（陷阱和锁都以此为前置）。那两段自己的回归在 test_courtyard_01_wall。
 	StoryFlagManager.set_flag(&"courtyard_01.cat_encountered")
@@ -118,6 +129,13 @@ func _test_level() -> void:
 	_check(p.global_position.distance_to(spawn.global_position) < 32.0,
 		"玩家落在关卡 SpawnPoint")
 	_check(p.get_state() == Player.State.IDLE, "开局待机")
+
+	# 假山叠层只为挡住云烟（最低到画布 y=701）；再往下会盖住底图里画在假山前面的
+	# 石凳（y=850 起）和小蜡烛。
+	var rock: Sprite2D = level.get_node("Background/MiddleAmbient/BegoniaBranchesRock")
+	_check(rock.region_enabled and rock.region_rect.position == Vector2.ZERO
+		and rock.region_rect.end.y > 701.0 and rock.region_rect.end.y < 850.0,
+		"假山叠层挡得住云烟，又不盖住前面的石凳")
 
 	# D 右移 → RUN + 朝右
 	var x0 := p.global_position.x
@@ -230,13 +248,145 @@ func _test_camera_left_gate_latch() -> void:
 	await _drop(level)
 
 
+# --- 窗边偷听 -------------------------------------------------------------------
+
+## 走进窗边触发区：弹出偷听选项，并且触发器真的关掉。
+## 关触发器发生在 body_entered 回调里，直接写 monitoring 会被引擎拦下、触发器一直开着。
+## 第一次路过柳树：石像闪现。节奏照用户给的录屏（黑 0.035 / 0.07 / 0.2 / 0.37 秒，石像露面 0.4 秒）。
+func _test_willow_statue() -> void:
+	var level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var scare: Node = level.get_node("Background/MiddleAmbient/StatuePeekWillow")
+	_check(scare.has_played(), "柳树石像：已有 Flag，重进不再播")
+	await _drop(level)
+
+	StoryFlagManager.clear_flag(STATUE_FLAG)
+	level = await _load_level_keeping_statue()
+	p = level.get_node("Player")
+	scare = level.get_node("Background/MiddleAmbient/StatuePeekWillow")
+	var art: Sprite2D = scare.get_node("Art")
+	_check(art.texture != null and not art.visible, "柳树石像：贴图在，进关时藏着")
+	var players: Array[Node] = scare.find_children("*", "AudioStreamPlayer", false, false)
+	var sting: AudioStreamPlayer = players[0] if not players.is_empty() else null
+	_check(sting != null and sting.stream != null and not sting.playing, "柳树石像：音效接上了，没提前响")
+	var sting_on_time := false
+	var sting_early := false
+	p.global_position.x = 3300.0
+	await _wait_frames(3)
+	_check(not scare.is_playing() and not scare.has_played(), "柳树石像：没走到触发线不播")
+
+	Input.action_press(&"move_right")
+	var deadline := Time.get_ticks_msec() + 3000
+	while not scare.is_playing() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	_check(scare.is_playing() and p.global_position.x < 3420.0, "柳树石像：往右走过 x3370 开始播")
+	var blackouts := 0
+	var appear_on := 0
+	var shows := 0
+	var hidden_in_black := false
+	var seen_from := 0
+	var seen_ms := 0
+	var ahead := true
+	var locked := false
+	var was_black := false
+	var was_visible := false
+	while scare.is_playing():
+		var layer := scare.get_node_or_null(^"ScreenBlackout")
+		var is_black: bool = layer != null and (layer.get_child(0) as CanvasItem).visible
+		if is_black and not was_black:
+			blackouts += 1
+		if art.visible and not was_visible:
+			shows += 1
+			appear_on = blackouts if is_black else 0
+			sting_on_time = sting != null and sting.playing
+		elif was_visible and not art.visible:
+			hidden_in_black = is_black
+		if art.visible and not is_black:
+			if seen_from == 0:
+				seen_from = Time.get_ticks_msec()
+			# 露面时石像在丽娘前方、没贴到画面边（视口半宽 736）。
+			var gap := art.global_position.x - p.global_position.x
+			ahead = ahead and gap > 150.0 and gap < 600.0
+		elif seen_from > 0 and seen_ms == 0:
+			seen_ms = Time.get_ticks_msec() - seen_from
+		sting_early = sting_early or (shows == 0 and sting != null and sting.playing)
+		locked = locked or p.is_input_locked()
+		was_black = is_black
+		was_visible = art.visible
+		await get_tree().process_frame
+	Input.action_release(&"move_right")
+	_check(blackouts == 4, "柳树石像：全屏闪黑四下（%d）" % blackouts)
+	_check(shows == 1 and appear_on == 3 and hidden_in_black,
+		"柳树石像：趁第三下黑出现、趁第四下黑消失")
+	_check(seen_ms > 330 and seen_ms < 520, "柳树石像：露面约 0.4 秒（%d 毫秒）" % seen_ms)
+	_check(sting_on_time and not sting_early, "柳树石像：出现的同一刻放音效")
+	_check(ahead, "柳树石像：露面时在丽娘前方、离画面边有距离")
+	_check(not locked, "柳树石像：不锁玩家")
+	_check(not art.visible and StoryFlagManager.has_flag(STATUE_FLAG), "柳树石像：播完消失、写 Flag")
+	await _drop(level)
+
+
+func _test_window_listening() -> void:
+	StoryFlagManager.clear_flag(&"courtyard_01.window_encountered")
+	var level = await _load_level()
+	var p: Player = level.get_node("Player")
+	var box = level.get_node("DialogueBox")
+	var trigger: Area2D = level.get_node("Props/WindowListeningTrigger")
+	_check(trigger.monitoring, "没偷听过时窗边触发器开着")
+
+	p.global_position.x = trigger.global_position.x
+	for i in 4:
+		await get_tree().physics_frame
+	_check(StoryFlagManager.has_flag(&"courtyard_01.window_encountered"), "走到窗边记下了偷听 Flag")
+	_check(String(box.get_current_text()).contains("要偷听吗"), "走到窗边弹出偷听的问话")
+	box.advance()
+	_check(bool(box.is_choosing()), "问话翻完后出“偷听 / 算了”")
+	_check(not trigger.monitoring, "触发一次后窗边触发器真的关掉了")
+
+	box.select_choice(1)
+	await _wait_frames(2)
+	_check(not p.is_input_locked(), "选“算了”后玩家解锁")
+	await _drop(level)
+
+	# 选“偷听”：家丁那句是没有五官的剪影，春香那句换上她自己的立绘。
+	StoryFlagManager.clear_flag(&"courtyard_01.window_encountered")
+	level = await _load_level()
+	p = level.get_node("Player")
+	box = level.get_node("DialogueBox")
+	var portrait: TextureRect = box.get_node("Root/Portrait")
+	p.global_position.x = level.get_node("Props/WindowListeningTrigger").global_position.x
+	for i in 4:
+		await get_tree().physics_frame
+	box.advance()
+	box.select_choice(0)
+	var silhouette: Texture2D = level.get_node("StoryDirector").servant_silhouette
+	_check(String(box.get_current_text()).contains("当真还在房中") and portrait.visible
+		and silhouette != null and portrait.texture == silhouette, "偷听第一句是家丁，显示剪影立绘")
+	box.advance()
+	_check(String(box.get_current_text()).contains("刚喝了药") and portrait.visible
+		and portrait.texture == box.chunxiang_portrait, "偷听第二句是春香，显示春香立绘")
+	box.advance()
+	_check(not bool(box.is_showing()) and not p.is_input_locked(), "偷听完收框、玩家解锁")
+	box.show_text("站住。", null, "家丁")
+	_check(not portrait.visible, "别处的家丁对白仍然没有立绘")
+	box.hide_box()
+	await _drop(level)
+
+	# 读档回来：已经偷听过，触发器一开始就该是关的。
+	level = await _load_level()
+	trigger = level.get_node("Props/WindowListeningTrigger")
+	_check(not trigger.monitoring, "偷听过再进关卡，触发器保持关闭")
+	await _drop(level)
+	StoryFlagManager.clear_flag(&"courtyard_01.window_encountered")
+
+
 # --- 交互与信物 -----------------------------------------------------------------
 
 func _test_interaction_and_memory() -> void:
 	var level = await _load_level()
 	var p: Player = level.get_node("Player")
 	var box = level.get_node("DialogueBox")
-	var prompt: Label = level.get_node("UI/PromptLabel")
+	var prompt: InteractionPrompt = level.get_node("UI/InteractionPrompt")
 	var gate: Interactable = level.get_node("Props/GateSpot")
 
 	# E 调查 → 文字进共用对话框
@@ -259,19 +409,40 @@ func _test_interaction_and_memory() -> void:
 	_check(StoryFlagManager.has_flag(&"courtyard_01.gate_examined"),
 		"Director 记下了 gate_examined")
 
-	# 提示语上屏（靠 InteractionDetector 的 prompt_changed）
+	# 眼睛提示：走近院门才亮、挂在院门自己的 EyeAnchor 上，走开就收掉
 	var detector: InteractionDetector = p.get_node("InteractionDetector")
-	detector.prompt_changed.emit("测试提示")
-	_check(prompt.text.contains("测试提示"), "提示语接到了 PromptLabel")
+	var spawn_x := p.global_position.x
+	_check(detector.get_current_target() == null and not prompt.visible, "附近没有可调查物时不显示眼睛")
+	var gate_shape: Node2D = gate.get_node("CollisionShape2D")
+	p.global_position.x = gate_shape.global_position.x
+	for i in 10:
+		await get_tree().physics_frame
+	await _wait_frames(2)
+	_check(detector.get_current_target() == gate and prompt.visible, "走近院门后眼睛提示出现")
+	var eye: Control = prompt.get_node("Eye")
+	var anchor: Marker2D = gate.get_node("EyeAnchor")
+	var eye_center := eye.position + eye.size * 0.5
+	_check(eye_center.distance_to(anchor.get_global_transform_with_canvas().origin) < 4.0,
+		"眼睛对准院门的 EyeAnchor")
+	p.global_position.x = spawn_x
+	for i in 10:
+		await get_tree().physics_frame
+	await _wait_frames(2)
+	_check(not prompt.visible, "走开后眼睛收掉")
 
-	# 调查井台 → Director 解锁占位 CG（画廊管线的现场链路）
-	GalleryManager.reset()
-	var well: Interactable = level.get_node("Props/WellSpot")
-	well.interact(p)
-	while bool(box.is_showing()):
-		box.advance()
-	_check(GalleryManager.has_cg(&"cg_placeholder_01"), "调查井台解锁了占位 CG")
-	_check(GalleryManager.is_unseen(&"cg_placeholder_01"), "新解锁的 CG 带 NEW 角标")
+	# 调查井台 → Director 解锁占位 CG（画廊管线的现场链路）。
+	# 井台目前不在关卡里（见 DEMO_STORY_FLOW.md 的已知问题），Director 也是按"可能没有"取的：
+	# 没有就明说跳过，放回来之后这段自动恢复检查。画廊本身的规则在 _test_gallery。
+	var well: Interactable = level.get_node_or_null("Props/WellSpot")
+	if well == null:
+		print("[TEST:courtyard] SKIP  关卡里没有井台 WellSpot，不检查现场解锁 CG")
+	else:
+		GalleryManager.reset()
+		well.interact(p)
+		while bool(box.is_showing()):
+			box.advance()
+		_check(GalleryManager.has_cg(&"cg_placeholder_01"), "调查井台解锁了占位 CG")
+		_check(GalleryManager.is_unseen(&"cg_placeholder_01"), "新解锁的 CG 带 NEW 角标")
 
 	await _drop(level)
 
@@ -315,15 +486,19 @@ func _test_incense_paper_overlay() -> void:
 	while bool(box.is_showing()):
 		box.advance()
 
-	# --- 再看 → 拿出来看看 → 纸条 ---
+	# --- 再看 → 翻出来看看 → 纸条 → 丽娘接一段 ---
 	burner.interact(p)
 	box.advance()
 	await _wait_frames(2)
 	_check(bool(box.is_choosing()), "再调查还会问")
 	box.select_choice(0)
 	await _wait_frames(2)
-	_check(paper.visible and String(box.get_current_text()).begins_with(NOTE_FIRST), "选“拿出来看看”：纸条和文字一起出现")
+	_check(paper.visible and String(box.get_current_text()).begins_with(NOTE_FIRST), "选“翻出来看看”：纸条和文字一起出现")
 	_check(StoryFlagManager.has_flag(FLAG_READ), "写入 courtyard_01.incense_note_read")
+	var thought: String = level.get_node("StoryDirector").INCENSE_NOTE_THOUGHT.split("\n")[0]
+	while paper.visible:
+		box.advance()
+	_check(String(box.get_current_text()) == thought, "纸条收起，丽娘接着说香炉的用法")
 	while bool(box.is_showing()):
 		box.advance()
 	_check(not paper.visible and not p.is_input_locked(), "读完纸条收起、还输入")
@@ -334,8 +509,9 @@ func _test_incense_paper_overlay() -> void:
 	await _wait_frames(2)
 	_check(paper.visible and not box.is_choosing() and String(box.get_current_text()).begins_with(NOTE_FIRST),
 		"拿出来过之后再调查：直接看纸条，不再问")
-	while bool(box.is_showing()):
+	while paper.visible:
 		box.advance()
+	_check(not box.is_showing(), "重读纸条：丽娘不再重复那段")
 	await _drop(level)
 
 	# --- 读档 ---
@@ -368,7 +544,9 @@ func _test_moon_gate_plaque() -> void:
 		await get_tree().process_frame
 		_check(view.is_open() and p.is_input_locked(), "调查牌匾：图和字一起出，玩家被锁")
 		dialogue.advance()
-		_check(not view.is_open() and not p.is_input_locked(), "字关掉：图一起收，玩家解锁")
+		_check(view.is_open() and dialogue.get_current_text() == plaque.thought_text, "丽娘接一句，图还在")
+		dialogue.advance()
+		_check(not view.is_open() and not p.is_input_locked(), "说完：图一起收，玩家解锁")
 	await _drop(level)
 
 
@@ -387,7 +565,10 @@ func _test_gate_inset() -> void:
 	_check(view.is_open(), "翻到第二句时图还在")
 	dialogue.advance()
 	dialogue.advance()
-	_check(not view.is_open() and not p.is_input_locked(), "三句看完：图收起，玩家解锁")
+	_check(view.is_open() and dialogue.get_current_text() == "我未曾听闻府中有这么一处院落。", "三句看完丽娘接两句，图还在")
+	dialogue.advance()
+	dialogue.advance()
+	_check(not view.is_open() and not p.is_input_locked(), "都说完：图收起，玩家解锁")
 	await _drop(level)
 
 

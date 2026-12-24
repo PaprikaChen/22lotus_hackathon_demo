@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="MemoryEntry" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="MemoryEntry" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/memory/memory_entry.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/memory/memory_stage.gd" id="2"]
 [ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_02.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/hallway_chase/last_fragment_inset.png" id="4"]
 
 [sub_resource type="Resource" id="Stage0"]
 script = ExtResource("2")
@@ -20,14 +21,15 @@ description = "又找到一块同样的箱板。木头里有一股药味。
 [sub_resource type="Resource" id="Stage2"]
 script = ExtResource("2")
 stage_title = ""
-description = "最后一块。断口齐整，是被人劈开的，不是朽坏的。
-三块都齐了，够拼回一只箱子。"
+description = "最后一块。断口齐整，像是被人刻意劈开的
+三块都齐了，够拼回一只箱子了。"
 
 [sub_resource type="Resource" id="Stage3"]
 script = ExtResource("2")
 stage_title = ""
 description = "梦里那块匾额底下捡到的，发着淡淡的金光。
-醒来的时候，它还在。"
+醒来的时候，它已经躺在身侧了。"
+icon = ExtResource("4")
 
 [sub_resource type="Resource" id="Stage4"]
 script = ExtResource("2")
@@ -35,7 +37,8 @@ stage_title = ""
 description = "这一角，是从箱盖上崩下来的。
 里侧贴着半张江州渡口的货签，
 上面又压了一道封条：“杜府库房”。
-原来是娘出远门时用的箱子。进了杜府，就被锁起来了。"
+原来是阿娘出远门时用的箱子，但进了杜府后就被锁起来了。"
+icon = ExtResource("4")
 
 [resource]
 script = ExtResource("1")

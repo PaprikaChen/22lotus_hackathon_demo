@@ -1,4 +1,4 @@
-[gd_scene load_steps=71 format=3 uid="uid://cqd0o6acg8kw0"]
+[gd_scene load_steps=75 format=3 uid="uid://cqd0o6acg8kw0"]
 
 [ext_resource type="Script" uid="uid://dqi35wwc25m43" path="res://scenes/levels/courtyard_level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -28,7 +28,7 @@
 [ext_resource type="Script" uid="uid://1fw507wwlo42" path="res://scripts/components/choice_text_interactable.gd" id="choice_text"]
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="30"]
 [ext_resource type="AudioStream" uid="uid://dckkp5pwx3utc" path="res://assets/audio/sfx/1拔草.mp3" id="31"]
-[ext_resource type="AudioStream" uid="uid://bso8xkrl5kvib" path="res://assets/audio/sfx/16木马摇一摇.mp3" id="32"]
+[ext_resource type="AudioStream" uid="uid://k6tgo3jm1eyp" path="res://assets/audio/sfx/16木马摇一摇_cut.ogg" id="32"]
 [ext_resource type="Texture2D" uid="uid://dye0h73jnjmmk" path="res://assets/art/sprites/ambient/courtyard_01/begonia_branches_rock.png" id="amb_begonia_branches_rock"]
 [ext_resource type="Texture2D" uid="uid://c63ifko5fuiu7" path="res://assets/art/sprites/ambient/courtyard_01/censer_smoke.png" id="amb_censer_smoke"]
 [ext_resource type="Texture2D" uid="uid://x63n2esgb7a6" path="res://assets/art/sprites/ambient/courtyard_01/far_cloud_left.png" id="amb_far_cloud_left"]
@@ -52,9 +52,13 @@
 [ext_resource type="Texture2D" uid="uid://hfcbxehg3hw8" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_05.png" id="front_05"]
 [ext_resource type="Texture2D" uid="uid://ch34my2yolcws" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_06.png" id="front_06"]
 [ext_resource type="Texture2D" uid="uid://5lc1argl6j5r" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_07.png" id="front_07"]
+[ext_resource type="Texture2D" uid="uid://kcjyhee30746" path="res://assets/art/sprites/jiading/jiading_silhouette_portrait.png" id="jiading_silhouette"]
 [ext_resource type="Texture2D" uid="uid://c3wto6502tgpk" path="res://assets/art/backgrounds/front/courtyard_01_front_parts/front_08.png" id="front_08"]
 [ext_resource type="Texture2D" uid="uid://bx8g1cgh636fd" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/inset_02.png" id="inset_02"]
 [ext_resource type="Script" uid="uid://bydesrlbwdvi" path="res://scripts/components/strip_animation.gd" id="strip_anim"]
+[ext_resource type="Script" path="res://scripts/components/peek_scare.gd" id="peek_scare"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/courtyard_01/jumpscare_statue/statue_willow.png" id="statue_willow"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/scare/statue_flash_scrape.wav" id="statue_sting"]
 [ext_resource type="Script" uid="uid://cynky25i23yb" path="res://scripts/components/interactable.gd" id="wall_interactable"]
 [ext_resource type="Texture2D" uid="uid://bvvvpf3wbhiku" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_01.png" id="wall_wood_01"]
 [ext_resource type="Texture2D" uid="uid://b5twydvu04n77" path="res://assets/art/sprites/interactables/courtyard_03/wall_box/wall_wood_02.png" id="wall_wood_02"]
@@ -167,6 +171,24 @@ scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_plants_over_willow")
 centered = false
 
+[node name="StatuePeekWillow" type="Node2D" parent="Background/MiddleAmbient"]
+scale = Vector2(0.6, 0.6)
+script = ExtResource("peek_scare")
+player_path = NodePath("../../../Player")
+trigger_x = 3370.0
+positions = PackedVector2Array(6526, 700)
+seen_flag = &"courtyard_01.scare.statue_willow"
+sting = ExtResource("statue_sting")
+blackout_seconds = PackedFloat32Array(0.035, 0.07, 0.2, 0.37)
+blackout_gaps = PackedFloat32Array(0.1, 0.17, 0.4)
+appear_on_blackout = 3
+
+[node name="Art" type="Sprite2D" parent="Background/MiddleAmbient/StatuePeekWillow"]
+visible = false
+position = Vector2(6526, 700)
+texture = ExtResource("statue_willow")
+centered = false
+
 [node name="SmokeBehindRock" type="Sprite2D" parent="Background/MiddleAmbient"]
 position = Vector2(4441.8, 0)
 scale = Vector2(0.6, 0.6)
@@ -192,6 +214,8 @@ position = Vector2(4582.8, 0)
 scale = Vector2(0.6, 0.6)
 texture = ExtResource("amb_begonia_branches_rock")
 centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 2584, 800)
 
 [node name="TreeRibbons" type="Sprite2D" parent="Background/MiddleAmbient"]
 position = Vector2(5443.2, 44.4)
@@ -378,9 +402,8 @@ script = ExtResource("4")
 display_text = "布条曾经应该是红色，如今已经褪成浅灰。
 上面写着很小的字。
 其中大部分已经无法辨认。
-只有一条有几个字还算清晰：
-【……岁岁平安】
-有人曾在这里祈福。"
+只有一条有几个字还算清晰"
+thought_text = "……岁岁平安，这里的主人曾在这里为谁祈福。"
 prompt_text = "查看布条"
 inspected_flag = &"courtyard_01.inspected.prayer_cloth"
 
@@ -394,10 +417,10 @@ shape = SubResource("InteractShape")
 [node name="TreeMarks" type="Area2D" parent="Props"]
 position = Vector2(4950, 560)
 script = ExtResource("4")
-display_text = "树皮上刻着数道横线。
-每条横线旁边都有年份和身高标记。最矮的一条靠近树根。
-旁边写着：【两岁】
-更高处还有：【三岁】【四岁】
+display_text = "树皮上刻着数道横纹。
+每条横纹旁边都刻有年份和身高信息。
+最矮的一条靠近树根，旁边刻着：【贰岁】
+更高处还有：【叁岁】【肆岁】
 最后一条停在四岁。
 之后再没有新的刻痕。"
 prompt_text = "查看树皮刻痕"
@@ -415,7 +438,7 @@ position = Vector2(4464, 560)
 script = ExtResource("choice_text")
 display_text = "一只精美的香炉，不知有什么作用。
 香灰里似乎有什么东西。"
-options = PackedStringArray("拿出来看看", "算了")
+options = PackedStringArray("翻出来看看", "算了")
 option_texts = PackedStringArray("【南中有赤木，焚之烟如缕，终日不散。旅人枕畔焚之，梦中尽见旧时山川故人，俗谓“引魂入梦”。】
 【江州偶得。】
 落款只剩两个尚能辨认的字：云游。", "")
@@ -487,8 +510,10 @@ stream = ExtResource("31")
 position = Vector2(880, 560)
 script = ExtResource("4")
 display_text = "门锁已经锈死。
-这里不像是最近才被封起来。
-很多年没有人从这扇门经过了。"
+这里不像是最近才被封起来的。
+倒像是很多年没有人把这扇门打开过了。"
+thought_text = "我未曾听闻府中有这么一处院落。
+这里曾经住着谁呢"
 prompt_text = "调查院门"
 inspected_flag = &"courtyard_01.inspected.gate_spot"
 
@@ -514,6 +539,7 @@ crossfade_seconds = 0.6
 position = Vector2(8300, 560)
 script = ExtResource("4")
 display_text = "牌匾上写着翻转了的……梦乡二字？"
+thought_text = "这牌匾好生奇怪…是有什么用意吗。"
 prompt_text = "查看牌匾"
 inspected_flag = &"courtyard_01.inspected.moon_gate_plaque"
 
@@ -553,8 +579,8 @@ script = ExtResource("19")
 player_path = NodePath("../../Player")
 wall_path = NodePath("../../Terrain/TrapWall")
 fade_path = NodePath("../../ScreenFade")
-reset_text = "她明明一直往西走。
-再抬头，还是这道门前。"
+reset_text = "明明一直往西走。
+可无论如何，还是会回到这道门前，仿佛鬼打墙一般。"
 
 [node name="CatTrigger" type="Area2D" parent="Props"]
 position = Vector2(2150, 560)
@@ -742,6 +768,7 @@ player_path = NodePath("../../Player")
 [node name="StoryDirector" type="Node" parent="."]
 script = ExtResource("11")
 dialogue_box_path = NodePath("../DialogueBox")
+servant_silhouette = ExtResource("jiading_silhouette")
 
 [node name="Bgm" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bgm_stream")

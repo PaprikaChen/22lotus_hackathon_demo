@@ -34,6 +34,8 @@ const BOAT_DECK_ANCHOR: Vector2 = Vector2(209.0, 584.0)
 ## ground_y = PSD 里妈妈脚的高度换算到世界坐标。第二幕是上下坡：`ground_line` 是
 ## 画布坐标（1920×972）里的折线，量自 PSD 的「妈妈动线」，有它就不用 ground_y。
 ## 第十幕 has_exit=false，exit_x 不生效；dad_distance 也是逐幕配置。
+## `scenery_scale`（可选）：把本幕某张固定布景（清单里的图名）按倍数放大，左下角不动——
+## 台基和人脚的高度关系不变，只往上、往右长。
 const STAGES: Array[Dictionary] = [
 	{
 		# 出场位置 = PSD 里妈妈站的地方，不挡住左边那条小鱼。
@@ -84,6 +86,8 @@ const STAGES: Array[Dictionary] = [
 	},
 	{
 		"spawn_x": 400.0, "exit_x": 1100.0, "ground_y": 549.5, "player_scale": 1.0,
+		# 画里的亭檐比人还低，人穿过去会顶进梁里；放大到和第六幕同样的人亭比例，再略宽松一点。
+		"scenery_scale": {"pavilion": 1.3},
 		"caption": "丽娘还小，离不得娘。", "caption_position": Vector2(386.0, 650.0),
 		"caption_size": Vector2(700.0, 100.0), "caption_alignment": HORIZONTAL_ALIGNMENT_CENTER,
 		"left_bound": 82.0, "background": CURTAIN_PATH,

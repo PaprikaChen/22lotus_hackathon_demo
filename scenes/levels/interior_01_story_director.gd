@@ -1,8 +1,8 @@
 extends StoryDirector
 ## interior_01 的剧情编排入口。
 ##
-## 目前编排：药碗调查点 → 失焦 → 丽娘的一句判断 → 黑幕过渡 →
-## 定格 CG 回忆片段 → 黑底解说文字；铜镜画中画（看完才放开架子解谜）；
+## 目前编排：书案（画中画里点药碗 / 打开的药包 / 没打开的药包）；第一次看过药碗里面 → 失焦 → 丽娘的一句判断 → 黑幕过渡 →
+## 定格 CG 回忆片段 → 黑底解说文字 → 回到书案前；铜镜画中画（看完才放开架子解谜）；
 ## 架子解谜解开之后露出的那封信；屋里看完之后梦奁里那块木头「醒了」→ 娘的黑屏独白 → 坠墙真相 + 灵堂
 ## → 安静几秒 → 和离书下闪现的香炉（进皮影戏关的入口）。
 ## 表现件（FocusBlur / ScreenFade /
@@ -17,30 +17,63 @@ const SPEAKER_LINIANG := "丽娘"
 ## 与 courtyard_04_story_director.gd 的 FLAG_INTERIOR_ENTER_FADE 必须一致。
 const FLAG_ENTER_FADE_PENDING := &"interior_01.enter_fade_pending"
 const ENTER_LOCK := &"interior_01_enter"
-## 回忆看过之后落这个 Flag：之后再调查药碗只出那三句旁白，不重播回忆。
+## 书案：一个大调查点，点开是案面近景的画中画。药碗、打开的药包、没打开的药包各再点开一张细看。
+## 回忆看过之后落这个 Flag：之后再调查药碗只出文字，不重播回忆。
 const FLAG_MEDICINE_MEMORY_SEEN := &"interior_01.medicine_memory_seen"
+## 两种药包都看过。
+const FLAG_MEDICINE_PACKETS_SEEN := &"interior_01.medicine_packets_seen"
+const FLAG_OPEN_PACKET_SEEN := &"interior_01.open_packet_seen"
+## 没打开的药包：“安神花”药签撕下来了，之后再看一直是底下那张“浮游花”。
+const FLAG_SEALED_PACKETS_SEEN := &"interior_01.sealed_packets_seen"
 const MEMORY_LOCK := &"medicine_memory"
+## 键 = DeskInspectView 里 Hotspots 的节点名。
+const DESK_BOWL := &"Bowl"
+const DESK_OPEN_PACKET := &"OpenPacket"
+const DESK_SEALED_PACKETS := &"SealedPackets"
+const BOWL_TEXT := "一只长期盛药的瓷碗。"
+## 键 = BowlInspectView 里 Hotspots / Details 的节点名。看过碗里才认得出浮游花、才接回忆。
+const BOWL_INSIDE := &"Inside"
+const BOWL_DETAIL_TEXTS := {
+	BOWL_INSIDE: "药汁早已干涸，只剩一层暗褐色的药渣。\n药渣间混着细长的花茎与卷曲的叶片，与窗外的浮游花一模一样。",
+	&"Bottom": "碗底刻着一个“杜”字，是只有府中贵人才能使用的碗",
+}
+const OPEN_PACKET_TEXT := "未知的药渣，好像与旁边的药包是同一种"
+const SEALED_PACKETS_TEXT := "贴有“安神花”药签的药包\n药签下似乎还有东西"
+const SEALED_PACKETS_THOUGHT := "“浮游花”……为何后来又贴上了“安神花”的药签"
 ## 屏风后那卷画（母亲画像）：合上的画卷 → 点开 → 簪子 / 衣服 / 落款三处可细看。
 const PORTRAIT_LOCK := &"screen_portrait"
 ## 第一次看画像（2026-12-24 用户定稿）：先出两个选项 → 选第二个多一句过渡 → 画卷缓慢垂下 →
-## 两句旁白 → 画像局部调查。之后再看直接是展开的画，不再问。
-const PORTRAIT_OPTIONS: Array[String] = ["伸手揭开", "先绕到画前看清轮廓"]
-const PORTRAIT_OUTLINE_TEXT := "隔着薄尘，她依稀能辨出是个年轻女子的侧影。"
-const PORTRAIT_FACE_TEXT := "往常梦里的人，眉眼总是模糊的。\n这是她第一次在梦中看清一张脸。"
+## 三句旁白 → 画像局部调查。之后再看直接是展开的画，不再问。
+const PORTRAIT_OPTIONS: Array[String] = ["伸手揭开", "先绕到画前仔细观察"]
+const PORTRAIT_OUTLINE_TEXT := "画卷装裱用心，保养得当，哪怕此处尘封多年依旧完好如新"
+const PORTRAIT_FACE_TEXT := "画卷中的女子五官清秀，眉眼间透着一股神采奕奕之态\n看着像极了幼年时梦中陪伴之人\n往常梦中之人眉眼总是模糊不清，如今终是看清其真实模样"
 ## 点开画像上某一处时，下黑边里的说明文字。键 = PortraitInspectView 里 Hotspots / Details 的节点名；
 ## 一行一屏，空格翻页。
 const PORTRAIT_DETAIL_TEXTS := {
-	&"Hairpin": "母亲发间戴着一支山鸟簪。\n簪头的山鸟，和前院墙根上刻着的那只很像。",
-	&"Clothes": "母亲似乎并不像父亲口中久病不出的杜夫人。\n她曾骑马、过江，曾远行。",
-	&"Inscription": "“怀瑾绘于江州初遇之后”。\n这幅画由父亲亲手所绘。\n他们曾经一起在杜府之外的地方生活过。",
+	&"Hairpin": "发间戴着一支山鸟簪。\n簪头的山鸟，和前院墙根上刻着的那只很像。",
+	&"Clothes": "服饰为便于外出的型制",
+	&"Inscription": "“怀瑾绘云岫于江州初遇之后”。\n这幅画由父亲亲手所绘。\n他们曾经一起在杜府之外的地方生活过。",
 }
-const LINIANG_LINE := "“药里的，是浮游花。”"
-const STONE_DETAIL_TEXT := "纸上写着：【丽娘最喜欢这一块。她说里面藏着一座山。】"
+## 旁白念完丽娘接的话（题字那处第一次另有 PORTRAIT_LINES，不在这里）。
+const PORTRAIT_DETAIL_THOUGHTS := {
+	&"Clothes": "阿娘好像并非父亲所说的那般缠绵病榻，不出远门",
+}
+const LINIANG_LINE := "这碗里是浮游花的药渣"
+## 窗边的石头：点哪一块说哪一块的来处。键 = StonesInspectView 里 Hotspots 的节点名（从左到右），
+## Note 是压在小石头底下的纸条，点开换成纸条的近景。
+const STONES_LOCK := &"stones_inspect"
+const STONE_TEXTS := {
+	&"Stone1": "一块来自岷山的石头",
+	&"Stone2": "一块来自江州的石头",
+	&"Stone3": "一块来自雁门关的石头",
+	&"Stone4": "一块来自西岭的石头",
+	&"Note": "纸上写着：【丽娘最喜欢这块。她说这块石头的花纹像一座山脉】",
+}
 ## 定格动画之后压在黑底上的三段解说。空行 = 分页（NarrationOverlay 的约定），
 ## 每页各等一次空格。
-const EPILOGUE_TEXT := """浮游花者，徒有其艳。
+const EPILOGUE_TEXT := """浮游花者，徒有其艳。将其入药有养心安神之效。
 
-久服入药，则暗损元气，体渐虚羸，终至沉疴不起。
+然久服入药，却暗损元气，体渐虚羸，终至沉疴不起。
 
 单恃此药，犹未必致此；然若朝夕相伴、日日亲之……"""
 
@@ -49,12 +82,12 @@ const EPILOGUE_TEXT := """浮游花者，徒有其艳。
 ## 第一次看完落这个 Flag，架子解谜那个探索点才开放；读档照此恢复。
 const FLAG_MIRROR_MEMORY_SEEN := &"interior_01.mirror_memory_seen"
 const MIRROR_LOCK := &"mirror_memory"
-const MIRROR_LINE := "她好像看向了什么……看向了右下方。过去看看。"
+const MIRROR_LINE := "她好像看向了右下方。过去看看有什么"
 
 ## 架子挪开之后露出的那封信。同样是空行分页，每段各等一次空格。
 const FLAG_SHELF_PUZZLE_SOLVED := &"interior_01.shelf_puzzle_solved"
 const LETTER_LOCK := &"letter_reading"
-const LETTER_INTRO := "架子挪开的地方，压着一封未曾寄出的信。\n信上的墨迹有深有浅，看上去像是很多个日子慢慢写的。"
+const LETTER_INTRO := "架子挪开后出现了一个暗格，里面放着一封信。\n信上的墨迹有深有浅，看上去像是很多个日子慢慢写的。"
 const LETTER_TEXT := """
 
 怀瑾亲启：
@@ -73,9 +106,9 @@ const LETTER_WITHHELD_ENDING := "妾仍爱君，愿与君相守；愿君许妾�
 
 ## 信读完之后压在整屏上的最后两句，各按一次空格，然后收掉信。
 const LETTER_CLOSING := "信的最后没写完。"
-const LETTER_HIDDEN_NOTE := "纸张保存得很完好，看起来放在这个暗格中有很久了。"
+const LETTER_HIDDEN_NOTE := "纸张保存得很好，看起来放在这个暗格中有很久了。"
 ## 信收掉之后丽娘说的（只在第一次读完时）。
-const LETTER_THOUGHT := "“这难道是娘亲藏起来的和离书……为什么没有交给父亲？”"
+const LETTER_THOUGHT := "“这难道是阿娘藏起来的和离书……为什么没有写完”"
 ## 信读完之后落这个 Flag。
 const FLAG_LETTER_READ := &"interior_01.letter_read"
 
@@ -83,7 +116,7 @@ const FLAG_LETTER_READ := &"interior_01.letter_read"
 ## 梦奁里那块木头进入阶段 4（写着箱子的来历）、响一声、人身上透出金光 → 玩家打开梦奁，在这块木头那页按
 ## 「拿出来看」→ 箱盖缺口 → 娘的黑屏独白（Cutscenes/MotherMonologue，台词在那个脚本里）→
 ## 坠墙真相 + 灵堂（Cutscenes/WallTruth）→ 回到屋里。
-## 下面的台词都是占位，终稿归用户。
+## 下面的台词终稿归用户。
 const MEMORY_TRUNK_FRAGMENT := &"travel_trunk_fragment"
 const TRUNK_STAGE_AWAKE := 4
 const MEMORY_HAIRPIN := &"mountain_bird_hairpin"
@@ -91,20 +124,28 @@ const HAIRPIN_STAGE_MOTHER := 1
 ## 画卷已经展开过（再看不用重新选、重新展开）；看过题字、认出是娘。
 const FLAG_PORTRAIT_UNROLLED := &"interior_01.portrait_unrolled"
 const FLAG_PORTRAIT_SEEN := &"interior_01.portrait_seen"
+## 簪子、衣服各看过；三处都看过、丽娘也想明白了。
+const FLAG_PORTRAIT_HAIRPIN_SEEN := &"interior_01.portrait_hairpin_seen"
+const FLAG_PORTRAIT_CLOTHES_SEEN := &"interior_01.portrait_clothes_seen"
+const FLAG_PORTRAIT_EXPLORED := &"interior_01.portrait_explored"
 const FLAG_FRAGMENT_AWAKE := &"interior_01.fragment_awake"
 const FLAG_WALL_TRUTH_SEEN := &"interior_01.wall_truth_seen"
 const FRAGMENT_LOCK := &"fragment_awake"
 const TRUTH_LOCK := &"wall_truth"
-## 看到题字才认出是娘：题字那三句旁白念完，丽娘接着说这两句（2026-12-24 用户定，原来是离开时说）。
-## 认出之前只开放题字这一处；簪子和衣服的文字直接叫“母亲”，认出之后才开放。
+## 看到题字才认出是娘：题字那三句旁白念完，丽娘接着说这句（2026-12-24 用户定，原来是离开时说）。
+## 认出之前只开放题字这一处；看衣服时丽娘直接叫“阿娘”，认出之后才开放簪子和衣服。
 const PORTRAIT_INSCRIPTION := &"Inscription"
-const PORTRAIT_LINES := "“江州初遇……怀瑾画的，是云岫。”\n“她就是这屋子的主人。……是我娘。”"
+const PORTRAIT_LINES := "“怀瑾绘云岫……”云岫是阿娘的字"
+## 三处都看完之后，还在画前说（只说一次；不看完也不挡后面的进度）。
+const PORTRAIT_EXPLORED_LINES := "云岫……云游……原来我娘就是云游\n这是阿娘的院子……但怎会如此破败\n阿娘曾经如此鲜活后来又为何缠绵病榻……"
 ## 信读完了，画像或药碗还没看过。
 const MORE_TO_SEE_LINE := "“这屋里，还有我没看过的东西。”"
-const FRAGMENT_WAKE_TEXT := "梦奁里，有什么轻轻响了一声。\n（按 Tab 打开梦奁。）"
+const FRAGMENT_WAKE_TEXT := "刚刚捡起的碎片好像有了新的动静。\n（按 Tab 打开梦奁。）"
 const FRAGMENT_REMINDER := "按 Tab 打开梦奁"
 const FRAGMENT_ACTION := "拿出来看  ▸"
-const LID_GAP_LINE := "“原来缺的，是这一块。”"
+const LID_GAP_LINE := "原来是这里缺的那块箱角。"
+## 娘的独白放完、还黑着的时候。
+const MONOLOGUE_AFTER_LINE := "阿娘……"
 const INCENSE_SCENT_LINE := "“……香的味道。是架子那边。”"
 
 ## 和离书下的香炉（2026-12-22 用户定；2026-12-23 改到灵堂之后才出现）：香炉闪现 → 调查 → 丽娘两句 →
@@ -129,16 +170,19 @@ const YES_NO := ["是", "否"]
 ## 信件用的整屏文字件（底色在场景里调成了纸色）。
 @export var letter_overlay_path: NodePath = ^"../LetterOverlay"
 @export var medicine_point_path: NodePath = ^"../Props/medicine"
-@export var medicine_bowl_path: NodePath = ^"../Props/MedicineBowl"
-@export var medicine_overlay_path: NodePath = ^"../MedicineOverlay/Root"
-## 药碗的点选细看（碗里 / 碗底），和屏风画像的点选细看。
+## 书案的画中画，和从它里面点开的三张：药碗（还能点碗里 / 碗底）、打开的药包、没打开的药包（药签能撕）。
+@export var desk_view_path: NodePath = ^"../DeskInspectView"
 @export var bowl_view_path: NodePath = ^"../BowlInspectView"
+@export var packets_view_path: NodePath = ^"../PacketsInspectView"
+@export var sealed_view_path: NodePath = ^"../SealedPacketView"
 @export var portrait_point_path: NodePath = ^"../Props/ScreenPortrait"
 @export var portrait_view_path: NodePath = ^"../PortraitInspectView"
+## 屋里屏风上那幅画的两个样子：卷着（没展开过）/ 垂开（展开过）。跟画中画里看到的一致。
+@export var portrait_rolled_art_path: NodePath = ^"../Background/Room/PortraitScreen/PortraitRolled"
+@export var portrait_unrolled_art_path: NodePath = ^"../Background/Room/PortraitScreen/PortraitUnrolled"
+@export_range(0.0, 3.0, 0.05, "suffix:s") var portrait_art_fade: float = 0.6
 @export var stones_path: NodePath = ^"../Props/stones"
-@export var stone_overlay_path: NodePath = ^"../StoneOverlay/Root"
-@export var stone_overview_path: NodePath = ^"../StoneOverlay/Root/Overview"
-@export var stone_detail_path: NodePath = ^"../StoneOverlay/Root/Detail"
+@export var stones_view_path: NodePath = ^"../StonesInspectView"
 ## 铜镜调查点、它的画中画（scenes/ui/keyframe_inset_view.tscn）和走近时的反光。
 @export var mirror_point_path: NodePath = ^"../Props/MirrorPoint"
 @export var mirror_view_path: NodePath = ^"../MirrorInsetView"
@@ -152,6 +196,11 @@ const YES_NO := ["是", "否"]
 ## 和离书下的香炉：画面（incense_burner_art.gd）和调查点。
 @export var incense_art_path: NodePath = ^"../Props/IncenseBurner"
 @export var incense_point_path: NodePath = ^"../Props/IncenseBurnerPoint"
+## 屏风右边原来那只香炉和它的烟（布景）。和离书下那只闪现的同时它们消失，像是香炉自己挪了过去。
+@export var screen_censer_paths: Array[NodePath] = [
+	^"../Background/Room/PortraitScreen/Censer",
+	^"../Background/Room/PortraitScreen/CenserSmoke",
+]
 ## 进浮烟回忆用的幕（ScreenFade，场景里调成白色）。
 @export var incense_fade_path: NodePath = ^"../IncenseFade"
 ## 「进入浮烟回忆」去的那一关：皮影戏。
@@ -224,15 +273,16 @@ const YES_NO := ["是", "否"]
 @onready var _narration: NarrationOverlay = get_node_or_null(narration_overlay_path) as NarrationOverlay
 @onready var _letter: NarrationOverlay = get_node_or_null(letter_overlay_path) as NarrationOverlay
 @onready var _medicine_point: Interactable = get_node_or_null(medicine_point_path) as Interactable
-@onready var _medicine_bowl: Interactable = get_node_or_null(medicine_bowl_path) as Interactable
-@onready var _medicine_overlay: Control = get_node_or_null(medicine_overlay_path) as Control
+@onready var _desk_view: CanvasLayer = get_node_or_null(desk_view_path) as CanvasLayer
 @onready var _bowl_view: CanvasLayer = get_node_or_null(bowl_view_path) as CanvasLayer
+@onready var _packets_view: CanvasLayer = get_node_or_null(packets_view_path) as CanvasLayer
+@onready var _sealed_view: CanvasLayer = get_node_or_null(sealed_view_path) as CanvasLayer
 @onready var _portrait_point: Interactable = get_node_or_null(portrait_point_path) as Interactable
 @onready var _portrait_view: CanvasLayer = get_node_or_null(portrait_view_path) as CanvasLayer
+@onready var _portrait_rolled_art: CanvasItem = get_node_or_null(portrait_rolled_art_path) as CanvasItem
+@onready var _portrait_unrolled_art: CanvasItem = get_node_or_null(portrait_unrolled_art_path) as CanvasItem
 @onready var _stones: Interactable = get_node_or_null(stones_path) as Interactable
-@onready var _stone_overlay: Control = get_node_or_null(stone_overlay_path) as Control
-@onready var _stone_overview: TextureRect = get_node_or_null(stone_overview_path) as TextureRect
-@onready var _stone_detail: TextureRect = get_node_or_null(stone_detail_path) as TextureRect
+@onready var _stones_view: CanvasLayer = get_node_or_null(stones_view_path) as CanvasLayer
 @onready var _mirror_point: Interactable = get_node_or_null(mirror_point_path) as Interactable
 @onready var _mirror_view: CanvasLayer = get_node_or_null(mirror_view_path) as CanvasLayer
 @onready var _mirror_glint: Node2D = get_node_or_null(mirror_glint_path) as Node2D
@@ -254,7 +304,8 @@ const YES_NO := ["是", "否"]
 ## 演出进行中：期间再次触发直接忽略，别让两段演出叠在一起。
 var _playing: bool = false
 var _stones_playing: bool = false
-var _medicine_point_playing: bool = false
+## 这次打开药碗有没有看过碗里。
+var _bowl_inside_seen: bool = false
 var _portrait_playing: bool = false
 var _mirror_playing: bool = false
 var _incense_playing: bool = false
@@ -266,12 +317,17 @@ var _letter_view: VerticalLetterView = null
 
 
 func _connect_actors() -> void:
-	if _medicine_bowl != null:
-		_medicine_bowl.interacted.connect(_on_medicine_bowl_examined)
 	if _medicine_point != null:
-		_medicine_point.interacted.connect(_on_medicine_point_examined)
+		_medicine_point.interacted.connect(_on_medicine_desk_examined)
+	if _desk_view != null:
+		_desk_view.connect(&"hotspot_pressed", _on_desk_hotspot_pressed)
+	if _bowl_view != null:
+		_bowl_view.connect(&"detail_shown", _on_bowl_detail_shown)
 	if _stones != null:
 		_stones.interacted.connect(_on_stones_examined)
+	if _stones_view != null:
+		_stones_view.connect(&"hotspot_pressed", _on_stone_pressed)
+		_stones_view.connect(&"detail_shown", _on_stone_pressed)
 	if _portrait_point != null:
 		_portrait_point.interacted.connect(_on_portrait_examined)
 	if _portrait_view != null:
@@ -294,13 +350,13 @@ func _connect_actors() -> void:
 
 ## 信件探索点跟着解谜 Flag 走：读档进关和现场解开都经过同一个函数。
 func _restore_story_state() -> void:
+	_apply_medicine_desk_unread()
 	_apply_portrait_unread()
+	_apply_portrait_art(0.0)
 	_apply_mirror_availability()
 	_apply_shelf_trigger_availability()
 	_apply_letter_point_availability()
 	_apply_incense_burner()
-	_hide_stone_overlay()
-	_hide_medicine_overlay()
 	# 第一帧就要是黑的，不然切过来会先闪一下屋内。
 	if StoryFlagManager.has_flag(FLAG_ENTER_FADE_PENDING) and _memory_fade != null:
 		_memory_fade.set_opaque(true)
@@ -334,93 +390,126 @@ func _play_enter() -> void:
 	enter_finished.emit()
 
 
-# --- 石头调查图示 ---------------------------------------------------------------
+# --- 窗边的石头 -----------------------------------------------------------------
 
-## TextInteractable 已同步打开第一段文字；Director 只负责配图和第二段接续。
+## 总述由 TextInteractable 已经放进对白框；这里配上大图，字关掉后可以点每块石头和纸条。
 func _on_stones_examined(_player_node: Node) -> void:
-	if _stones_playing:
+	if _stones_playing or _stones_view == null:
 		return
 	_stones_playing = true
-	_show_stone_image(false)
+	_lock_player_with(STONES_LOCK)
+	_stones_view.call("open", false)
 	await _wait_dialogue_closed()
-	_show_stone_image(true)
-	if _dialogue != null and _dialogue.has_method("show_text"):
-		_dialogue.call("show_text", STONE_DETAIL_TEXT)
-		await _wait_dialogue_closed()
-	_hide_stone_overlay()
+	await _inspect_until_leave(_stones_view)
+	_unlock_player_with(STONES_LOCK)
 	_stones_playing = false
 
 
-func _show_stone_image(show_detail: bool) -> void:
-	if _stone_overlay != null:
-		_stone_overlay.visible = true
-	if _stone_overview != null:
-		_stone_overview.visible = not show_detail
-	if _stone_detail != null:
-		_stone_detail.visible = show_detail
+func _on_stone_pressed(id: StringName) -> void:
+	await _say_in_view(_stones_view, STONE_TEXTS[id])
 
 
-func _hide_stone_overlay() -> void:
-	if _stone_overlay != null:
-		_stone_overlay.visible = false
+## 细看中途插一段话：说的时候不收点击和离开键，说完接着看。
+func _say_in_view(view: CanvasLayer, text: String, speaker: String = "") -> void:
+	view.call("pause_inspecting")
+	await _say(text, speaker)
+	view.call("begin_inspecting")
 
 
-# --- 药碗 → 浮游花回忆 -----------------------------------------------------------
+# --- 书案：药碗 → 浮游花回忆、药包 --------------------------------------------------
 
-## 书案上的药材调查：配案面近景 `medicine_desk.png`，文字关闭后收起，不触发回忆。
-func _on_medicine_point_examined(_player_node: Node) -> void:
-	if _medicine_point_playing:
-		return
-	_medicine_point_playing = true
-	_show_medicine_overlay()
-	await _wait_dialogue_closed()
-	_hide_medicine_overlay()
-	_medicine_point_playing = false
-
-
-func _on_medicine_bowl_examined(_player_node: Node) -> void:
-	# 三句旁白由调查点自己发 text_requested、关卡的共用对话框显示，
-	# 这里同步显示碗的大图；文字关闭后可以点碗里 / 碗底细看，离开后接续首次回忆。
-	if _playing:
+## 案面近景的画中画，一直开着直到玩家离开；药碗、药包从里面点开，看完回到案前。
+func _on_medicine_desk_examined(_player_node: Node) -> void:
+	if _playing or _desk_view == null:
 		return
 	_playing = true
-	# 对话框自己的输入锁在关框时就释放了，接下来的细看、失焦和黑幕期间要自己锁住。
 	_lock_player()
-	if _bowl_view != null:
-		_bowl_view.call("open", false)
-	await _wait_dialogue_closed()
-	await _inspect_until_leave(_bowl_view)
-	# 已看过回忆时照样能细看，但不再播放失焦与回忆。
-	if StoryFlagManager.has_flag(FLAG_MEDICINE_MEMORY_SEEN):
-		_unlock_player()
-		_playing = false
-		return
-
-	if _focus_blur != null:
-		await _focus_blur.pulse()
-
-	if _dialogue != null and _dialogue.has_method("show_text"):
-		_dialogue.call("show_text", LINIANG_LINE, null, SPEAKER_LINIANG)
-		await _wait_dialogue_closed()
-
-	await _play_memory()
-
-	StoryFlagManager.set_flag(FLAG_MEDICINE_MEMORY_SEEN)
+	_desk_view.call("open", false)
+	await _inspect_until_leave(_desk_view)
+	_apply_medicine_desk_unread()
 	_unlock_player()
 	_playing = false
-	if _interior != null and _interior.has_method("autosave"):
-		_interior.call("autosave")
 	_try_wake_fragment()
 
 
-func _show_medicine_overlay() -> void:
-	if _medicine_overlay != null:
-		_medicine_overlay.visible = true
+func _on_desk_hotspot_pressed(id: StringName) -> void:
+	_desk_view.call("pause_inspecting")
+	match id:
+		DESK_BOWL:
+			await _examine_bowl()
+		DESK_OPEN_PACKET:
+			await _examine_open_packet()
+		DESK_SEALED_PACKETS:
+			await _examine_sealed_packet()
+	_desk_view.call("begin_inspecting")
 
 
-func _hide_medicine_overlay() -> void:
-	if _medicine_overlay != null:
-		_medicine_overlay.visible = false
+## 碗的大图和一句旁白同时出；文字关闭后可以点碗里 / 碗底细看，各有各的字。
+## 看过碗里再离开，第一次接回忆，回忆完回到案前；没看碗里就离开不算看过，书案继续提示。
+func _examine_bowl() -> void:
+	_bowl_inside_seen = false
+	if _bowl_view != null:
+		_bowl_view.call("open", false)
+	await _say(BOWL_TEXT)
+	await _inspect_until_leave(_bowl_view)
+	# 已看过回忆时照样能细看，但不再播放失焦与回忆。
+	if not _bowl_inside_seen or StoryFlagManager.has_flag(FLAG_MEDICINE_MEMORY_SEEN):
+		return
+	if _focus_blur != null:
+		await _focus_blur.pulse()
+	await _say(LINIANG_LINE, SPEAKER_LINIANG)
+	await _play_memory()
+	StoryFlagManager.set_flag(FLAG_MEDICINE_MEMORY_SEEN)
+	if _interior != null and _interior.has_method("autosave"):
+		_interior.call("autosave")
+
+
+func _on_bowl_detail_shown(id: StringName) -> void:
+	if id == BOWL_INSIDE:
+		_bowl_inside_seen = true
+	await _say_in_view(_bowl_view, BOWL_DETAIL_TEXTS[id])
+
+
+## 摊开的药纸和旁白同时出，文字关闭后收起。
+func _examine_open_packet() -> void:
+	if _packets_view != null:
+		_packets_view.call("open", false)
+	await _say(OPEN_PACKET_TEXT)
+	_mark_packet_seen(FLAG_OPEN_PACKET_SEEN)
+	if _packets_view != null:
+		await _packets_view.call("close")
+
+
+## 旁白念完，玩家自己把“安神花”药签撕下来，露出“浮游花”，丽娘才说那句。没撕就离开不算看过。
+func _examine_sealed_packet() -> void:
+	if _sealed_view == null:
+		return
+	var peeled := StoryFlagManager.has_flag(FLAG_SEALED_PACKETS_SEEN)
+	_sealed_view.call("set_peeled", peeled)
+	_sealed_view.call("open", false)
+	if not peeled:
+		await _say(SEALED_PACKETS_TEXT)
+		peeled = await _sealed_view.call("wait_for_peel")
+	if peeled:
+		_mark_packet_seen(FLAG_SEALED_PACKETS_SEEN)
+		await _say(SEALED_PACKETS_THOUGHT, SPEAKER_LINIANG)
+	await _sealed_view.call("close")
+
+
+func _mark_packet_seen(flag: StringName) -> void:
+	StoryFlagManager.set_flag(flag)
+	if StoryFlagManager.has_flag(FLAG_OPEN_PACKET_SEEN) and StoryFlagManager.has_flag(FLAG_SEALED_PACKETS_SEEN):
+		StoryFlagManager.set_flag(FLAG_MEDICINE_PACKETS_SEEN)
+
+
+## 看过书案、但药碗或药包还有一样没点开：调查点继续提示「还有东西」（写法同画像）。
+func _apply_medicine_desk_unread() -> void:
+	if _medicine_point == null:
+		return
+	var seen := int(StoryFlagManager.get_value(_medicine_point.inspected_flag, -1))
+	if seen >= 0 and not (StoryFlagManager.has_flag(FLAG_MEDICINE_MEMORY_SEEN)
+			and StoryFlagManager.has_flag(FLAG_MEDICINE_PACKETS_SEEN)):
+		_medicine_point.set_content_revision(seen + 1)
 
 
 ## 黑幕过渡 + 定格 CG。CG 件低于黑幕层，所以顺序是：先全黑 → 让 CG 把底色铺上
@@ -495,6 +584,7 @@ func _on_portrait_examined(_player_node: Node) -> void:
 	_portrait_playing = true
 	_lock_player_with(PORTRAIT_LOCK)
 	var known := StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN)
+	var explored := StoryFlagManager.has_flag(FLAG_PORTRAIT_EXPLORED)
 	var rolled := not known and not StoryFlagManager.has_flag(FLAG_PORTRAIT_UNROLLED)
 	var open_first: Array[StringName] = []
 	if not known:
@@ -507,10 +597,8 @@ func _on_portrait_examined(_player_node: Node) -> void:
 		await _portrait_view.call("open_cover")
 		await _say(PORTRAIT_FACE_TEXT)
 		StoryFlagManager.set_flag(FLAG_PORTRAIT_UNROLLED)
+		_apply_portrait_art(portrait_art_fade)
 	await _inspect_until_leave(_portrait_view)
-	# 说明文字没关就按 E 离开：一起收掉。
-	if _dialogue != null and _dialogue.has_method("hide_box"):
-		_dialogue.call("hide_box")
 	var recognized := not known and StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN)
 	if recognized and MemoryManager.has_memory(MEMORY_HAIRPIN) \
 			and MemoryManager.get_current_stage(MEMORY_HAIRPIN) < HAIRPIN_STAGE_MOTHER:
@@ -518,34 +606,66 @@ func _on_portrait_examined(_player_node: Node) -> void:
 	_apply_portrait_unread()
 	_unlock_player_with(PORTRAIT_LOCK)
 	_portrait_playing = false
-	if recognized:
+	if recognized or explored != StoryFlagManager.has_flag(FLAG_PORTRAIT_EXPLORED):
 		if _interior != null and _interior.has_method("autosave"):
 			_interior.call("autosave")
+	if recognized:
 		_try_wake_fragment()
 
 
-## 点开一处特写就出这一处的文字；文字没关又点了别处，直接换成新的那段。
-## 第一次看到题字例外：旁白念完接丽娘的对白，这一段里不能点别处、也不能离开，免得跳过去；说完再开放簪子和衣服。
+## 点开一处特写：旁白 → 丽娘接的话，说完才能点别处或离开，免得跳过去。
+## 第一次看到题字认出是娘，说完再开放簪子和衣服；三处都看过，再说一段（只一次）。
 func _on_portrait_detail_shown(id: StringName) -> void:
-	if _dialogue != null and _dialogue.has_method("show_text") and PORTRAIT_DETAIL_TEXTS.has(id):
-		_dialogue.call("show_text", PORTRAIT_DETAIL_TEXTS[id])
-	if id != PORTRAIT_INSCRIPTION or StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN):
-		return
 	_portrait_view.call("pause_inspecting")
-	await _wait_dialogue_closed()
-	await _say(PORTRAIT_LINES, SPEAKER_LINIANG)
-	StoryFlagManager.set_flag(FLAG_PORTRAIT_SEEN)
-	var all_open: Array[StringName] = []
-	_portrait_view.call("limit_hotspots", all_open)
+	await _say(PORTRAIT_DETAIL_TEXTS[id])
+	if PORTRAIT_DETAIL_THOUGHTS.has(id):
+		await _say(PORTRAIT_DETAIL_THOUGHTS[id], SPEAKER_LINIANG)
+	match id:
+		PORTRAIT_INSCRIPTION:
+			if not StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN):
+				await _say(PORTRAIT_LINES, SPEAKER_LINIANG)
+				StoryFlagManager.set_flag(FLAG_PORTRAIT_SEEN)
+				var all_open: Array[StringName] = []
+				_portrait_view.call("limit_hotspots", all_open)
+		&"Hairpin":
+			StoryFlagManager.set_flag(FLAG_PORTRAIT_HAIRPIN_SEEN)
+		&"Clothes":
+			StoryFlagManager.set_flag(FLAG_PORTRAIT_CLOTHES_SEEN)
+	if not StoryFlagManager.has_flag(FLAG_PORTRAIT_EXPLORED) \
+			and StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN) \
+			and StoryFlagManager.has_flag(FLAG_PORTRAIT_HAIRPIN_SEEN) \
+			and StoryFlagManager.has_flag(FLAG_PORTRAIT_CLOTHES_SEEN):
+		await _say(PORTRAIT_EXPLORED_LINES, SPEAKER_LINIANG)
+		StoryFlagManager.set_flag(FLAG_PORTRAIT_EXPLORED)
 	_portrait_view.call("begin_inspecting")
 
 
-## 画展开过、但还没看题字：调查点的眼睛提示继续表示「还有东西」（写法同 courtyard_01 的香炉）。
+## 画展开过、但三处还没看全：调查点的眼睛提示继续表示「还有东西」（写法同 courtyard_01 的香炉）。
 func _apply_portrait_unread() -> void:
 	if _portrait_point != null and StoryFlagManager.has_flag(FLAG_PORTRAIT_UNROLLED) \
-			and not StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN):
+			and not StoryFlagManager.has_flag(FLAG_PORTRAIT_EXPLORED):
 		_portrait_point.set_content_revision(
 			int(StoryFlagManager.get_value(_portrait_point.inspected_flag, -1)) + 1)
+
+
+## 屋里屏风上的画跟着 Flag 走：展开过就换成垂开的样子。现场（画中画还开着时）慢慢换，读档直接摆好。
+func _apply_portrait_art(fade_seconds: float) -> void:
+	if _portrait_rolled_art == null or _portrait_unrolled_art == null:
+		return
+	var unrolled := StoryFlagManager.has_flag(FLAG_PORTRAIT_UNROLLED) \
+		or StoryFlagManager.has_flag(FLAG_PORTRAIT_SEEN)
+	if not unrolled or fade_seconds <= 0.0:
+		_portrait_rolled_art.visible = not unrolled
+		_portrait_unrolled_art.visible = unrolled
+		return
+	_portrait_unrolled_art.visible = true
+	_portrait_unrolled_art.modulate.a = 0.0
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(_portrait_unrolled_art, ^"modulate:a", 1.0, fade_seconds)
+	tween.tween_property(_portrait_rolled_art, ^"modulate:a", 0.0, fade_seconds)
+	await tween.finished
+	_portrait_rolled_art.visible = false
+	_portrait_rolled_art.modulate.a = 1.0
 
 
 ## 已经 open() 的点选细看画中画：放开鼠标操作，等玩家离开，收起。
@@ -742,6 +862,7 @@ func _play_wall_truth() -> void:
 		await _lid_gap_view.call(&"glow_to", 1.0, 0.5)
 	if _monologue != null:
 		await _monologue.call(&"play")
+		await _say(MONOLOGUE_AFTER_LINE, SPEAKER_LINIANG)
 	if _wall_truth != null:
 		# 演出从独白那块黑里亮起来；演完停在全黑，同一帧换成黑幕接住。音乐也交给它：花屏时卡住、停掉。
 		if _truth_bgm != null:
@@ -775,6 +896,7 @@ func _bring_incense() -> void:
 		_room_bgm.fade_in()
 	if incense_appear_delay > 0.0:
 		await get_tree().create_timer(incense_appear_delay, false).timeout
+	_set_screen_censer_visible(false)
 	if _incense_art != null and _incense_art.has_method("flash_in"):
 		await _incense_art.call("flash_in")
 	_apply_incense_burner()
@@ -793,7 +915,7 @@ func _find_memory_box() -> Node:
 
 # --- 和离书下的香炉 → 浮烟回忆（皮影戏关） ---------------------------------------
 
-## 香炉跟着 Flag 走：看过坠墙真相才在；点过就是点着的样子。它是去皮影戏关的入口，
+## 香炉跟着 Flag 走：看过坠墙真相才在（在那之前是屏风右边那只，屋里始终只有一只）；点过就是点着的样子。它是去皮影戏关的入口，
 ## 出现之后一直能调查（进去就离开本关了）。
 func _apply_incense_burner() -> void:
 	var shown := StoryFlagManager.has_flag(FLAG_WALL_TRUTH_SEEN)
@@ -803,7 +925,15 @@ func _apply_incense_burner() -> void:
 	if _incense_art != null and (_incense_art.call("is_shown") != shown
 			or _incense_art.call("is_lit") != lit):
 		_incense_art.call("set_state", shown, lit)
+	_set_screen_censer_visible(not shown)
 	_set_area_enabled(_incense_point, shown)
+
+
+func _set_screen_censer_visible(shown: bool) -> void:
+	for path in screen_censer_paths:
+		var item := get_node_or_null(path) as CanvasItem
+		if item != null:
+			item.visible = shown
 
 
 ## 第一次调查先放丽娘两句；之后从还没答应的那一步接着问。

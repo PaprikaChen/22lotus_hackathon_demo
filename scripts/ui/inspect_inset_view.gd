@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## 点选细看的画中画：一件物品的大图上有几处可调查区域，鼠标点哪里就看哪里的细节。
-## interior_01 的药碗（bowl_inspect_view.tscn）和母亲画像（portrait_inspect_view.tscn）共用。
+## interior_01 的书案（desk_inspect_view.tscn，点开药碗 / 药包各是另一张画中画：bowl_ / packets_inspect_view.tscn，
+## 没打开的药包是 sealed_packet_view.tscn，脚本继承这个）
+## 和母亲画像（portrait_inspect_view.tscn）共用。
 ##
 ## 场景约定（`Root/Frame` 下，全部用 PSD 画布像素摆放，画布 = 1472×648 的游戏区）：
 ##   Cover     可选。先盖着的样子（合上的画卷）；调用方调 `open_cover()` 展开成 Base。
@@ -8,7 +10,8 @@ extends CanvasLayer
 ##   Base      物品大图。
 ##   Hotspots  每个子节点一处可调查区域（矩形就是点击范围），里面的 Eye 是平时的
 ##             眼睛图标，Hand 是鼠标移上去时的手。
-##   Details   与 Hotspots 里**同名**的细节图。
+##   Details   与 Hotspots 里**同名**的细节图。没有同名细节图的区域，点了只发 `hotspot_pressed`，
+##             由调用方决定打开什么（书案：再开一张画中画，期间这张 `pause_inspecting()`）。
 ##
 ## 职责边界：只管显示和画中画里的鼠标点击 / 离开键。不锁玩家、不写剧情状态，
 ## 离开只发 `leave_requested`，关掉由调用方调 `close()`。
@@ -17,6 +20,7 @@ extends CanvasLayer
 ## 刻意不挂 class_name：新全局类名在编辑器扫描前对 headless 运行不可见。
 
 signal detail_shown(id: StringName)
+signal hotspot_pressed(id: StringName) ## 点了没有同名细节图的区域
 signal leave_requested
 
 ## true = 细节图顶替大图，再点一下回到大图（药碗换角度）；
@@ -233,7 +237,10 @@ func _on_root_gui_input(event: InputEvent) -> void:
 func _on_hotspot_gui_input(event: InputEvent, hotspot: Control) -> void:
 	if _is_click(event):
 		hotspot.accept_event()
-		show_detail(hotspot.name)
+		if _details.has_node(NodePath(hotspot.name)):
+			show_detail(hotspot.name)
+		else:
+			hotspot_pressed.emit(hotspot.name)
 
 
 func _is_click(event: InputEvent) -> bool:

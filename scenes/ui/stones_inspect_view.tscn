@@ -1,0 +1,234 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/inspect_inset_view.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/stone1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/stone2.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/inspect_inset/icon_eye.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/sprites/interactables/interior_01/inspect_inset/icon_hand.png" id="6"]
+
+[node name="StonesInspectView" type="CanvasLayer"]
+layer = 45
+script = ExtResource("1")
+details_replace_base = true
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 828.0
+mouse_filter = 2
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 828.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="Frame" type="Control" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 90.0
+offset_right = 1472.0
+offset_bottom = 738.0
+mouse_filter = 2
+
+[node name="Base" type="TextureRect" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+
+[node name="Details" type="Control" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Note" type="TextureRect" parent="Root/Frame/Details"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+
+[node name="Hotspots" type="Control" parent="Root/Frame"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1472.0
+offset_bottom = 648.0
+mouse_filter = 2
+
+[node name="Stone1" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 294.0
+offset_top = 111.0
+offset_right = 438.0
+offset_bottom = 471.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Stone1"]
+layout_mode = 0
+offset_left = 40.5
+offset_top = 156.5
+offset_right = 103.5
+offset_bottom = 203.5
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Stone1"]
+layout_mode = 0
+offset_left = 31.5
+offset_top = 139.0
+offset_right = 112.5
+offset_bottom = 221.0
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Stone2" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 476.0
+offset_top = 255.0
+offset_right = 707.0
+offset_bottom = 455.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Stone2"]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 76.5
+offset_right = 147.0
+offset_bottom = 123.5
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Stone2"]
+layout_mode = 0
+offset_left = 75.0
+offset_top = 59.0
+offset_right = 156.0
+offset_bottom = 141.0
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Stone3" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 762.0
+offset_top = 305.0
+offset_right = 919.0
+offset_bottom = 425.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Stone3"]
+layout_mode = 0
+offset_left = 47.0
+offset_top = 36.5
+offset_right = 110.0
+offset_bottom = 83.5
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Stone3"]
+layout_mode = 0
+offset_left = 38.0
+offset_top = 19.0
+offset_right = 119.0
+offset_bottom = 101.0
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Stone4" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 970.0
+offset_top = 208.0
+offset_right = 1207.0
+offset_bottom = 466.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Stone4"]
+layout_mode = 0
+offset_left = 87.0
+offset_top = 105.5
+offset_right = 150.0
+offset_bottom = 152.5
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Stone4"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 88.0
+offset_right = 159.0
+offset_bottom = 170.0
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Note" type="Control" parent="Root/Frame/Hotspots"]
+layout_mode = 0
+offset_left = 723.0
+offset_top = 425.0
+offset_right = 929.0
+offset_bottom = 481.0
+mouse_default_cursor_shape = 2
+
+[node name="Eye" type="TextureRect" parent="Root/Frame/Hotspots/Note"]
+layout_mode = 0
+offset_left = 71.5
+offset_top = 4.5
+offset_right = 134.5
+offset_bottom = 51.5
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="Root/Frame/Hotspots/Note"]
+layout_mode = 0
+offset_left = 62.5
+offset_top = -13.0
+offset_right = 143.5
+offset_bottom = 69.0
+mouse_filter = 2
+visible = false
+texture = ExtResource("6")
+expand_mode = 1
+
+[node name="Hint" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 708.0
+offset_right = 1472.0
+offset_bottom = 734.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.9, 0.86, 0.75)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "鼠标点击查看 · 按 E 返回"
+horizontal_alignment = 1
+vertical_alignment = 1

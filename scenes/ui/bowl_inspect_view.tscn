@@ -28,7 +28,7 @@ offset_top = 0.0
 offset_right = 1472.0
 offset_bottom = 828.0
 mouse_filter = 2
-color = Color(0, 0, 0, 0.5)
+color = Color(0, 0, 0, 0.8)
 
 [node name="Frame" type="Control" parent="Root"]
 layout_mode = 0
@@ -153,6 +153,6 @@ theme_override_colors/font_color = Color(0.94, 0.9, 0.86, 0.75)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 16
-text = "鼠标点击查看 · 按 E 离开"
+text = "鼠标点击查看 · 按 E 返回"
 horizontal_alignment = 1
 vertical_alignment = 1

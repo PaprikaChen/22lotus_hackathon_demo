@@ -122,7 +122,7 @@ offset_left = 32.0
 offset_top = 258.0
 offset_right = 375.0
 offset_bottom = 340.0
-text = "拖动三层，都转到位后点“开锁”。"
+text = "分别拖动三层旋锁，转到正确位置后点击“开锁”。"
 autowrap_mode = 2
 
 [node name="ThoughtLabel" type="Label" parent="Root"]

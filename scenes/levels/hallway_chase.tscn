@@ -354,6 +354,7 @@ level_exit_path = NodePath("ToCourtyard04")
 level_id = &"hallway_chase"
 player_can_jump = true
 player_footsteps = false
+control_hint_text = "Esc 菜单　　A / D 左右移动　　空格 跳跃　　按住 Shift 神之力　　E 交互　　Tab 梦奁"
 player_path = NodePath("Player")
 spawn_point_path = NodePath("SpawnPoint")
 
